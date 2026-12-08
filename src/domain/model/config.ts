@@ -1,0 +1,18 @@
+export const CONFIG = {
+  pInitDefault: 0.3,
+  pInitAssumedBoost: 0.25,
+  slip: 0.08,
+  guessTyped: 0.02,
+  transit: 0,
+  masteredP: 0.90,
+  masteredMinQ: 4,
+  masteredMinFormats: 2,
+  notYetP: 0.25,
+  notYetMinQ: 3,
+  skillCap: 8,
+  decayHalfLifeDays: 120,
+  factFluentMs: 3000,
+  sessionMinutes: 20,
+  sessionMaxQuestions: 25,
+  exportReminderDays: 14,
+} as const

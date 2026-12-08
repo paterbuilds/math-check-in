@@ -1,0 +1,96 @@
+import { test, expect } from 'vitest'
+import fc from 'fast-check'
+import { CONFIG } from '../../src/domain/model/config'
+import { foldEvidence, classify, updateP, guessFor } from '../../src/domain/model/bkt'
+import type { Format, Item, Response } from '../../src/domain/types'
+
+const NOW = Date.UTC(2026, 11, 8)
+const DAY = 86400000
+
+function item(format: Format, choices: number): Item {
+  return {
+    id: 'i', skillId: 's', format, prompt: 'p', speak: 'p',
+    answer: choices ? { kind: 'choice', choiceId: 'c0' } : { kind: 'number', value: 1 },
+    choices: choices ? Array.from({ length: choices }, (_, k) => ({ id: `c${k}`, label: `${k}` })) : undefined,
+    seed: 1, templateId: 't',
+  }
+}
+function resp(it: Item, correct: boolean, idk = false, at = NOW): Response {
+  return { id: 'r', itemId: it.id, item: it, given: idk ? null : 'x', idk, correct: idk ? false : correct, ms: 1000, at, sessionId: 's', context: 'diagnostic' }
+}
+const mcResp = (correct: boolean, f: Format = 'symbolic', at = NOW) => resp(item(f, 4), correct, false, at)
+const typedResp = (correct: boolean, f: Format = 'symbolic', at = NOW) => resp(item(f, 0), correct, false, at)
+const idkResp = (at = NOW) => resp(item('symbolic', 4), false, true, at)
+
+test('guessFor: typed vs choice', () => {
+  expect(guessFor(item('symbolic', 0))).toBe(CONFIG.guessTyped)
+  expect(guessFor(item('symbolic', 4))).toBe(0.25)
+})
+
+test('one lucky right answer on 4-choice MC is not mastery', () => {
+  const e = foldEvidence(0.3, [mcResp(true, 'symbolic')], NOW)
+  expect(classify(e, false)).toBe('unsure')
+})
+
+test('4 correct in one format is not mastery (needs 2 formats)', () => {
+  const e = foldEvidence(0.3, Array(4).fill(typedResp(true, 'symbolic')), NOW)
+  expect(e.p).toBeGreaterThanOrEqual(CONFIG.masteredP)
+  expect(classify(e, false)).not.toBe('mastered')
+})
+
+test('4 correct typed across 2 formats is mastery', () => {
+  const rs = [typedResp(true, 'symbolic'), typedResp(true, 'word'), typedResp(true, 'symbolic'), typedResp(true, 'word')]
+  const e = foldEvidence(0.3, rs, NOW)
+  expect(e.formats).toEqual(['symbolic', 'word'])
+  expect(classify(e, false)).toBe('mastered')
+})
+
+test('3 correct across 2 formats is not yet mastery (needs 4 questions)', () => {
+  const e = foldEvidence(0.3, [typedResp(true, 'symbolic'), typedResp(true, 'word'), typedResp(true, 'word')], NOW)
+  expect(classify(e, false)).toBe('unsure')
+})
+
+test('3 IDK answers give notYet', () => {
+  const e = foldEvidence(0.3, [idkResp(), idkResp(), idkResp()], NOW)
+  expect(classify(e, false)).toBe('notYet')
+})
+
+test('IDK lowers p more than a wrong MC answer', () => {
+  const pIdk = updateP(0.5, idkResp())
+  const pWrongMc = updateP(0.5, mcResp(false))
+  expect(pIdk).toBeLessThan(pWrongMc)
+})
+
+test('evidence 240 days old moves p less than evidence today', () => {
+  const today = foldEvidence(0.3, [typedResp(true, 'symbolic', NOW)], NOW)
+  const old = foldEvidence(0.3, [typedResp(true, 'symbolic', NOW - 240 * DAY)], NOW)
+  expect(Math.abs(old.p - 0.3)).toBeLessThan(Math.abs(today.p - 0.3))
+  expect(old.lastAt).toBe(NOW - 240 * DAY)
+})
+
+test('untested + assumed → assumed; untested → untested', () => {
+  expect(classify(undefined, true)).toBe('assumed')
+  expect(classify(undefined, false)).toBe('untested')
+  expect(classify(foldEvidence(0.3, [], NOW), true)).toBe('assumed')
+  expect(classify(foldEvidence(0.3, [], NOW), false)).toBe('untested')
+})
+
+test('p always stays within [0.001, 0.999]', () => {
+  const arbResp = fc.record({
+    correct: fc.boolean(), idk: fc.boolean(), typed: fc.boolean(), age: fc.integer({ min: 0, max: 1000 }),
+  })
+  fc.assert(
+    fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.array(arbResp, { maxLength: 30 }), (prior, rs) => {
+      const responses = rs
+        .map(x => resp(item('symbolic', x.typed ? 0 : 4), x.correct, x.idk, NOW - x.age * DAY))
+      const e = foldEvidence(prior, responses, NOW)
+      expect(e.p).toBeGreaterThanOrEqual(0.001)
+      expect(e.p).toBeLessThanOrEqual(0.999)
+      for (const r of responses) {
+        const q = updateP(prior, r)
+        expect(q).toBeGreaterThanOrEqual(0.001)
+        expect(q).toBeLessThanOrEqual(0.999)
+      }
+    }),
+  )
+})
