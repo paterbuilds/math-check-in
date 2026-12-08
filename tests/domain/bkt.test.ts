@@ -94,3 +94,38 @@ test('p always stays within [0.001, 0.999]', () => {
     }),
   )
 })
+
+test('guessFor caps at 0.5 for degenerate 1-choice items', () => {
+  expect(guessFor(item('symbolic', 1))).toBe(0.5)
+  expect(guessFor(item('symbolic', 2))).toBe(0.5)
+})
+
+test('numeric posteriors', () => {
+  expect(updateP(0.3, typedResp(true))).toBeCloseTo(0.9517, 3)
+  expect(updateP(0.3, mcResp(true))).toBeCloseTo(0.6120, 3)
+  expect(updateP(0.3, idkResp())).toBe(0.001)
+})
+
+test('formats counts correct responses only', () => {
+  const idkWord = resp(item('word', 0), false, true)
+  const e1 = foldEvidence(0.3, [idkWord, ...Array(3).fill(typedResp(true, 'symbolic'))], NOW)
+  expect(e1.formats).toEqual(['symbolic'])
+  expect(classify(e1, false)).not.toBe('mastered')
+  const e2 = foldEvidence(0.3, [idkWord, ...Array(3).fill(typedResp(true, 'symbolic')), typedResp(true, 'word')], NOW)
+  expect(classify(e2, false)).toBe('mastered')
+})
+
+test('IDK then 3 correct typed across 2 formats is mastered', () => {
+  const rs = [idkResp(), typedResp(true, 'symbolic'), typedResp(true, 'word'), typedResp(true, 'word')]
+  expect(classify(foldEvidence(0.3, rs, NOW), false)).toBe('mastered')
+})
+
+test('out-of-order input gives same result as sorted', () => {
+  const rs = [
+    typedResp(true, 'symbolic', NOW - 3 * DAY), idkResp(NOW - 2 * DAY),
+    typedResp(true, 'word', NOW - 1 * DAY), typedResp(false, 'word', NOW),
+  ]
+  const a = foldEvidence(0.3, rs, NOW)
+  const b = foldEvidence(0.3, [rs[3], rs[1], rs[0], rs[2]], NOW)
+  expect(b).toEqual(a)
+})

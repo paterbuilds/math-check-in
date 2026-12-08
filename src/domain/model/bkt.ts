@@ -8,7 +8,7 @@ const DAY_MS = 86400000
 const clamp = (p: number): number => Math.min(P_MAX, Math.max(P_MIN, p))
 
 export function guessFor(item: Item): number {
-  return item.choices && item.choices.length > 0 ? 1 / item.choices.length : CONFIG.guessTyped
+  return item.choices && item.choices.length > 0 ? Math.min(0.5, 1 / item.choices.length) : CONFIG.guessTyped
 }
 
 /** Standard BKT posterior P(known | observation). "I don't know" is an incorrect observation with slip=0, guess=0. */
@@ -21,6 +21,7 @@ export function updateP(p: number, r: Response): number {
   return clamp(den === 0 ? p : num / den)
 }
 
+/** formats = distinct formats of correct responses only, in first-seen order. */
 export interface SkillEvidence { p: number; n: number; formats: Format[]; lastAt: number }
 
 export function foldEvidence(prior: number, responses: Response[], now: number): SkillEvidence {
@@ -32,7 +33,7 @@ export function foldEvidence(prior: number, responses: Response[], now: number):
     const d = Math.max(0, (now - r.at) / DAY_MS)
     const w = Math.pow(0.5, d / CONFIG.decayHalfLifeDays)
     p = clamp(p + w * (updateP(p, r) - p))
-    if (!formats.includes(r.item.format)) formats.push(r.item.format)
+    if (r.correct && !r.idk && !formats.includes(r.item.format)) formats.push(r.item.format)
     if (r.at > lastAt) lastAt = r.at
   }
   return { p, n: sorted.length, formats, lastAt }
