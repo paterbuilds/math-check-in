@@ -1,5 +1,7 @@
 import type { Rng } from '../rng'
-import type { Choice, ErrorType } from '../types'
+import type { Choice, ErrorType, Op } from '../types'
+
+export type { Op }
 
 export interface Wrong { value: number; error: ErrorType }
 
@@ -51,8 +53,6 @@ export function placeValueWrongs(n: number): Wrong[] {
 }
 
 // ---------- whole-number operation distractors (also used to classify typed answers) ----------
-
-export type Op = '+' | '-' | '×' | '÷'
 
 /** Digits of n, ones first. */
 export const digitsOf = (n: number): number[] => String(n).split('').reverse().map(Number)

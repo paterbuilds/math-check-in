@@ -52,7 +52,7 @@ function symbolic(skillId: string, op: Op): ItemTemplate {
     id: `${skillId}.symbolic`, skillId, format: 'symbolic',
     make(rng) {
       const [a, b] = pair(rng, op, 'any')
-      return typedMade(skillId, 'symbolic', `${a} ${SYMBOL[op]} ${b} = ?`, `What is ${speakText(String(a))} ${SPOKEN[op]} ${speakText(String(b))}?`, apply(a, b, op), { factKey: key(a, b, op) })
+      return typedMade(skillId, 'symbolic', `${a} ${SYMBOL[op]} ${b} = ?`, `What is ${speakText(String(a))} ${SPOKEN[op]} ${speakText(String(b))}?`, apply(a, b, op), { factKey: key(a, b, op), operands: { a, b, op } })
     },
     solve: item => {
       const m = item.prompt.match(/^(\d+) ([+−×÷]) (\d+) = \?$/)!

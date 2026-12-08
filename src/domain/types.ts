@@ -1,5 +1,6 @@
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
 export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'unknown'
+export type Op = '+' | '-' | '×' | '÷'
 export type StrandId = 'numberSense' | 'wholeOps'
 
 export interface LadderRung { id: string; label: string; digitsA: number; digitsB: number }
@@ -42,6 +43,8 @@ export interface Item {
   answer: Answer
   choices?: Choice[]
   visual?: VisualSpec
+  /** Single-operation computation items: the two operands and the operation (used to classify typed errors). */
+  operands?: { a: number; b: number; op: Op }
   seed: number
   templateId: string
 }

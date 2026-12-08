@@ -85,7 +85,7 @@ const ladderStories: ItemTemplate[] = Object.entries(LADDER_TALES).flatMap(([ski
     story(skillId, tale.name, rng => {
       const o = operands(rng, skillId, rung?.digitsA ?? 0, rung?.digitsB ?? 0, false)
       const prompt = tale.text(o.a, o.b, rung?.id ?? '')
-      return typedMade(skillId, 'word', prompt, speakText(prompt), o.answer, rung ? { rungId: rung.id } : {})
+      return typedMade(skillId, 'word', prompt, speakText(prompt), o.answer, { ...(rung ? { rungId: rung.id } : {}), operands: { a: o.a, b: o.b, op: OPS[skillId] } })
     }, solveBySkill, rung?.id)))
 })
 

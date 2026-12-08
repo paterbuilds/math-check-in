@@ -247,7 +247,7 @@ function templatesFor(spec: Spec, rung?: LadderRung): ItemTemplate[] {
         const [A, B] = dims()
         const o = operands(rng, skillId, A, B, false)
         return typedMade(skillId, 'symbolic', `${fmt(o.a)} ${SYMBOL[op]} ${fmt(o.b)} = ?`,
-          `What is ${speakText(String(o.a))} ${SPOKEN[op]} ${speakText(String(o.b))}?`, o.answer, rungField)
+          `What is ${speakText(String(o.a))} ${SPOKEN[op]} ${speakText(String(o.b))}?`, o.answer, { ...rungField, operands: { a: o.a, b: o.b, op } })
       },
       solve: solveSymbolic,
     },
@@ -258,7 +258,7 @@ function templatesFor(spec: Spec, rung?: LadderRung): ItemTemplate[] {
         const o = operands(rng, skillId, A, B, false)
         const stories = skillId === 'sub-across-zeros' ? ACROSS_ZEROS_WORDS : WORDS[op]
         const prompt = rng.pick(stories).text(o.a, o.b)
-        return typedMade(skillId, 'word', prompt, speakText(prompt), o.answer, rungField)
+        return typedMade(skillId, 'word', prompt, speakText(prompt), o.answer, { ...rungField, operands: { a: o.a, b: o.b, op } })
       },
       solve: solveWord,
     },
