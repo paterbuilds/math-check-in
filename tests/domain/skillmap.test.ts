@@ -68,6 +68,6 @@ describe('skill map', () => {
       const n = s.formats.filter(f => !speech.includes(f)).length
       expect(n, s.id).toBeGreaterThanOrEqual(s.id === 'type-spoken-numbers' ? 1 : 3)
     }
-    expect(SKILLS.find(s => s.id === 'type-spoken-numbers')!.formats).toEqual(['spokenToTyped', 'writtenToSpoken', 'symbolic'])
+    expect(SKILLS.find(s => s.id === 'type-spoken-numbers')!.formats).toEqual(['spokenToTyped', 'writtenToSpoken', 'symbolic', 'word'])
   })
 })
