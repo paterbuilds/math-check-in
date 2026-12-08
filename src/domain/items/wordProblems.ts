@@ -35,7 +35,7 @@ function zeroyIn(rng: Rng, lo: number, hi: number): number {
 
 // ---------- whole-number operations with size ladders ----------
 
-interface Tale { name: string; text: (a: number, b: number) => string }
+interface Tale { name: string; text: (a: number, b: number, rungId: string) => string }
 
 const LADDER_TALES: Record<string, Tale[]> = {
   'add-multidigit': [
@@ -54,16 +54,21 @@ const LADDER_TALES: Record<string, Tale[]> = {
     { name: 'budget', text: (a, b) => `A department budgeted ${usd(a)} for the year and has spent ${usd(b)}. How much is left?` },
   ],
   'mul-multidigit': [
-    { name: 'freight', text: (a, b) => `A freight company hauls ${fmt(a)} pounds of cargo each day. How many pounds does it haul in ${fmt(b)} ${plural(b, 'day')}?` },
-    { name: 'shifts', text: (a, b) => `A factory line makes ${fmt(a)} parts on each shift. How many parts does it make in ${fmt(b)} ${plural(b, 'shift')}?` },
-    { name: 'printing', text: (a, b) => `A print shop runs ${fmt(a)} sheets an hour. How many sheets does it print in ${fmt(b)} ${plural(b, 'hour')}?` },
+    { name: 'crates', text: (a, b, r) => r === '5x4' ? `A port unloads ${fmt(b)} containers weighing ${fmt(a)} pounds each. How many pounds is that in all?`
+      : r === '4x3' ? `Each pallet holds ${fmt(a)} pounds of cargo. How many pounds are on ${fmt(b)} pallets?`
+      : `A warehouse packs ${fmt(a)} units in each crate. How many units are in ${fmt(b)} ${plural(b, 'crate')}?` },
+    { name: 'payroll', text: (a, b, r) => `Pay is ${usd(a)} per worker per ${PERIOD[r]}. What is the total pay for ${fmt(b)} ${plural(b, 'worker')} for one ${PERIOD[r]}?` },
+    { name: 'fleet', text: (a, b, r) => `A fleet has ${fmt(b)} ${plural(b, 'truck')}. Each truck drives ${fmt(a)} miles in one ${PERIOD[r]}. How many miles does the whole fleet drive in one ${PERIOD[r]}?` },
   ],
   'div-long': [
     { name: 'cases', text: (a, b) => `A company packs ${fmt(a)} bottles into cases of ${fmt(b)}. How many cases does it fill?` },
-    { name: 'payroll', text: (a, b) => `A payroll of ${usd(a)} is shared equally among ${fmt(b)} workers. How much does each worker get?` },
-    { name: 'loads', text: (a, b) => `A crew hauled ${fmt(a)} pounds of gravel in ${fmt(b)} equal loads. How many pounds were in each load?` },
+    { name: 'tips', text: (a, b) => `A restaurant shares ${usd(a)} in tips equally among ${fmt(b)} servers. How much does each server get?` },
+    { name: 'boxes', text: (a, b) => `A shipper packs ${fmt(a)} items equally into ${fmt(b)} boxes. How many items go in each box?` },
   ],
 }
+
+/** Pay or driving period that keeps the amount plausible at each multiplication rung. */
+const PERIOD: Record<string, string> = { '2x1': 'day', '2x2': 'day', '3x2': 'week', '3x3': 'week', '4x3': 'year', '5x4': 'year' }
 
 const OPS: Record<string, Op> = { 'add-multidigit': '+', 'sub-multidigit': '-', 'sub-across-zeros': '-', 'mul-multidigit': '×', 'div-long': '÷' }
 
@@ -79,7 +84,7 @@ const ladderStories: ItemTemplate[] = Object.entries(LADDER_TALES).flatMap(([ski
   return tales.flatMap(tale => (rungs ?? [undefined]).map(rung =>
     story(skillId, tale.name, rng => {
       const o = operands(rng, skillId, rung?.digitsA ?? 0, rung?.digitsB ?? 0, false)
-      const prompt = tale.text(o.a, o.b)
+      const prompt = tale.text(o.a, o.b, rung?.id ?? '')
       return typedMade(skillId, 'word', prompt, speakText(prompt), o.answer, rung ? { rungId: rung.id } : {})
     }, solveBySkill, rung?.id)))
 })
@@ -167,8 +172,8 @@ const placeValue: ItemTemplate[] = [
     const wrongs: Wrong[] = [
       { value: correct % 10, error: 'placeValue' }, { value: Math.floor(n / 10), error: 'placeValue' }, { value: Math.floor(n / 1000), error: 'placeValue' }, { value: n, error: 'concept' },
     ]
-    return nsChoiceMade({ skillId: PV, format: 'word', prompt: `A teller counts ${money(n)} in hundred-dollar bills first. How many hundred-dollar bills is that?` }, rng, correct, wrongs, choices)
-  }, item => valueOf(item, /counts \$([\d,]+) in/, m => Math.floor(parseNum(m[1]) / 100))),
+    return nsChoiceMade({ skillId: PV, format: 'word', prompt: `You exchange ${money(n)} for hundred-dollar bills, with any change in smaller bills. How many hundred-dollar bills do you get?` }, rng, correct, wrongs, choices)
+  }, item => valueOf(item, /exchange \$([\d,]+) for/, m => Math.floor(parseNum(m[1]) / 100))),
 ]
 
 const CO = 'compare-order'

@@ -21,3 +21,10 @@ test('choice answers compare choice id', () => {
   expect(isCorrect(item, 'b')).toBe(true)
   expect(isCorrect(item, 'a')).toBe(false)
 })
+
+test.each([['$450', 450], ['$1,200', 1200], [' $36 ', 36], ['$ 5', 5], ['$$5', null], ['5$', null], ['$', null]] as [string, number | null][])
+  ('number answers accept one leading dollar sign: %s', (raw, out) => expect(normalizeNumber(raw)).toBe(out))
+test('number item accepts $ but digits item does not', () => {
+  expect(isCorrect({ answer: { kind: 'number', value: 450 } } as Item, '$450')).toBe(true)
+  expect(isCorrect({ answer: { kind: 'digits', value: '450' } } as Item, '$450')).toBe(false)
+})

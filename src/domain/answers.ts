@@ -1,8 +1,8 @@
 import type { Item } from './types'
 
-/** Parse a typed number: ignores commas, spaces and one trailing period. Returns null if not a whole number. */
+/** Parse a typed number: ignores one leading dollar sign, commas, spaces and one trailing period. Returns null if not a whole number. */
 export function normalizeNumber(raw: string): number | null {
-  const s = raw.replace(/[,\s]/g, '').replace(/\.$/, '')
+  const s = raw.trim().replace(/^\$/, '').replace(/[,\s]/g, '').replace(/\.$/, '')
   if (!/^-?\d+$/.test(s)) return null
   return Number(s)
 }
