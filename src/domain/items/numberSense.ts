@@ -60,10 +60,10 @@ function toSpeech(text: string): string {
 const speakLines = (lines: string[]): string => lines.map(l => `Line ${toSpeech(l).replace(/\.$/, '')}.`).join(' ')
 
 const parseNum = (s: string): number => Number(s.replace(/,/g, ''))
-const money = (v: number): string => `$${formatNumber(v)}`
+export const money = (v: number): string => `$${formatNumber(v)}`
 
 /** Whole number with `len` digits (len >= 2); often has internal zeros (e.g. 40,006; 3,050; 207). */
-function zeroyNumber(rng: Rng, len: number): number {
+export function zeroyNumber(rng: Rng, len: number): number {
   const d: number[] = []
   for (let i = 0; i < len; i++) {
     if (i === 0) d.push(rng.int(1, 9))
@@ -76,7 +76,7 @@ function zeroyNumber(rng: Rng, len: number): number {
   return Number(d.join(''))
 }
 
-function choiceMade(
+export function choiceMade(
   base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual'>>,
   rng: Rng, correct: number, wrongs: Wrong[], n: ChoiceCount, label?: (v: number) => string,
 ): Made {
@@ -235,7 +235,7 @@ const COMPARE_CONTEXTS = [
 ]
 
 /** Look-alike dollar amounts that all fit the context's realistic range. */
-function lookAlikesIn(rng: Rng, lo: number, hi: number, fallback: number[]): number[] {
+export function lookAlikesIn(rng: Rng, lo: number, hi: number, fallback: number[]): number[] {
   for (let i = 0; i < 200; i++) {
     const base = zeroyNumber(rng, rng.int(String(lo).length, String(hi).length))
     if (base < lo || base > hi) continue
@@ -293,10 +293,10 @@ const coVisual: ItemTemplate = {
 // ---------- rounding ----------
 
 const RD = 'rounding'
-const roundTo = (x: number, p: number): number => Math.floor((x + p / 2) / p) * p
-const PNAME: Record<number, string> = { 10: 'ten', 100: 'hundred', 1000: 'thousand' }
+export const roundTo = (x: number, p: number): number => Math.floor((x + p / 2) / p) * p
+export const PNAME: Record<number, string> = { 10: 'ten', 100: 'hundred', 1000: 'thousand' }
 
-function roundCase(rng: Rng, range?: { lo: number; hi: number }): { x: number; p: number } {
+export function roundCase(rng: Rng, range?: { lo: number; hi: number }): { x: number; p: number } {
   const len = range ? rng.int(String(range.lo).length, String(range.hi).length) : rng.int(3, 5)
   const p = 10 ** rng.int(1, Math.min(3, len - 1))
   let x = zeroyNumber(rng, len)
@@ -314,7 +314,7 @@ const ROUND_CONTEXTS = [
   { thing: 'car repair bill', lo: 150, hi: 3500 },
 ]
 
-function roundWrongs(x: number, p: number): Wrong[] {
+export function roundWrongs(x: number, p: number): Wrong[] {
   const w: Wrong[] = [
     { value: Math.floor(x / p) * p, error: 'concept' },
     { value: Math.floor(x / p) * p + p, error: 'concept' },

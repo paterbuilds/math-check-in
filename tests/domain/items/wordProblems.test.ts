@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest'
+import { isCorrect } from '../../../src/domain/answers'
+import { createRng } from '../../../src/domain/rng'
+import { SKILLS } from '../../../src/domain/skillmap'
+import { instantiate, templatesFor } from '../../../src/domain/items/generator'
+import { registerAllTemplates } from '../../../src/domain/items'
+import { WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
+import type { Item } from '../../../src/domain/types'
+
+registerAllTemplates()
+const MEASURABLE = SKILLS.filter(s => s.strand !== undefined && !s.teacherCheckOnly && s.formats.includes('word'))
+const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
+const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
+const words = (s: string): number => s.trim().split(/\s+/).length
+
+describe('word problem coverage', () => {
+  test('each measurable stage-1 skill has >= 3 distinct word stories', () => {
+    expect(MEASURABLE.length).toBe(15)
+    for (const s of MEASURABLE) {
+      const own = WORD_TEMPLATES.filter(t => t.skillId === s.id)
+      const stories = new Set(own.map(t => (t.rungId ? t.id.slice(0, -(t.rungId.length + 1)) : t.id)))
+      expect(stories.size, s.id).toBeGreaterThanOrEqual(3)
+      for (const t of own) {
+        expect(t.format).toBe('word')
+        expect(t.id).toContain(`${s.id}.story.`)
+      }
+      for (const r of s.ladder ?? []) {
+        expect(own.filter(t => t.rungId === r.id).length, `${s.id}/${r.id}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  test('ids are unique, distinct from existing word templates, and registered', () => {
+    const ids = WORD_TEMPLATES.map(t => t.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const s of MEASURABLE) expect(templatesFor(s.id).some(t => t.id.startsWith(`${s.id}.word`)), s.id).toBe(true)
+    for (const t of WORD_TEMPLATES) expect(templatesFor(t.skillId, t.rungId).some(x => x.id === t.id), t.id).toBe(true)
+  })
+})
+
+describe.each(WORD_TEMPLATES.map(t => [t.id, t] as const))('word template %s', (_id, t) => {
+  test('answer key matches independent solve, 500 seeds; reading load and wording', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      expect(it.skillId).toBe(t.skillId)
+      expect(it.format).toBe('word')
+      expect(it.templateId).toBe(t.id)
+      if (t.rungId) expect(it.rungId).toBe(t.rungId)
+      expect(isCorrect(it, t.solve(it)), `${it.id}: ${it.prompt}`).toBe(true)
+      expect(words(it.prompt), it.prompt).toBeLessThanOrEqual(40)
+      expect(it.prompt + it.speak).not.toMatch(/!/)
+      expect(it.speak).not.toMatch(/[×÷−+=$]/)
+      const lower = it.prompt.toLowerCase()
+      for (const b of BANNED) expect(lower, `${it.id} mentions ${b}`).not.toContain(b)
+      if (it.choices) {
+        const n = (seed % 3) + 2
+        expect(it.choices).toHaveLength(n)
+        expect(new Set(it.choices.map(c => c.label)).size).toBe(n)
+        for (const c of it.choices.filter(c => !isCorrect(it, c.id))) {
+          expect(c.error, `${it.id} ${c.label}`).toBeDefined()
+          const swapped: Item = { ...it, answer: { kind: 'choice', choiceId: c.id } }
+          expect(isCorrect(swapped, t.solve(swapped)), `${it.id} wrong choice ${c.label}`).toBe(false)
+        }
+      }
+    }
+  })
+})

@@ -13,13 +13,13 @@ const FACT_SKILLS: { skillId: string; op: Op }[] = [
   { skillId: 'div-facts', op: '÷' },
 ]
 
-const apply = (a: number, b: number, op: Op): number => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b)
+export const apply = (a: number, b: number, op: Op): number => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b)
 
 /**
  * Operands for a fact. 'any' covers the whole fact table (add/multiply 0..12; subtract: minuend up to 18, subtrahend 0..12;
  * divide: divisor 1..12, quotient 0..12). 'natural' keeps stories sensible (no zeros, no "1 boxes").
  */
-function pair(rng: Rng, op: Op, kind: 'any' | 'natural'): [number, number] {
+export function pair(rng: Rng, op: Op, kind: 'any' | 'natural'): [number, number] {
   const lo = kind === 'any' ? 0 : 1
   switch (op) {
     case '+': return [rng.int(lo, 12), rng.int(lo, 12)]
@@ -35,9 +35,9 @@ function pair(rng: Rng, op: Op, kind: 'any' | 'natural'): [number, number] {
   }
 }
 
-const key = (a: number, b: number, op: Op): string => `${a}${op}${b}`
+export const key = (a: number, b: number, op: Op): string => `${a}${op}${b}`
 
-function factWrongs(a: number, b: number, op: Op): Wrong[] {
+export function factWrongs(a: number, b: number, op: Op): Wrong[] {
   const t = apply(a, b, op)
   const all: Wrong[] = [
     { value: factSlip(a, b, op), error: 'fact' },

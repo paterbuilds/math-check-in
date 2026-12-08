@@ -31,7 +31,7 @@ function digitsNumber(rng: Rng, len: number): number {
 interface Operands { a: number; b: number; answer: number }
 
 /** `spot` asks for operands whose worked solution has at least two parts. */
-function operands(rng: Rng, skillId: string, A: number, B: number, spot: boolean): Operands {
+export function operands(rng: Rng, skillId: string, A: number, B: number, spot: boolean): Operands {
   for (let tries = 0; tries < 2000; tries++) {
     switch (skillId) {
       case 'add-multidigit': { const a = digitsNumber(rng, A), b = digitsNumber(rng, B); return { a, b, answer: a + b } }
