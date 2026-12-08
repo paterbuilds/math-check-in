@@ -55,7 +55,7 @@ export function placeValueWrongs(n: number): Wrong[] {
 export type Op = '+' | '-' | '×' | '÷'
 
 /** Digits of n, ones first. */
-const digitsOf = (n: number): number[] => String(n).split('').reverse().map(Number)
+export const digitsOf = (n: number): number[] => String(n).split('').reverse().map(Number)
 const fromDigits = (d: number[]): number => Number([...d].reverse().join('') || '0')
 
 /**

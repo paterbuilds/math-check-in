@@ -4,8 +4,7 @@ import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import type { ItemTemplate } from '../../../src/domain/items/generator'
-import { registerAllTemplates } from '../../../src/domain/items'
-import { registerWholeOps } from '../../../src/domain/items'
+import { registerAllTemplates, registerWholeOps } from '../../../src/domain/items'
 import { noCarry, shiftedPartial, factSlip, wrongOp, subtractSmallerFromLarger } from '../../../src/domain/items/distractors'
 import type { Item } from '../../../src/domain/types'
 
@@ -83,7 +82,7 @@ describe('distractor functions', () => {
       expect(factSlip(a, b, op), `${a}${op}${b}`).not.toBe(truth)
     }
   })
-  test('factSlip off by one row: 23 × 4 slips to 23 × 5', () => { expect(factSlip(23, 4, '×')).toBe(23 * 4 + 3) })
+  test('factSlip is off by one in the lowest fact: 3 × 4 slips to 3 × 5, so 23 × 4 gives 95', () => { expect(factSlip(23, 4, '×')).toBe(95) })
   test('wrongOp uses another operation', () => {
     expect(wrongOp(6, 7, '×')).toBe(13)
     expect(wrongOp(6, 7, '+')).toBe(42)
@@ -177,6 +176,29 @@ describe('ladders', () => {
       const s = String(a)
       expect(s.slice(1, -1), String(a)).toContain('0')
       expect(Number(s[s.length - 1])).toBeLessThan(b % 10)
+    }
+  })
+  test('borrowing really crosses a zero (1000 seeds, every template)', () => {
+    const crosses = (a: number, b: number): boolean => {
+      const da = String(a).split('').reverse().map(Number), db = String(b).split('').reverse().map(Number)
+      let borrow = 0
+      for (let i = 0; i < da.length; i++) {
+        if (borrow === 1 && da[i] === 0) return true
+        borrow = da[i] - borrow < (db[i] ?? 0) ? 1 : 0
+      }
+      return false
+    }
+    expect(crosses(5073, 24)).toBe(false)
+    expect(crosses(5003, 24)).toBe(true)
+    for (const t of templatesFor('sub-across-zeros')) for (let seed = 1; seed <= 1000; seed++) {
+      const [a, b] = nums(build(t, seed).prompt)
+      expect(crosses(a, b), `${a} - ${b}`).toBe(true)
+    }
+  })
+  test('long division avoids multiples of ten for divisor and quotient', () => {
+    for (const t of templatesFor('div-long')) for (let seed = 1; seed <= 300; seed++) {
+      const [a, b] = nums(build(t, seed).prompt)
+      expect(b % 10).not.toBe(0); expect((a / b) % 10).not.toBe(0)
     }
   })
   test('symbolic multi-digit items are typed, with commas for thousands', () => {

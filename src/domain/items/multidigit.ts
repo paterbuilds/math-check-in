@@ -1,6 +1,6 @@
 import type { Rng } from '../rng'
 import type { Item, LadderRung } from '../types'
-import { formatNumber as fmt } from './distractors'
+import { digitsOf, formatNumber as fmt } from './distractors'
 import type { Op } from './distractors'
 import { registerTemplates } from './generator'
 import type { ChoiceCount, ItemTemplate } from './generator'
@@ -16,7 +16,6 @@ const SPECS: Spec[] = [
 ].map(s => ({ ...s, op: s.op as Op, rungs: WHOLE_OPS_SKILLS.find(k => k.id === s.skillId)!.ladder }))
 
 const PLACE = ['ones', 'tens', 'hundreds', 'thousands', 'ten-thousands']
-const digitsOf = (n: number): number[] => String(n).split('').reverse().map(Number)
 const nonzeroPlaces = (n: number): { place: number; value: number }[] =>
   digitsOf(n).map((d, i) => ({ place: i, value: d * 10 ** i })).filter(x => x.value !== 0)
 
@@ -50,9 +49,11 @@ function operands(rng: Rng, skillId: string, A: number, B: number, spot: boolean
       }
       case 'div-long': {
         const d = B === 1 ? rng.int(2, 9) : rng.int(11, 99)
+        if (d % 10 === 0) continue
         const lo = Math.max(2, Math.ceil(10 ** (A - 1) / d)), hi = Math.floor((10 ** A - 1) / d)
         if (lo > hi) continue
         const q = rng.int(lo, hi)
+        if (q % 10 === 0) continue
         if (spot && nonzeroPlaces(q).length < 2) continue
         return { a: d * q, b: d, answer: q }
       }
@@ -60,6 +61,17 @@ function operands(rng: Rng, skillId: string, A: number, B: number, spot: boolean
     }
   }
   throw new Error(`could not make operands for ${skillId}`)
+}
+
+/** True when column subtraction needs a borrow from a middle zero digit (the borrow passes through the zero). */
+export function borrowCrossesZero(a: number, b: number): boolean {
+  const da = digitsOf(a), db = digitsOf(b)
+  let borrow = 0
+  for (let i = 0; i < da.length; i++) {
+    if (borrow === 1 && da[i] === 0 && i < da.length - 1) return true
+    borrow = da[i] - borrow < (db[i] ?? 0) ? 1 : 0
+  }
+  return false
 }
 
 /** Minuend (3-5 digits) with a zero among its middle digits and a ones digit smaller than the subtrahend's, so borrowing crosses the zero. */
@@ -75,6 +87,7 @@ function acrossZeros(rng: Rng): Operands {
     const maxHigh = Math.floor((a - 1 - bLast) / 10)
     if (maxHigh < 1) continue
     const b = rng.int(1, maxHigh) * 10 + bLast
+    if (!borrowCrossesZero(a, b)) continue
     return { a, b, answer: a - b }
   }
 }
