@@ -70,7 +70,12 @@ describe.each(allTemplates.map(t => [t.id, t] as const))('template %s', (_id, t)
         expect(new Set(it.choices.map(c => c.label)).size, it.prompt).toBe(n)
         const wrong = it.choices.filter(c => !isCorrect(it, c.id))
         expect(wrong).toHaveLength(n - 1)
-        for (const c of wrong) expect(c.error, `${it.id} ${c.label}`).toBeDefined()
+        for (const c of wrong) {
+          expect(c.error, `${it.id} ${c.label}`).toBeDefined()
+          // Substituting a wrong choice as the answer must disagree with the independently recomputed answer.
+          const swapped: Item = { ...it, answer: { kind: 'choice', choiceId: c.id } }
+          expect(isCorrect(swapped, t.solve(swapped)), `${it.id} wrong choice ${c.label}`).toBe(false)
+        }
         expect(it.answer.kind).toBe('choice')
       }
     }
@@ -152,5 +157,39 @@ describe('visuals', () => {
       if (v.kind !== 'baseTen') throw new Error('expected baseTen')
       for (const x of [v.hundreds, v.tens, v.ones]) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(9) }
     }
+  })
+})
+
+describe('realistic dollar amounts', () => {
+  const amounts = (it: Item) => it.choices!.map(c => Number(c.label.replace(/[$,]/g, '')))
+  test('compare-order word amounts fit their context (500 seeds)', () => {
+    const t = byId('compare-order.word')
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      const [lo, hi] = /rent/.test(it.prompt) ? [500, 2500] : [1200, 6000]
+      for (const a of amounts(it)) { expect(a, `${it.id} ${it.prompt}`).toBeGreaterThanOrEqual(lo); expect(a).toBeLessThanOrEqual(hi) }
+    }
+  })
+  test('two-choice comparisons use comparative wording', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const a = instantiate(byId('compare-order.symbolic'), createRng(seed), seed, 2)
+      expect(a.prompt).toMatch(/^Which number is (greater|smaller)\?$/)
+      expect(instantiate(byId('compare-order.word'), createRng(seed), seed, 2).prompt).toMatch(/higher|lower/)
+    }
+  })
+  test('rounding word amounts fit their context and the story has no mile markers', () => {
+    const t = byId('rounding.word')
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      const x = Number(it.prompt.match(/\$([\d,]+)/)![1].replace(/,/g, ''))
+      const [lo, hi] = /paycheck/.test(it.prompt) ? [800, 4000] : /rent/.test(it.prompt) ? [500, 2500] : [150, 3500]
+      expect(x, it.prompt).toBeGreaterThanOrEqual(lo); expect(x).toBeLessThanOrEqual(hi)
+    }
+    for (let seed = 1; seed <= 50; seed++) expect(build(byId('number-line.word'), seed).prompt).not.toMatch(/mile marker/i)
+  })
+  test('rounding spot-the-mistake can put the mistake on every line', () => {
+    const lines = new Set<string>()
+    for (let seed = 1; seed <= 300; seed++) lines.add((build(byId('rounding.spotMistake'), seed).answer as { choiceId: string }).choiceId)
+    expect([...lines].sort()).toEqual(['line1', 'line2', 'line3', 'line4'])
   })
 })

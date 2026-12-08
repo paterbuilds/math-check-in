@@ -123,7 +123,7 @@ const tsnSymbolic: ItemTemplate = {
 const tsnWord: ItemTemplate = {
   id: `${TSN}.word`, skillId: TSN, format: 'word',
   make(rng) {
-    const n = zeroyNumber(rng, rng.int(3, 5))
+    const n = zeroyNumber(rng, rng.int(3, 4))
     const prompt = rng.next() < 0.5
       ? `A check says "${toWords(n)} dollars." Type the amount in numbers.`
       : `A receipt says the total is ${toWords(n)} dollars. Type the amount in numbers.`
@@ -229,23 +229,40 @@ function lookAlikes(rng: Rng, len: number): number[] {
   return [base, ...pool.slice(0, 3)]
 }
 
+const COMPARE_CONTEXTS = [
+  { prompt: 'You are comparing job offers. Which monthly pay is the {w}?', high: 'highest', low: 'lowest', two: ['higher', 'lower'], lo: 1200, hi: 6000, fallback: [2050, 2005, 2500, 5020] },
+  { prompt: 'You are comparing apartments. Which monthly rent is the {w}?', high: 'highest', low: 'lowest', two: ['higher', 'lower'], lo: 500, hi: 2500, fallback: [1050, 1005, 1500, 1150] },
+]
+
+/** Look-alike dollar amounts that all fit the context's realistic range. */
+function lookAlikesIn(rng: Rng, lo: number, hi: number, fallback: number[]): number[] {
+  for (let i = 0; i < 200; i++) {
+    const base = zeroyNumber(rng, rng.int(String(lo).length, String(hi).length))
+    if (base < lo || base > hi) continue
+    const pool = rng.shuffle(placeValueWrongs(base).map(w => w.value).filter(v => v >= lo && v <= hi))
+    if (pool.length >= 3) return [base, ...pool.slice(0, 3)]
+  }
+  return fallback
+}
+
 function compareTemplate(format: 'symbolic' | 'word'): ItemTemplate {
   return {
     id: `${CO}.${format}`, skillId: CO, format,
     make(rng, { choices }) {
-      const values = lookAlikes(rng, format === 'word' ? rng.int(3, 4) : rng.int(3, 5))
+      const ctx = rng.pick(COMPARE_CONTEXTS)
+      const values = format === 'word' ? lookAlikesIn(rng, ctx.lo, ctx.hi, ctx.fallback) : lookAlikes(rng, rng.int(3, 5))
       const high = rng.next() < 0.5
       const correct = high ? Math.max(...values) : Math.min(...values)
       const wrongs = values.filter(v => v !== correct).map(value => ({ value, error: 'placeValue' as const }))
       const two = choices === 2
       const prompt = format === 'word'
-        ? (high ? 'You are comparing job offers. Which monthly pay is the highest?' : 'You are comparing apartments. Which monthly rent is the lowest?')
-        : `Which number is the ${high ? (two ? 'greater' : 'greatest') : (two ? 'smaller' : 'smallest')}?`
+        ? ctx.prompt.replace('{w}', two ? ctx.two[high ? 0 : 1] : high ? ctx.high : ctx.low)
+        : `Which number is ${two ? (high ? 'greater' : 'smaller') : `the ${high ? 'greatest' : 'smallest'}`}?`
       return choiceMade({ skillId: CO, format, prompt }, rng, correct, wrongs, choices, format === 'word' ? money : formatNumber)
     },
     solve: item => {
       const vals = item.choices!.map(c => labelValue(item, c.id))
-      const wantHigh = /highest|greater|greatest/.test(item.prompt)
+      const wantHigh = /highest|higher|greater|greatest/.test(item.prompt)
       return idOfValue(wantHigh ? Math.max(...vals) : Math.min(...vals))
     },
   }
@@ -279,13 +296,23 @@ const RD = 'rounding'
 const roundTo = (x: number, p: number): number => Math.floor((x + p / 2) / p) * p
 const PNAME: Record<number, string> = { 10: 'ten', 100: 'hundred', 1000: 'thousand' }
 
-function roundCase(rng: Rng): { x: number; p: number } {
-  const len = rng.int(3, 5)
+function roundCase(rng: Rng, range?: { lo: number; hi: number }): { x: number; p: number } {
+  const len = range ? rng.int(String(range.lo).length, String(range.hi).length) : rng.int(3, 5)
   const p = 10 ** rng.int(1, Math.min(3, len - 1))
   let x = zeroyNumber(rng, len)
-  if (x % p === 0) x += rng.int(1, p - 1)
+  if (range) {
+    for (let i = 0; i < 100 && (x < range.lo || x > range.hi); i++) x = zeroyNumber(rng, len)
+    if (x < range.lo || x > range.hi) x = range.lo + 5
+  }
+  if (x % p === 0) x += range && x + 1 > range.hi ? -1 : 1
   return { x, p }
 }
+
+const ROUND_CONTEXTS = [
+  { thing: 'paycheck', lo: 800, hi: 4000 },
+  { thing: 'rent bill', lo: 500, hi: 2500 },
+  { thing: 'car repair bill', lo: 150, hi: 3500 },
+]
 
 function roundWrongs(x: number, p: number): Wrong[] {
   const w: Wrong[] = [
@@ -300,8 +327,9 @@ function roundingTemplate(format: 'symbolic' | 'word'): ItemTemplate {
   return {
     id: `${RD}.${format}`, skillId: RD, format,
     make(rng, { choices }) {
-      const { x, p } = roundCase(rng)
-      const thing = rng.pick(['paycheck', 'rent bill', 'car repair bill'])
+      const ctx = rng.pick(ROUND_CONTEXTS)
+      const thing = ctx.thing
+      const { x, p } = format === 'word' ? roundCase(rng, ctx) : roundCase(rng)
       const prompt = format === 'symbolic'
         ? `Round ${formatNumber(x)} to the nearest ${PNAME[p]}.`
         : `Your ${thing} is ${money(x)}. Round it to the nearest ${PNAME[p]} dollars.`
@@ -321,19 +349,20 @@ const rdSpot: ItemTemplate = {
     const { x, p } = roundCase(rng)
     const H = Math.floor(x / p) % 10, R = Math.floor(x / (p / 10)) % 10
     const floor = Math.floor(x / p) * p
-    const kind = rng.int(1, 3)
-    // kind 1: wrong digit looked at (line 2); 2: wrong decision (line 3); 3: answer ignores the decision (line 4)
+    const kind = rng.int(1, 4)
+    // kind 1: wrong digit looked at (line 2); 2: wrong decision (line 3); 3: answer ignores the decision (line 4); 4: wrong place digit (line 1)
+    const shownH = kind === 4 ? (H + rng.int(1, 9)) % 10 : H
     const shownR = kind === 1 ? (R + rng.int(1, 9)) % 10 : R
     const up = kind === 2 ? !(R >= 5) : shownR >= 5
     const result = kind === 3 ? (R >= 5 ? floor : floor + p) : up ? floor + p : floor
     const name = `${PNAME[p]}s`
     const text = [
-      `1. The ${name} digit is ${H}.`,
+      `1. The ${name} digit is ${shownH}.`,
       `2. The digit to its right is ${shownR}.`,
       `3. ${shownR} is ${shownR >= 5 ? '5 or more' : 'less than 5'}, so round ${up ? 'up' : 'down'}.`,
       `4. The answer is ${formatNumber(result)}.`,
     ]
-    const bad = kind + 1
+    const bad = [0, 2, 3, 4, 1][kind]
     const others = rng.shuffle([1, 2, 3, 4].filter(i => i !== bad)).slice(0, choices - 1)
     const prompt = `A coworker rounded ${formatNumber(x)} to the nearest ${PNAME[p]}. Each line is one step. Which line has a mistake?`
     return {
@@ -402,15 +431,15 @@ const nlSymbolic: ItemTemplate = {
 const nlWord: ItemTemplate = {
   id: `${NL}.word`, skillId: NL, format: 'word',
   make(rng, { choices }) {
-    const s = rng.pick([10, 20, 50, 100])
-    const start = s * rng.int(2, 30), k = rng.int(2, 5)
+    const s = rng.pick([5, 10, 20, 25])
+    const start = s * rng.int(2, 12), k = rng.int(2, 5)
     const wrongs: Wrong[] = [
       { value: start + k, error: 'concept' }, { value: start + (k - 1) * s, error: 'lostTrack' }, { value: start + (k + 1) * s, error: 'lostTrack' },
     ]
-    return choiceMade({ skillId: NL, format: 'word', prompt: `Mile markers on a highway are ${s} miles apart. You are at marker ${formatNumber(start)}. What marker is ${k} markers ahead?` }, rng, start + k * s, wrongs, choices)
+    return choiceMade({ skillId: NL, format: 'word', prompt: `Exit numbers on a highway go up by ${s}. You just passed exit ${formatNumber(start)}. What is the number of the exit ${k} exits ahead?` }, rng, start + k * s, wrongs, choices)
   },
   solve: item => {
-    const m = item.prompt.match(/are (\d+) miles apart.*marker ([\d,]+)\. What marker is (\d+) markers/)!
+    const m = item.prompt.match(/go up by (\d+)\. You just passed exit ([\d,]+)\. .*the exit (\d+) exits ahead/)!
     return idOfValue(parseNum(m[2]) + Number(m[1]) * Number(m[3]))
   },
 }
