@@ -28,6 +28,8 @@ export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
   | { kind: 'numberLine'; min: number; max: number; marks: number[] }
   | { kind: 'worked'; lines: string[] }
+  | { kind: 'array'; rows: number; cols: number }
+  | { kind: 'dots'; groups: number[]; crossed?: number }
 
 export interface Item {
   id: string

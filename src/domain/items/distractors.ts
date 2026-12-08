@@ -49,3 +49,59 @@ export function placeValueWrongs(n: number): Wrong[] {
   out.delete(n)
   return [...out].map(value => ({ value, error: 'placeValue' as const }))
 }
+
+// ---------- whole-number operation distractors (also used to classify typed answers) ----------
+
+export type Op = '+' | '-' | '×' | '÷'
+
+/** Digits of n, ones first. */
+const digitsOf = (n: number): number[] => String(n).split('').reverse().map(Number)
+const fromDigits = (d: number[]): number => Number([...d].reverse().join('') || '0')
+
+/**
+ * Regrouping slip. '+': each column's carry is dropped (47 + 38 -> 75). '×': every single-digit product
+ * keeps only its ones digit. '-': see subtractSmallerFromLarger.
+ */
+export function noCarry(a: number, b: number, op: '+' | '-' | '×'): number {
+  if (op === '-') return subtractSmallerFromLarger(a, b)
+  const da = digitsOf(a), db = digitsOf(b)
+  if (op === '+') {
+    const len = Math.max(da.length, db.length)
+    return fromDigits(Array.from({ length: len }, (_, i) => ((da[i] ?? 0) + (db[i] ?? 0)) % 10))
+  }
+  let total = 0
+  db.forEach((y, j) => { total += fromDigits(da.map(x => (x * y) % 10)) * 10 ** j })
+  return total
+}
+
+/** Multiplication where each partial product is added without shifting it to its place: 23 x 14 -> 23*4 + 23*1. */
+export function shiftedPartial(a: number, b: number): number {
+  return digitsOf(b).reduce((sum, y) => sum + a * y, 0)
+}
+
+/** One basic fact is off by one row: the lowest fact in the work is wrong by one (23 x 4 -> 23 x 5). Never the true answer (except 0 x 0). */
+export function factSlip(a: number, b: number, op: Op): number {
+  switch (op) {
+    case '+': return a + b + 1
+    case '-': return a - b - 1 >= 0 ? a - b - 1 : a - b + 1
+    case '÷': return b === 0 ? 0 : Math.floor(a / b) + 1
+    case '×': {
+      if (a === 0) return b
+      const da = digitsOf(a)
+      const i = da.findIndex(x => x !== 0)
+      return a * b + da[i] * 10 ** i
+    }
+  }
+}
+
+/** The answer to a different operation (adds when asked to multiply, multiplies when asked to add, and so on). */
+export function wrongOp(a: number, b: number, op: Op = '+'): number {
+  return op === '×' || op === '-' ? a + b : a * b
+}
+
+/** Subtraction that takes the smaller digit from the larger in every column (no borrowing). */
+export function subtractSmallerFromLarger(a: number, b: number): number {
+  const da = digitsOf(a), db = digitsOf(b)
+  const len = Math.max(da.length, db.length)
+  return fromDigits(Array.from({ length: len }, (_, i) => Math.abs((da[i] ?? 0) - (db[i] ?? 0))))
+}
