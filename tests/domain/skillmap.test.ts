@@ -58,4 +58,16 @@ describe('skill map', () => {
     expect(g.dependents('place-value')).toContain('compare-order')
     expect(g.byStrand('wholeOps')).toContain('order-of-ops')
   })
+  test('no skill lists a teacherCheckOnly skill as a prerequisite', () => {
+    const teacher = new Set(SKILLS.filter(s => s.teacherCheckOnly).map(s => s.id))
+    for (const s of SKILLS) for (const p of s.prereqs) expect(teacher.has(p), `${s.id} -> ${p}`).toBe(false)
+  })
+  test('measurable skills have enough formats that do not need speech', () => {
+    const speech = ['spokenToTyped', 'writtenToSpoken']
+    for (const s of SKILLS.filter(s => !s.teacherCheckOnly)) {
+      const n = s.formats.filter(f => !speech.includes(f)).length
+      expect(n, s.id).toBeGreaterThanOrEqual(s.id === 'type-spoken-numbers' ? 1 : 3)
+    }
+    expect(SKILLS.find(s => s.id === 'type-spoken-numbers')!.formats).toEqual(['spokenToTyped', 'writtenToSpoken', 'symbolic'])
+  })
 })
