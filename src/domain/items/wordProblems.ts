@@ -54,11 +54,11 @@ const LADDER_TALES: Record<string, Tale[]> = {
     { name: 'budget', text: (a, b) => `A department budgeted ${usd(a)} for the year and has spent ${usd(b)}. How much is left?` },
   ],
   'mul-multidigit': [
-    { name: 'crates', text: (a, b, r) => r === '5x4' ? `A port unloads ${fmt(b)} containers weighing ${fmt(a)} pounds each. How many pounds is that in all?`
+    { name: 'crates', text: (a, b, r) => r === '5x4' ? `Each container at a port weighs ${fmt(a)} pounds. How many pounds is that for ${fmt(b)} ${plural(b, 'container')}?`
       : r === '4x3' ? `Each pallet holds ${fmt(a)} pounds of cargo. How many pounds are on ${fmt(b)} pallets?`
       : `A warehouse packs ${fmt(a)} units in each crate. How many units are in ${fmt(b)} ${plural(b, 'crate')}?` },
     { name: 'payroll', text: (a, b, r) => `Pay is ${usd(a)} per worker per ${PERIOD[r]}. What is the total pay for ${fmt(b)} ${plural(b, 'worker')} for one ${PERIOD[r]}?` },
-    { name: 'fleet', text: (a, b, r) => `A fleet has ${fmt(b)} ${plural(b, 'truck')}. Each truck drives ${fmt(a)} miles in one ${PERIOD[r]}. How many miles does the whole fleet drive in one ${PERIOD[r]}?` },
+    { name: 'fleet', text: (a, b, r) => `Each truck drives ${fmt(a)} miles in one ${PERIOD[r]}. How many miles do ${fmt(b)} ${plural(b, 'truck')} drive in one ${PERIOD[r]}?` },
   ],
   'div-long': [
     { name: 'cases', text: (a, b) => `A company packs ${fmt(a)} bottles into cases of ${fmt(b)}. How many cases does it fill?` },
