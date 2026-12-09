@@ -59,6 +59,8 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(choiceEl(id))
     return
   }
+  // The digit pad cannot type fractions, money or time yet (fraction pad: Task 9), so press "I don't know this yet" for those.
+  if (a.kind === 'fraction' || a.kind === 'money' || a.kind === 'time') { idk(); return }
   const truth = answerText(item)
   const typed = right ? truth : truth === '1' ? '2' : '1'
   for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
