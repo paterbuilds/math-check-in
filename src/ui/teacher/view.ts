@@ -27,9 +27,15 @@ export function displayUnit(s: Skill): string {
 
 /**
  * Ruling R27: start-of-year evidence for a unit, judged at the baseline time (never at "now", so it can't drift).
- * baselineAt set: answers up to it, judged at baselineAt. Not yet set: the diagnostic answers, judged at the last one's time.
+ * Spec §9a: the unit's skill has a skillBaselineAt entry: answers up to it, judged at it. Otherwise baselineAt set: answers
+ * up to it, judged at baselineAt. Not yet set: the diagnostic answers, judged at the last one's time.
  */
 export function baselineEvidence(p: Profile, responses: Response[], unitKey: string): SkillEvidence | undefined {
+  const skillAt = p.skillBaselineAt?.[unitKey.split('#')[0]]
+  if (skillAt !== undefined) {
+    const upTo = responses.filter(r => r.at <= skillAt)
+    return upTo.length === 0 ? undefined : statuses(engineState(p, upTo, skillAt)).get(unitKey)?.evidence
+  }
   const base = p.baselineAt !== null ? responses.filter(r => r.at <= p.baselineAt!) : responses.filter(r => r.context === 'diagnostic')
   if (base.length === 0) return undefined
   const at = p.baselineAt ?? Math.max(...base.map(r => r.at))

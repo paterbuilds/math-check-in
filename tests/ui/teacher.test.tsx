@@ -4,15 +4,18 @@ import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { App } from '../../src/ui/app'
 import { hashPin, openDb } from '../../src/storage/db'
-import { exportData, MSG_NOT_BACKUP } from '../../src/storage/exportImport'
+import { applyImport, exportData, MSG_NOT_BACKUP, parseImport } from '../../src/storage/exportImport'
+import type { ExportFile } from '../../src/storage/exportImport'
 import type { Profile, Repo } from '../../src/storage/db'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import type { Format, Item, Response } from '../../src/domain/types'
-import { responseId, withBaseline } from '../../src/ui/student/session'
-import { diagnosticComplete, nextStep, recordResponse } from '../../src/domain/engine/engine'
+import { engineState, responseId, withBaseline, withSkillBaselines } from '../../src/ui/student/session'
+import { diagnosticComplete, nextStep, recordResponse, skillStatuses, statuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
-import { teacherView } from '../../src/ui/teacher/view'
+import { baselineEvidence, pctOf, teacherView } from '../../src/ui/teacher/view'
+import { SKILLS } from '../../src/domain/skillmap'
+import fixture from '../fixtures/stage1-backup.json'
 import { dbName, mkProfile } from '../storage/helpers'
 import { installClock, passAnswerGuard } from './clock'
 
@@ -409,4 +412,84 @@ test('“at the start” does not change when now moves forward a year (R27)', (
   const q = mkProfile({ settings })
   render(<SkillDetail profile={q} responses={rs} view={teacherView(q, rs, Date.now() + 365 * 86_400_000)} skillId="mul-facts" onUpdate={() => {}} onBack={() => {}} />)
   expect(start(screen.getByRole('region', { name: 'Confidence' }).textContent ?? '')).toBe(start(today))
+})
+
+describe('per-skill start-of-year baseline (spec §9a)', () => {
+  const { backup, expectedBaselinePct, now: fixtureNow } = fixture as unknown as { backup: ExportFile; expectedBaselinePct: Record<string, number | undefined>; now: number }
+
+  /** A diagnostic answer to a fresh item of `skillId`, right or wrong (the engine reads `correct`). */
+  const answered = (skillId: string, i: number, at: number, correct: boolean): Response => {
+    const item = generateItem(skillId, { seed: 700 + i, format: FORMATS[i % 3], choices: 4 })
+    const a = item.answer
+    return {
+      id: responseId(i), itemId: item.id, item, given: correct ? (a.kind === 'choice' ? a.choiceId : answerText(item)) : null,
+      idk: !correct, correct, ms: 1500, at, sessionId: 's', context: 'diagnostic',
+    }
+  }
+  const emptyState = (): EngineState => ({ responses: [], queue: [], flaggedTemplates: [], settings, now: 1_000 })
+
+  test('after import of the Stage 1 fixture, Stage 1 baseline figures equal those computed by the fixture script', async () => {
+    const parsed = await parseImport(new Blob([JSON.stringify(backup)]))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    const repo = await openDb(dbName())
+    await applyImport(repo, parsed.data, 'replace')
+    const p = (await repo.getProfile())!
+    const rs = await repo.responses()
+    expect(p.skillBaselineAt).toBeUndefined()
+    const got = Object.fromEntries(Object.keys(expectedBaselinePct).map(k => [k, pctOf(baselineEvidence(p, rs, k))]))
+    expect(got).toEqual(expectedBaselinePct)
+  })
+
+  test('first time frac-equivalent is resolved, skillBaselineAt records that answer time; later answers do not move it', () => {
+    let state = emptyState()
+    let p = mkProfile({ settings })
+    let resolvedAt: number | undefined
+    for (let i = 0; i < 12 && resolvedAt === undefined; i++) {
+      const r = answered('frac-equivalent', i, 2_000 + i * 1000, true)
+      state = recordResponse({ ...state, now: r.at }, r)
+      const hadEntry = p.skillBaselineAt?.['frac-equivalent'] !== undefined
+      p = withSkillBaselines(p, state, r)
+      expect(hadEntry).toBe(false)
+      if (p.skillBaselineAt?.['frac-equivalent'] !== undefined) resolvedAt = r.at
+      else expect(skillStatuses(state).get('frac-equivalent')).not.toBe('mastered')
+    }
+    expect(resolvedAt).toBeDefined()
+    expect(skillStatuses(state).get('frac-equivalent')).toBe('mastered')
+    expect(p.skillBaselineAt).toEqual({ 'frac-equivalent': resolvedAt })
+    for (let i = 20; i < 24; i++) {
+      const r = answered('frac-equivalent', i, 50_000 + i * 1000, false)
+      state = recordResponse({ ...state, now: r.at }, r)
+      p = withSkillBaselines(p, state, r)
+    }
+    expect(p.skillBaselineAt).toEqual({ 'frac-equivalent': resolvedAt })
+    // Skill detail's start-of-year figure is judged at that time, not at baselineAt (still null here).
+    const upToThen = state.responses.filter(r => r.at <= resolvedAt!)
+    expect(baselineEvidence(p, state.responses, 'frac-equivalent')).toEqual(statuses({ ...state, responses: upToThen, now: resolvedAt! }).get('frac-equivalent')!.evidence)
+  })
+
+  test('a skill resolved only by assumption gets no entry', () => {
+    let state = emptyState()
+    let p = mkProfile({ settings })
+    for (let i = 0; i < 12 && skillStatuses(state).get('frac-compare') !== 'mastered'; i++) {
+      const r = answered('frac-compare', i, 2_000 + i * 1000, true)
+      state = recordResponse({ ...state, now: r.at }, r)
+      p = withSkillBaselines(p, state, r)
+    }
+    expect(skillStatuses(state).get('frac-compare')).toBe('mastered')
+    expect(skillStatuses(state).get('frac-equivalent')).toBe('assumed')
+    expect(Object.keys(p.skillBaselineAt ?? {})).toEqual(['frac-compare'])
+  })
+
+  test('skills already resolved when an imported Stage 1 baseline was set never get an entry', () => {
+    const p0 = backup.profile
+    const pending = p0.pending!
+    const r: Response = {
+      id: responseId(backup.responses.length), itemId: pending.item.id, item: pending.item, given: null, idk: true, correct: false,
+      ms: 900, at: fixtureNow + 20_000, sessionId: 's2', context: 'diagnostic',
+    }
+    const state = recordResponse({ ...engineState(p0, backup.responses, r.at) }, r)
+    const p = withSkillBaselines(p0, state, r)
+    const stage1 = SKILLS.filter(s => s.strand === 'numberSense' || s.strand === 'wholeOps').map(s => s.id)
+    expect(Object.keys(p.skillBaselineAt ?? {}).filter(id => stage1.includes(id))).toEqual([])
+  })
 })

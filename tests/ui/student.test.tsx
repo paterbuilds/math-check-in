@@ -8,10 +8,14 @@ import { openDb } from '../../src/storage/db'
 import type { Profile, Repo } from '../../src/storage/db'
 import { nextStep, recordResponse, skillStatuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
-import { registerAllTemplates } from '../../src/domain/items'
+import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import type { Item, Response } from '../../src/domain/types'
-import { buildResponse } from '../../src/ui/student/session'
+import { buildResponse, engineState } from '../../src/ui/student/session'
+import { applyImport, parseImport } from '../../src/storage/exportImport'
+import type { ExportFile } from '../../src/storage/exportImport'
+import { baselineEvidence, pctOf } from '../../src/ui/teacher/view'
+import fixture from '../fixtures/stage1-backup.json'
 import { dbName, mkProfile } from '../storage/helpers'
 import { advanceClock, freezeClock, installClock, passAnswerGuard } from './clock'
 
@@ -399,5 +403,60 @@ describe('buildResponse fraction notes', () => {
   test('lowest terms and wrong answers carry no note', () => {
     expect(buildResponse(simplifyItem, 'diagnostic', '3/4', 1000, 1, 's', 'r1').note).toBeUndefined()
     expect(buildResponse(simplifyItem, 'diagnostic', '1/2', 1000, 1, 's', 'r1').note).toBeUndefined()
+  })
+})
+
+describe('Stage 1 backup after the upgrade (spec §10, Review Focus #1)', () => {
+  const { backup, expectedBaselinePct } = fixture as unknown as { backup: ExportFile; expectedBaselinePct: Record<string, number | undefined> }
+
+  test('pending Stage 1 item from the fixture is shown after upgrade with the same prompt, and answering it commits once', async () => {
+    const repo = await openDb(dbName())
+    const parsed = await parseImport(new Blob([JSON.stringify(backup)]))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    await applyImport(repo, parsed.data, 'replace')
+    const saved = backup.profile.pending!.item
+    render(<App repo={repo} />)
+    await screen.findByText(saved.prompt)
+    expect(document.querySelector('[data-item-id]')?.getAttribute('data-item-id')).toBe(saved.id)
+    expect((await pendingItem(repo))).toEqual(saved)
+    answer(saved, true)
+    const next = await shownItem(repo, saved.id)
+    await new Promise(r => setTimeout(r, 50))
+    const rs = await repo.responses()
+    expect(rs).toHaveLength(backup.responses.length + 1)
+    expect(rs.filter(r => r.itemId === saved.id && !backup.responses.some(b => b.id === r.id))).toHaveLength(1)
+    expect(rs[rs.length - 1]).toMatchObject({ itemId: saved.id, item: saved, correct: true, context: 'diagnostic' })
+    expect(next.id).not.toBe(saved.id)
+    // The answer committed after the upgrade leaves the Stage 1 start-of-year figures as they were.
+    const p = (await repo.getProfile())!
+    expect(p.baselineAt).toBe(backup.profile.baselineAt)
+    const stage1 = SKILLS.filter(s => s.strand === 'numberSense' || s.strand === 'wholeOps').map(s => s.id)
+    expect(Object.keys(p.skillBaselineAt ?? {}).filter(id => stage1.includes(id))).toEqual([])
+    const got = Object.fromEntries(Object.keys(expectedBaselinePct).map(k => [k, pctOf(baselineEvidence(p, rs, k))]))
+    expect(got).toEqual(expectedBaselinePct)
+  })
+
+  test('the answer that first resolves a skill stores its skillBaselineAt with that answer', async () => {
+    const start = Date.now() - 600_000
+    const formats = ['symbolic', 'word', 'visual'] as const
+    const seeded: Response[] = [0, 1, 2].map(i => {
+      const item = generateItem('place-value', { seed: 900 + i, format: formats[i], choices: 4 })
+      const a = item.answer
+      return { id: `r000000${i}-seed`, itemId: item.id, item, given: a.kind === 'choice' ? a.choiceId : answerText(item), idk: false, correct: true, ms: 1500, at: start + i * 1000, sessionId: 'old', context: 'diagnostic' }
+    })
+    const item = generateItem('place-value', { seed: 950, format: 'symbolic', choices: 4 })
+    const repo = await openDb(dbName())
+    await repo.replaceAll(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 'old', context: 'diagnostic' } }), seeded)
+    const before = (await repo.getProfile())!
+    expect(skillStatuses(engineState(before, seeded, Date.now())).get('place-value')).not.toBe('mastered')
+    render(<App repo={repo} />)
+    await screen.findByText(item.prompt)
+    answer(item, true)
+    await shownItem(repo, item.id)
+    const rs = await repo.responses()
+    const mine = rs.find(r => r.itemId === item.id)!
+    const p = (await repo.getProfile())!
+    expect(skillStatuses(engineState(p, rs, mine.at)).get('place-value')).toBe('mastered')
+    expect(p.skillBaselineAt).toEqual({ 'place-value': mine.at })
   })
 })

@@ -1,5 +1,8 @@
 import { diagnosticComplete, enqueueSpotChecks, nextStep } from '../../domain/engine/engine'
 import type { EngineState } from '../../domain/engine/engine'
+import { analyze, GRAPH } from '../../domain/engine/analysis'
+import { skillDone } from '../../domain/engine/navigate'
+import { registerAllTemplates } from '../../domain/items'
 import { CONFIG } from '../../domain/model/config'
 import type { Item, Response, StudentSettings } from '../../domain/types'
 import { classifyError } from '../../domain/errors/classify'
@@ -49,6 +52,28 @@ export function advance(p: Profile, state: EngineState, sessionId: string): Prof
  */
 export function withBaseline(p: Profile, state: EngineState, r: Response): Profile {
   return p.baselineAt === null && diagnosticComplete(state) ? { ...p, baselineAt: r.at } : p
+}
+
+const MEASURABLE = GRAPH.topo().filter(id => !GRAPH.get(id).teacherCheckOnly)
+
+/**
+ * Spec §9a: records, once per skill, the answer at which a measurable skill with diagnostic answers first became resolved
+ * (skillDone), in the same profile write as that answer. A skill that was already resolved when an earlier baselineAt was
+ * set (e.g. every Stage 1 skill of a student who finished Stage 1 before the upgrade) first resolved before then, so it gets
+ * no entry and keeps the baselineAt figure. Assumed skills have no diagnostic answers and get no entry.
+ */
+export function withSkillBaselines(p: Profile, state: EngineState, r: Response): Profile {
+  registerAllTemplates()
+  const rec = p.skillBaselineAt ?? {}
+  const a = analyze(state)
+  let fresh = MEASURABLE.filter(id => !(id in rec) && a.diagTested.has(id) && skillDone(id, a))
+  if (fresh.length > 0 && p.baselineAt !== null) {
+    const base = p.baselineAt
+    const earlier = state.responses.filter(x => x.id !== r.id && x.at <= base)
+    const then = analyze({ ...state, responses: earlier, now: base })
+    fresh = fresh.filter(id => !(then.diagTested.has(id) && skillDone(id, then)))
+  }
+  return fresh.length > 0 ? { ...p, skillBaselineAt: { ...rec, ...Object.fromEntries(fresh.map(id => [id, r.at])) } } : p
 }
 
 /** A response for a tap: `given` null means "I don't know this yet". */

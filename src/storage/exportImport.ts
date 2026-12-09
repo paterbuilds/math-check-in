@@ -1,6 +1,6 @@
 import { SKILLS } from '../domain/skillmap'
 import type { Zone } from '../domain/profile/derive'
-import type { Format, Response } from '../domain/types'
+import type { ErrorType, Format, Response } from '../domain/types'
 import type { Profile, Repo } from './db'
 
 export const APP_ID = 'ged-math-diagnostic'
@@ -81,6 +81,10 @@ const every = (v: unknown, ok: (x: unknown) => boolean): boolean => Array.isArra
 const FORMATS = ['visual', 'symbolic', 'word', 'spotMistake', 'spokenToTyped', 'writtenToSpoken'] as const satisfies readonly Format[]
 const allFormatsListed: [Exclude<Format, (typeof FORMATS)[number]>] extends [never] ? true : false = true
 void allFormatsListed
+/** Every ErrorType value (checked like FORMATS): teacher screens label each one, so an unknown tag is refused. */
+const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'unknown'] as const satisfies readonly ErrorType[]
+const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
+void allErrorTypesListed
 const CONTEXTS: readonly string[] = ['diagnostic', 'recheck', 'spotCheck']
 const ZONES: readonly Zone[] = ['canDo', 'learningNow', 'readyNext', 'notYet']
 const SKILL_BY_ID = new Map(SKILLS.map(s => [s.id, s]))
@@ -101,7 +105,9 @@ function validItem(i: unknown): boolean {
 function validResponse(r: unknown): boolean {
   return (
     isObj(r) && str(r.id) && str(r.itemId) && validItem(r.item) && (r.given === null || str(r.given)) &&
-    bool(r.idk) && bool(r.correct) && num(r.ms) && num(r.at) && str(r.sessionId) && CONTEXTS.includes(r.context as string)
+    bool(r.idk) && bool(r.correct) && num(r.ms) && num(r.at) && str(r.sessionId) && CONTEXTS.includes(r.context as string) &&
+    (r.error === undefined || (ERROR_TYPES as readonly string[]).includes(r.error as string)) &&
+    (r.note === undefined || r.note === 'unsimplified')
   )
 }
 
@@ -112,6 +118,9 @@ const validFlag = (f: unknown): boolean => isObj(f) && str(f.templateId) && str(
 const validTeacherCheck = (c: unknown): boolean => isObj(c) && str(c.id) && str(c.label) && numOrNull(c.checkedAt) && bool(c.custom)
 const validManualZones = (z: unknown): boolean =>
   isObj(z) && Object.entries(z).every(([k, v]) => knownSkillId(k) && ZONES.includes(v as Zone))
+/** Spec §9a: skill id → the time it first became resolved. Absent in Stage 1 backups. */
+const validSkillBaselines = (b: unknown): boolean =>
+  b === undefined || (isObj(b) && Object.entries(b).every(([k, v]) => knownSkillId(k) && num(v)))
 const validPending = (p: unknown): boolean =>
   p === null || (isObj(p) && validItem(p.item) && str(p.sessionId) && (p.context === undefined || CONTEXTS.includes(p.context as string)))
 
@@ -141,7 +150,7 @@ function validProfile(p: unknown): boolean {
     every(p.learningNow, knownSkillId) && every(p.slipped, knownSkillId) && every(p.notes, validNote) &&
     every(p.teacherChecks, validTeacherCheck) && every(p.queue, validQueueEntry) && every(p.flags, validFlag) &&
     validManualZones(p.manualZones) && (p.notices === undefined || every(p.notices, validNotice)) &&
-    (p.recheckHistory === undefined || every(p.recheckHistory, validRecheck))
+    (p.recheckHistory === undefined || every(p.recheckHistory, validRecheck)) && validSkillBaselines(p.skillBaselineAt)
   )
 }
 

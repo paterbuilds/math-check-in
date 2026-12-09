@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { openDb } from '../../src/storage/db'
 import { applyImport, exportData, MSG_NEWER, MSG_NOT_BACKUP, MSG_WRONG_PASSWORD, parseImport } from '../../src/storage/exportImport'
 import { dbName, mkProfile, mkResp } from './helpers'
+import type { ExportFile } from '../../src/storage/exportImport'
+import fixture from '../fixtures/stage1-backup.json'
 
 async function seeded() {
   const repo = await openDb(dbName())
@@ -185,5 +187,48 @@ describe('deep validation', () => {
     const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u))
     const file = JSON.stringify({ app: 'ged-math-diagnostic', schema: 1, encrypted: true, salt: b64(salt), iv: b64(iv), data: b64(data) })
     expect(await parseImport(blob(file), 'pw')).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+  })
+})
+
+describe('Stage 1 backup compatibility (spec §10)', () => {
+  const { backup } = fixture as unknown as { backup: ExportFile }
+
+  test('Stage 1 fixture parses, imports and round-trips unchanged', async () => {
+    const parsed = await parseImport(blob(JSON.stringify(backup)))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.data).toEqual(backup)
+    const repo = await openDb(dbName())
+    await applyImport(repo, parsed.data, 'replace')
+    expect(await repo.getProfile()).toEqual(backup.profile)
+    expect(await repo.responses()).toEqual(backup.responses)
+    const again = await parseImport(await exportData(repo))
+    expect(again.ok).toBe(true)
+    if (!again.ok) return
+    expect({ ...again.data, exportedAt: backup.exportedAt }).toEqual(backup)
+  })
+
+  test('import rejects skillBaselineAt with an unknown skill id and leaves data untouched', async () => {
+    const repo = await seeded()
+    const before = await repo.getProfile()
+    const beforeRs = await repo.responses()
+    const file = (skillBaselineAt: unknown) =>
+      blob(JSON.stringify({ ...backup, profile: { ...backup.profile, skillBaselineAt } }))
+    for (const bad of [{ nope: 5 }, { 'frac-equivalent': 'today' }, { 'frac-equivalent': null }, [5], 'x', null]) {
+      expect(await parseImport(file(bad))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+    }
+    expect(await repo.getProfile()).toEqual(before)
+    expect(await repo.responses()).toEqual(beforeRs)
+    expect((await parseImport(file({ 'frac-equivalent': 5, 'add-multidigit': 6 }))).ok).toBe(true)
+  })
+
+  test('import accepts Stage 2 response notes and error types, and refuses unknown ones', async () => {
+    const withResp = (over: Record<string, unknown>) =>
+      blob(JSON.stringify({ ...backup, responses: [{ ...backup.responses[0], ...over }] }))
+    expect((await parseImport(withResp({ note: 'unsimplified' }))).ok).toBe(true)
+    expect((await parseImport(withResp({ correct: false, error: 'wholeNumberThinking' }))).ok).toBe(true)
+    expect((await parseImport(withResp({ correct: false, error: 'unitConversion' }))).ok).toBe(true)
+    expect(await parseImport(withResp({ note: 'messy' }))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+    expect(await parseImport(withResp({ correct: false, error: 'typo' }))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
   })
 })

@@ -16,7 +16,7 @@ import { ImportBackup } from './teacher/Backup'
 import { Pin } from './teacher/Pin'
 import { applyRecheckResult, recheckResult } from './teacher/rechecks'
 import { TeacherShell } from './teacher/TeacherShell'
-import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver, withBaseline } from './student/session'
+import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver, withBaseline, withSkillBaselines } from './student/session'
 
 type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'progress' | 'teacher'
 
@@ -188,7 +188,9 @@ export function App({ repo: given }: Props) {
       const state = recordResponse(before, r)
       // Ruling R26: a finished recheck flags a slipped skill or notes a move to Can do for the teacher.
       const result = recheckResult(before, state, r)
-      const next = withBaseline(advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id), state, r)
+      // Spec §9a: per-skill baselines ride in the same profile write as the answer.
+      const advanced = advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id)
+      const next = withBaseline(withSkillBaselines(advanced, state, r), state, r)
       await repo.commitAnswer(r, next)
       // The next question counts as shown from now (the shownAt effect runs only after it renders).
       shownAt.current = Date.now()

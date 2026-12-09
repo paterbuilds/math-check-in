@@ -28,6 +28,8 @@ export interface Profile {
   queue: QueueEntry[]
   flags: Flag[]
   baselineAt: number | null
+  /** Spec §9a: skill id → the answer time when that skill first became resolved in the diagnostic (absent in older data = none). */
+  skillBaselineAt?: Record<string, number>
   lastExportAt: number | null
   /** Recheck results waiting for the teacher (absent in older data = none). */
   notices?: TeacherNotice[]
