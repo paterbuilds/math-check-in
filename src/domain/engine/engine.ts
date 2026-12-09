@@ -1,0 +1,102 @@
+import { registerAllTemplates } from '../items'
+import type { SkillEvidence, SkillStatus } from '../model/bkt'
+import { createRng } from '../rng'
+import type { Item, Response, StudentSettings } from '../types'
+import { analyze, unitFor } from './analysis'
+import type { Analysis, Unit } from './analysis'
+import { pickDiagnosticUnit } from './navigate'
+import { buildItem, chooseFormat, deriveSeed } from './select'
+
+export { skillUnit } from './analysis'
+
+/**
+ * Adaptive diagnostic engine (spec §8.3). Pure: every answer is a function of (state, seed) — no clock, no Math.random —
+ * so a reopened app asks the same question with the same numbers.
+ */
+export interface EngineState { responses: Response[]; queue: QueueEntry[]; flaggedTemplates: string[]; settings: StudentSettings; now: number }
+
+export type QueueEntry = { kind: 'recheck' | 'spotCheck'; skillId: string; rungId?: string; remaining: number }
+
+export interface Step { item: Item; context: Response['context'] }
+
+/** Assumed skills spot-checked after the diagnostic, most often missed first. */
+export const SPOT_CHECK_PRIORITY = ['sub-across-zeros', 'place-value', 'add-multidigit'] as const
+export const SPOT_CHECK_QUESTIONS = 2
+
+const run = (state: EngineState): Analysis => {
+  registerAllTemplates()
+  return analyze(state)
+}
+
+/** Every measurable unit's status (teacher-check-only skills are not included). */
+export function statuses(state: EngineState): Map<string, { status: SkillStatus; evidence?: SkillEvidence }> {
+  const out = new Map<string, { status: SkillStatus; evidence?: SkillEvidence }>()
+  for (const [k, u] of run(state).units) out.set(k, { status: u.status, ...(u.evidence ? { evidence: u.evidence } : {}) })
+  return out
+}
+
+/** Skill-level status used for navigation: plain skills = their unit; ladder skills = their starting (second) rung. */
+export function skillStatuses(state: EngineState): Map<string, SkillStatus> {
+  return new Map(run(state).skills)
+}
+
+function queuedUnit(state: EngineState, a: Analysis): { unit: Unit; kind: QueueEntry['kind'] } | null {
+  for (const e of state.queue) {
+    if (e.remaining <= 0) continue
+    const unit = unitFor(e.skillId, e.rungId)
+    if (a.units.get(unit.key)?.formats.length) return { unit, kind: e.kind }
+  }
+  return null
+}
+
+/** The next question and the context to record its response under; null when the diagnostic is complete and the queue is empty. */
+export function nextStep(state: EngineState, seed: number): Step | null {
+  const a = run(state)
+  const queued = queuedUnit(state, a)
+  const unit = queued?.unit ?? pickDiagnosticUnit(state.responses, a)
+  if (!unit) return null
+  const itemSeed = deriveSeed(seed, state.responses.length)
+  const format = chooseFormat(a.byUnit.get(unit.key) ?? [], a.units.get(unit.key)!.formats, createRng(deriveSeed(itemSeed, 0x5eed)))
+  const skillResponses = state.responses.filter(r => r.item.skillId === unit.skillId)
+  const item = buildItem(unit, format, itemSeed, state.settings, new Set(state.flaggedTemplates), skillResponses)
+  return { item, context: queued?.kind ?? 'diagnostic' }
+}
+
+export function nextItem(state: EngineState, seed: number): Item | null {
+  return nextStep(state, seed)?.item ?? null
+}
+
+/** Appends a response; a recheck/spot-check response uses up one question of the first matching queue entry. */
+export function recordResponse(state: EngineState, r: Response): EngineState {
+  let queue = state.queue
+  if (r.context !== 'diagnostic') {
+    const key = unitFor(r.item.skillId, r.item.rungId).key
+    const i = queue.findIndex(e => e.remaining > 0 && e.kind === r.context && unitFor(e.skillId, e.rungId).key === key)
+    if (i >= 0) queue = queue.map((e, j) => (j === i ? { ...e, remaining: e.remaining - 1 } : e)).filter(e => e.remaining > 0)
+  }
+  return { ...state, responses: [...state.responses, r], queue, now: Math.max(state.now, r.at) }
+}
+
+/** True when no strand has an open unit (queue not considered). */
+export function diagnosticComplete(state: EngineState): boolean {
+  return pickDiagnosticUnit(state.responses, run(state)) === null
+}
+
+/**
+ * After the diagnostic: queue SPOT_CHECK_QUESTIONS spot-check questions for each SPOT_CHECK_PRIORITY skill that is
+ * assumed. Idempotent — skips skills already queued or already spot-checked. Returns the state unchanged before the
+ * diagnostic is complete.
+ */
+export function enqueueSpotChecks(state: EngineState): EngineState {
+  const a = run(state)
+  if (pickDiagnosticUnit(state.responses, a) !== null) return state
+  const add: QueueEntry[] = SPOT_CHECK_PRIORITY
+    .filter(id => a.skills.get(id) === 'assumed'
+      && !state.queue.some(e => e.kind === 'spotCheck' && e.skillId === id)
+      && !state.responses.some(r => r.context === 'spotCheck' && r.item.skillId === id))
+    .map(id => {
+      const u = unitFor(id)
+      return { kind: 'spotCheck' as const, skillId: id, ...(u.rungId !== undefined ? { rungId: u.rungId } : {}), remaining: SPOT_CHECK_QUESTIONS }
+    })
+  return add.length ? { ...state, queue: [...state.queue, ...add] } : state
+}

@@ -62,3 +62,17 @@ export interface Response {
   sessionId: string
   context: 'diagnostic' | 'recheck' | 'spotCheck'
 }
+
+/** Ruling R2: defined here (Task 8) so the engine can use it; Task 10 imports it for the settings screen and storage. */
+export interface StudentSettings {
+  readAloud: 'off' | 'button' | 'auto'
+  textSize: 'normal' | 'large' | 'xl'
+  font: 'default' | 'dyslexia'
+  contrast: 'normal' | 'high'
+  choices: 2 | 3 | 4
+  sessionMinutes: number
+  breakEveryMinutes: number | null
+  fluencyMultiplier: number
+  reducedMotion: boolean
+  speechAvailable: boolean
+}

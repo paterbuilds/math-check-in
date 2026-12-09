@@ -1,0 +1,92 @@
+import type { SkillStatus } from '../model/bkt'
+import { STRANDS } from '../skillmap'
+import type { Response, StrandId } from '../types'
+import { GRAPH, startRungIndex, unitsOf } from './analysis'
+import type { Analysis, Unit } from './analysis'
+
+/** Questions in a row on one strand before switching to another strand that still has open work. */
+export const INTERLEAVE_RUN = 4
+
+type Nav = { open: Unit } | { done: SkillStatus }
+
+/**
+ * Where a skill stands in the walk. Ladder skills: ask the starting (second) rung; if mastered, climb until a rung is
+ * not mastered; otherwise ask the bottom rung too. The skill's navigation status is the starting rung's status.
+ */
+function navState(skillId: string, a: Analysis): Nav {
+  const s = GRAPH.get(skillId)
+  const us = unitsOf(s)
+  const info = (i: number) => a.units.get(us[i].key)!
+  if (!s.ladder) return info(0).resolved ? { done: info(0).status } : { open: us[0] }
+  const si = startRungIndex(s)
+  if (!info(si).resolved) return { open: us[si] }
+  const start = info(si).status
+  if (start === 'mastered') {
+    for (let i = si + 1; i < us.length; i++) {
+      if (!info(i).resolved) return { open: us[i] }
+      if (info(i).status !== 'mastered') break
+    }
+  } else if (si > 0 && !info(0).resolved) {
+    return { open: us[0] }
+  }
+  return { done: start }
+}
+
+/**
+ * The open unit in a strand: walk from the entry skill, up to dependents from a mastered skill and down to prerequisites
+ * otherwise (not yet, or capped at not sure yet). Skills already assumed (below a mastered skill) are never walked into.
+ * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
+ * (e.g. subtracting across zeros when multi-digit subtraction is assumed), and continues any walk already started there.
+ */
+export function openUnit(strand: StrandId, a: Analysis): Unit | null {
+  const visited = new Set<string>()
+  const explore = (id: string): Unit | null => {
+    if (visited.has(id)) return null
+    visited.add(id)
+    const s = GRAPH.get(id)
+    if (s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) return null
+    const nav = navState(id, a)
+    if ('open' in nav) return nav.open
+    for (const next of nav.done === 'mastered' ? GRAPH.dependents(id) : GRAPH.prereqs(id)) {
+      const u = explore(next)
+      if (u) return u
+    }
+    return null
+  }
+  const entry = STRANDS.find(s => s.id === strand)!.entrySkillId
+  const first = explore(entry)
+  if (first) return first
+  for (const id of GRAPH.topo()) {
+    const s = GRAPH.get(id)
+    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) continue
+    const solidBelow = s.prereqs.every(p => a.skills.get(p) === 'mastered' || a.skills.get(p) === 'assumed')
+    if (a.diagTested.has(id) || (a.skills.get(id) === 'untested' && solidBelow)) {
+      const u = explore(id)
+      if (u) return u
+    }
+  }
+  return null
+}
+
+/**
+ * Strand order 1, 2, … with interleave: after INTERLEAVE_RUN diagnostic questions in a row on one strand, switch to
+ * the next strand (in order) that has open work. Derived from the response history, so it is resumable.
+ */
+export function pickDiagnosticUnit(responses: Response[], a: Analysis): Unit | null {
+  const order = [...STRANDS].sort((x, y) => x.order - y.order).map(s => s.id)
+  const open = new Map(order.map(id => [id, openUnit(id, a)]))
+  const diag = responses.filter(r => r.context === 'diagnostic').sort((x, y) => x.at - y.at)
+  const strandOf = (r: Response): StrandId => GRAPH.get(r.item.skillId).strand
+  const firstOpen = (): Unit | null => order.map(id => open.get(id)).find(u => u) ?? null
+  if (diag.length === 0) return firstOpen()
+  const last = strandOf(diag[diag.length - 1])
+  let run = 0
+  for (let i = diag.length - 1; i >= 0 && strandOf(diag[i]) === last; i--) run++
+  if (run >= INTERLEAVE_RUN) {
+    const i = order.indexOf(last)
+    const others = [...order.slice(i + 1), ...order.slice(0, i)]
+    const other = others.map(id => open.get(id)).find(u => u)
+    if (other) return other
+  }
+  return open.get(last) ?? firstOpen()
+}
