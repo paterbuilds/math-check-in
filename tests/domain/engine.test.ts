@@ -205,6 +205,27 @@ describe('adaptive engine', () => {
     expect(nextStep(state, 9)).toBeNull()
   })
 
+  test('the mastered latch survives a year of decay and a wrong recheck (Ruling R19)', () => {
+    const done = run(simStudent(new Set(ALL_UNITS))).state
+    const before = statuses(done)
+    const beforeSkills = skillStatuses(done)
+    expect(before.get('mul-facts')?.status).toBe('mastered')
+    const later = done.now + 365 * 86_400_000
+    let state: EngineState = { ...done, now: later, queue: [{ kind: 'recheck', skillId: 'mul-facts', remaining: 1 }] }
+    const step = nextStep(state, 400)!
+    expect(step.context).toBe('recheck')
+    const r = simStudent(new Set(), 0, 91)(step.item, step.context, later)
+    expect(r.correct).toBe(false)
+    state = recordResponse(state, r)
+    const after = statuses(state)
+    expect(after.get('mul-facts')?.status).toBe('mastered')
+    // Decay still shows in the evidence; only the status is latched.
+    expect(after.get('mul-facts')!.evidence!.p).toBeLessThan(before.get('mul-facts')!.evidence!.p)
+    for (const [u, v] of before) expect([u, after.get(u)?.status]).toEqual([u, v.status === 'mastered' || v.status === 'assumed' ? v.status : after.get(u)?.status])
+    expect(skillStatuses(state)).toEqual(beforeSkills)
+    expect(nextStep(state, 9)).toBeNull()
+  })
+
   test('failed spot-check reopens the skill and steps down to its prerequisites (Ruling R17)', () => {
     const knows = allBut('add-multidigit#3x3', 'add-multidigit#4x4', 'add-multidigit#5x5')
     const r = run(simStudent(knows, 0.05, 71))

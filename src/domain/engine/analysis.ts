@@ -61,14 +61,16 @@ export interface AnalysisInput { responses: Response[]; settings: StudentSetting
 /**
  * Ruling R16 (mastered latch): a unit whose responses, taken in order, classify as mastered at any prefix stays mastered,
  * whatever answers come later — a failed recheck never demotes it. Otherwise the status of all its evidence.
+ * The returned evidence (displayed p) is folded at `now`, so decay still shows there.
  */
 function latchedStatus(prior: number, rs: Response[], now: number, boosted: boolean): { status: SkillStatus; evidence?: SkillEvidence } {
   if (rs.length === 0) return { status: classify(undefined, boosted) }
   const sorted = [...rs].sort((a, b) => a.at - b.at)
   const evidence = foldEvidence(prior, sorted, now)
   let status = classify(evidence, boosted)
-  for (let i = 1; status !== 'mastered' && i < sorted.length; i++) {
-    if (classify(foldEvidence(prior, sorted.slice(0, i), now), boosted) === 'mastered') status = 'mastered'
+  // Ruling R19: each prefix is judged at its own last answer's time, so neither decay nor later answers can unlatch it.
+  for (let i = 1; status !== 'mastered' && i <= sorted.length; i++) {
+    if (classify(foldEvidence(prior, sorted.slice(0, i), sorted[i - 1].at), boosted) === 'mastered') status = 'mastered'
   }
   return { status, evidence }
 }
