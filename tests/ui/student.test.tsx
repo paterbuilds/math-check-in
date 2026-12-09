@@ -1,8 +1,12 @@
-import { answerText } from '../../src/domain/answers'
+import { answerText, parseFraction } from '../../src/domain/answers'
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { ANSWER_GUARD_MS, App } from '../../src/ui/app'
+import { Question } from '../../src/ui/student/Question'
+import { Visual } from '../../src/ui/student/Visual'
+import { speakMath } from '../../src/domain/speakMath'
+import { fracValueEq } from '../../src/domain/fractions'
 import { BLOCK_TEXT, contrastRatio, fadedColor } from '../../src/ui/blocks/Block'
 import { openDb } from '../../src/storage/db'
 import type { Profile, Repo } from '../../src/storage/db'
@@ -64,12 +68,35 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(choiceEl(id))
     return
   }
-  // The digit pad cannot type fractions, money or time yet (fraction pad: Task 9), so press "I don't know this yet" for those.
-  if (a.kind === 'fraction' || a.kind === 'money' || a.kind === 'time') { idk(); return }
+  if (a.kind === 'fraction') {
+    typeFraction(right ? answerText(item) : fracValueEq(a.value, { whole: 1, num: 0, den: 1 }) ? '2' : '1')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    return
+  }
+  // The digit pad cannot type money or time yet (Task 13), so press "I don't know this yet" for those (Ruling R7).
+  if (a.kind === 'money' || a.kind === 'time') { idk(); return }
   const truth = answerText(item)
   const typed = right ? truth : truth === '1' ? '2' : '1'
   for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+}
+
+const box = (name: string): HTMLElement => screen.getByRole('button', { name: new RegExp(`^${name}`) })
+const keys = (digits: string): void => { for (const d of digits) fireEvent.click(screen.getByRole('button', { name: d })) }
+
+/** Types a fraction on the fraction pad by tapping its boxes: "1 3/4", "6/8", or a whole number ("2"; as 2/1 if there is no whole box). */
+function typeFraction(text: string): void {
+  const f = parseFraction(text)!
+  const hasWhole = screen.queryByRole('button', { name: /^Whole number/ }) !== null
+  if (f.whole > 0 && hasWhole) { fireEvent.click(box('Whole number')); keys(String(f.whole)) }
+  if (f.num === 0 && f.den === 1) {
+    if (hasWhole) return
+    fireEvent.click(box('Top number')); keys(String(f.whole))
+    fireEvent.click(box('Bottom number')); keys('1')
+    return
+  }
+  fireEvent.click(box('Top number')); keys(String(f.num))
+  fireEvent.click(box('Bottom number')); keys(String(f.den))
 }
 
 const FORBIDDEN = /%|wrong|incorrect|correct|timer|seconds|minutes left|\d+:\d\d/i
@@ -458,5 +485,149 @@ describe('Stage 1 backup after the upgrade (spec §10, Review Focus #1)', () => 
     const p = (await repo.getProfile())!
     expect(skillStatuses(engineState(p, rs, mine.at)).get('place-value')).toBe('mastered')
     expect(p.skillBaselineAt).toEqual({ 'place-value': mine.at })
+  })
+})
+
+describe('fraction pad (Review Focus #2)', () => {
+  const plainFrac: Item = {
+    id: 'frac-meaning.visual:7', skillId: 'frac-meaning', templateId: 'frac-meaning.visual', seed: 7, format: 'visual',
+    prompt: 'What fraction of the bar is shaded?', speak: 'What fraction of the bar is shaded?',
+    answer: { kind: 'fraction', value: { whole: 0, num: 3, den: 4 } },
+  }
+  const fracItem: Item = { ...plainFrac, visual: { kind: 'fractionBar', parts: 4, shaded: 3 } }
+
+  async function launchWith(item: Item): Promise<Repo> {
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    return repo
+  }
+  const done = (): HTMLButtonElement => screen.getByRole('button', { name: 'Done' }) as HTMLButtonElement
+  const nextBox = (): boolean => fireEvent.click(screen.getByRole('button', { name: 'Next box' }))
+
+  test('Done stays disabled for 3/ and 3/0', async () => {
+    const repo = await launchWith(fracItem)
+    expect(screen.queryByRole('button', { name: /^Whole number/ })).toBeNull()
+    expect(done().disabled).toBe(true)
+    keys('3')
+    expect(box('Top number').textContent).toContain('3')
+    expect(done().disabled).toBe(true)
+    nextBox()
+    keys('0')
+    expect(box('Bottom number').textContent).toContain('0')
+    expect(done().disabled).toBe(true)
+    passAnswerGuard()
+    fireEvent.click(done())
+    // An empty top over a filled bottom cannot be sent either.
+    fireEvent.click(box('Top number'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(box('Bottom number'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    keys('4')
+    expect(done().disabled).toBe(true)
+    await new Promise(r => setTimeout(r, 50))
+    expect(await repo.responses()).toHaveLength(0)
+    fireEvent.click(box('Top number'))
+    keys('3')
+    expect(done().disabled).toBe(false)
+  })
+
+  test('typing 6 next-box 8 submits "6/8" and records correct with note', async () => {
+    const repo = await launchWith(fracItem)
+    passAnswerGuard()
+    keys('6')
+    nextBox()
+    keys('8')
+    fireEvent.click(done())
+    await shownItem(repo, fracItem.id)
+    const rs = await repo.responses()
+    expect(rs).toHaveLength(1)
+    expect(rs[0]).toMatchObject({ itemId: fracItem.id, given: '6/8', correct: true, note: 'unsimplified' })
+  })
+
+  test('a mixed answer shows the whole-number box first and submits "1 3/4"', async () => {
+    const prompt = '1 1/4 + 1/2 = ?'
+    const mixed: Item = { ...plainFrac, id: 'frac-add-sub-mixed.symbolic:3', skillId: 'frac-add-sub-mixed', templateId: 'frac-add-sub-mixed.symbolic',
+      format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 1, num: 3, den: 4 } } }
+    const repo = await launchWith(mixed)
+    passAnswerGuard()
+    keys('1')
+    nextBox()
+    keys('3')
+    nextBox()
+    keys('4')
+    fireEvent.click(done())
+    await shownItem(repo, mixed.id)
+    const [r] = await repo.responses()
+    expect(r).toMatchObject({ given: '1 3/4', correct: true })
+    expect(r.note).toBeUndefined()
+  })
+
+  test('double-tap on Done records one response', async () => {
+    const repo = await launchWith(fracItem)
+    typeFraction('3/4')
+    passAnswerGuard()
+    fireEvent.click(done())
+    fireEvent.click(done())
+    await shownItem(repo, fracItem.id)
+    await new Promise(r => setTimeout(r, 50))
+    const rs = await repo.responses()
+    expect(rs).toHaveLength(1)
+    expect(rs[0]).toMatchObject({ given: '3/4', correct: true })
+  })
+
+  test('student screen never shows "not simplified"', async () => {
+    const repo = await launchWith(fracItem)
+    const check = (): void => expect(document.body.textContent ?? '').not.toMatch(/simplified|correct|wrong|%/i)
+    check()
+    typeFraction('6/8')
+    check()
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, fracItem.id)
+    check()
+    expect((await repo.responses())[0].note).toBe('unsimplified')
+  })
+
+  test('fraction prompt renders stacked, read-aloud says "three fourths"', () => {
+    const prompt = 'Ana used 3/4 of a can of paint, then 1 1/2 more cans. How much paint did she use?'
+    const item: Item = { ...plainFrac, prompt, speak: speakMath(prompt) }
+    const spoken: string[] = []
+    render(<Question item={item} settings={{ ...mkProfile().settings, readAloud: 'button' }} busy={false} tower={[]} speechUnavailable={false}
+      saveError={false} onSpeak={t => spoken.push(t)} onAnswer={() => {}} onStop={() => {}} />)
+    const fracs = [...document.querySelectorAll('[data-prompt] .frac')]
+    expect(fracs.map(f => f.getAttribute('aria-label'))).toEqual(['three fourths', 'one and a half'])
+    expect(fracs[0].querySelector('.frac-num')!.textContent).toBe('3')
+    expect(fracs[0].querySelector('.frac-den')!.textContent).toBe('4')
+    expect(fracs[1].querySelector('.frac-whole')!.textContent).toBe('1')
+    expect(document.querySelector('[data-prompt]')!.textContent).not.toContain('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
+    expect(spoken[0]).toContain('three fourths')
+    expect(spoken[0]).not.toContain('/')
+  })
+
+  test('fraction pictures are drawn in currentColor and do not give the answer away', () => {
+    const { container } = render(<div>
+      <Visual v={{ kind: 'fractionBar', parts: 4, shaded: 3 }} />
+      <Visual v={{ kind: 'fractionCircle', parts: 6, shaded: 7, circles: 2 }} />
+      <Visual v={{ kind: 'fractionLine', max: 2, parts: 3, mark: 4 }} />
+    </div>)
+    const [bar, circle, line] = [...container.querySelectorAll('svg')]
+    expect(bar.getAttribute('aria-label')).toBe('A bar split into equal parts, some shaded')
+    expect(bar.querySelectorAll('[data-part]')).toHaveLength(4)
+    expect(bar.querySelectorAll('[data-part="shaded"]')).toHaveLength(3)
+    expect(circle.querySelectorAll('[data-part]')).toHaveLength(12)
+    expect(circle.querySelectorAll('[data-part="shaded"]')).toHaveLength(7)
+    expect(line.querySelectorAll('[data-tick]')).toHaveLength(7)
+    for (const svg of [bar, circle, line]) {
+      expect(svg.getAttribute('aria-label')).not.toMatch(/\d/)
+      for (const el of svg.querySelectorAll('*')) {
+        for (const attr of ['fill', 'stroke']) {
+          const v = el.getAttribute(attr)
+          if (v !== null) expect(['currentColor', 'none']).toContain(v)
+        }
+      }
+    }
   })
 })

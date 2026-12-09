@@ -4,6 +4,7 @@ import { SKILLS, STRANDS } from '../../domain/skillmap'
 import type { Item, StrandId, StudentSettings } from '../../domain/types'
 import { Block, strandColor } from '../blocks/Block'
 import { AnswerInputs, picksLines } from './AnswerInputs'
+import { MathText } from './MathText'
 import { Visual } from './Visual'
 
 /** What the speaker reads. writtenToSpoken: the prompt without the digits, then the choices (Ruling R7). */
@@ -54,7 +55,7 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
       </header>
       {speechUnavailable && <p class="quiet" role="status">Read aloud isn’t available on this device.</p>}
       {calcOpen && <Calculator />}
-      <h1 class="prompt" data-prompt>{item.prompt}</h1>
+      <h1 class="prompt" data-prompt><MathText text={item.prompt} /></h1>
       {item.visual && !picksLines(item) && <Visual v={item.visual} />}
       <AnswerInputs item={item} disabled={busy} onAnswer={onAnswer} />
       {saveError && <p class="quiet" role="alert">That answer didn’t save. Please answer again.</p>}

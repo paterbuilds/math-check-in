@@ -493,3 +493,42 @@ describe('per-skill start-of-year baseline (spec §9a)', () => {
     expect(Object.keys(p.skillBaselineAt ?? {}).filter(id => stage1.includes(id))).toEqual([])
   })
 })
+
+describe('fraction skill detail (spec §9)', () => {
+  const fracItem = (n: number): Item => ({
+    id: `frac-equivalent.symbolic:${n}`, skillId: 'frac-equivalent', templateId: 'frac-equivalent.symbolic', seed: n, format: 'symbolic',
+    prompt: 'Write a fraction equal to 3/4.', speak: 'Write a fraction equal to three fourths.', answer: { kind: 'fraction', value: { whole: 0, num: 3, den: 4 } },
+  })
+  const resp = (n: number, over: Partial<Response>): Response => ({
+    id: responseId(n), itemId: fracItem(n).id, item: fracItem(n), given: '3/4', idk: false, correct: true, ms: 3000, at: 10_000 + n * 1000,
+    sessionId: 's', context: 'diagnostic', ...over,
+  })
+  const rs: Response[] = [
+    resp(0, { given: '6/8', note: 'unsimplified' }),
+    resp(1, {}),
+    resp(2, { given: '9/12', note: 'unsimplified' }),
+    resp(3, { given: '3/8', correct: false, error: 'wholeNumberThinking' }),
+  ]
+  const show = (skillId: string): void => {
+    const p = mkProfile({ settings })
+    render(<SkillDetail profile={p} responses={rs} view={teacherView(p, rs, 20_000)} skillId={skillId} onUpdate={() => {}} onBack={() => {}} />)
+  }
+
+  test('skill detail shows "Answers not simplified: 2"', () => {
+    show('frac-equivalent')
+    expect(screen.getByText('Answers not simplified: 2')).toBeTruthy()
+    // Counted apart from the errors: only the one wrong answer is sorted.
+    expect(within(screen.getByRole('region', { name: 'Error types' })).queryByText(/not simplified/)).toBeNull()
+  })
+
+  test('error mix shows "Whole-number thinking"', () => {
+    show('frac-equivalent')
+    const mix = within(screen.getByRole('region', { name: 'Error types' }))
+    expect(mix.getByText('Whole-number thinking')).toBeTruthy()
+  })
+
+  test('a non-fraction skill has no simplified count', () => {
+    show('mul-facts')
+    expect(screen.queryByText(/Answers not simplified/)).toBeNull()
+  })
+})

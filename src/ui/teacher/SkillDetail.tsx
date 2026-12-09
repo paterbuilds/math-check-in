@@ -1,6 +1,6 @@
 import { GRAPH } from '../../domain/engine/analysis'
 import { skillUnit } from '../../domain/engine/engine'
-import { errorMix, ladderSummary } from '../../domain/profile/ladders'
+import { errorMix, ladderSummary, unsimplifiedCount } from '../../domain/profile/ladders'
 import type { ErrorType, Format, Response } from '../../domain/types'
 import type { Profile } from '../../storage/db'
 import { FactGrid } from './FactGrid'
@@ -84,6 +84,8 @@ export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBac
             {[...byFormat].map(([f, n]) => <li key={f}>{FORMAT_LABEL[f]}: {n}</li>)}
           </ul>
         )}
+        {/* Spec §9: right but not in simplest form. Counted apart from the error types. */}
+        {s.strand === 'fractions' && <p>Answers not simplified: {unsimplifiedCount(responses, skillId)}</p>}
       </section>
 
       <section aria-label="Error types">

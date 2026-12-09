@@ -9,6 +9,8 @@ import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { nextStep } from '../../src/domain/engine/engine'
 import { seedFor, engineState } from '../../src/ui/student/session'
 import { SKILLS } from '../../src/domain/skillmap'
+import { answerText } from '../../src/domain/answers'
+import type { Format } from '../../src/domain/types'
 import { dbName, mkProfile } from '../storage/helpers'
 
 registerAllTemplates()
@@ -188,4 +190,35 @@ test('Read aloud in the preview reads the question, or says it is unavailable', 
   }
   fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
   await screen.findByText('Read aloud isn’t available on this device.')
+})
+
+test('preview shows the correct answer as "1 3/4"', async () => {
+  // The first preview seed whose answer is 1 3/4, on a mixed-number skill.
+  let found: { skillId: string; format: Format; seed: number } | undefined
+  for (const skillId of ['frac-add-sub-mixed', 'frac-mixed-improper']) {
+    for (const format of SKILLS.find(s => s.id === skillId)!.formats) {
+      for (let seed = 1; seed <= 200 && !found; seed++) {
+        try {
+          const item = generateItem(skillId, { seed, choices: settings.choices, format })
+          if (item.answer.kind === 'fraction' && answerText(item) === '1 3/4') found = { skillId, format, seed }
+        } catch { break }
+      }
+    }
+  }
+  expect(found).toBeDefined()
+  await open()
+  tab('Preview')
+  choose('Strand', 'fractions')
+  choose('Skill', found!.skillId)
+  choose('Format', found!.format)
+  for (let s = 1; s < found!.seed; s++) fireEvent.click(screen.getByRole('button', { name: 'New numbers' }))
+  const feedback = screen.getByLabelText('Teacher feedback')
+  expect(feedback.textContent).toContain('Correct answer: 1 3/4')
+  // The teacher can enter that answer on the fraction pad, and it is accepted.
+  const tap = (name: string | RegExp): boolean => fireEvent.click(screen.getByRole('button', { name }))
+  tap(/^Whole number/); tap('1')
+  tap(/^Top number/); tap('3')
+  tap(/^Bottom number/); tap('4')
+  tap('Done')
+  await waitFor(() => expect(feedback.textContent).toContain('That answer is correct.'))
 })

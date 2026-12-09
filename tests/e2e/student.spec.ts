@@ -48,3 +48,68 @@ test('reload mid-question shows the same question and keeps every answer', async
   expect(await countResponses(page)).toBe(3)
   await expect(page).toHaveTitle('Math check-in')
 })
+
+/** Puts `item` in place of the saved question, as if the engine had served it (fractions come after whole numbers). */
+const setPending = (page: Page, item: unknown): Promise<void> => page.evaluate(it => new Promise<void>((resolve, reject) => {
+  const open = indexedDB.open('ged-math-diagnostic')
+  open.onerror = () => reject(open.error)
+  open.onsuccess = () => {
+    const tx = open.result.transaction('profile', 'readwrite')
+    const store = tx.objectStore('profile')
+    const get = store.get('profile')
+    get.onsuccess = () => { store.put({ ...get.result, pending: { ...get.result.pending, item: it } }, 'profile') }
+    tx.oncomplete = () => { open.result.close(); resolve() }
+    tx.onerror = () => reject(tx.error)
+  }
+}), item)
+
+const lastResponse = (page: Page): Promise<{ itemId: string; given: string; correct: boolean; note?: string }> => page.evaluate(() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('ged-math-diagnostic')
+  open.onerror = () => reject(open.error)
+  open.onsuccess = () => {
+    const req = open.result.transaction('responses').objectStore('responses').getAll()
+    req.onsuccess = () => { const all = req.result.sort((a, b) => a.at - b.at); resolve(all[all.length - 1]); open.result.close() }
+    req.onerror = () => reject(req.error)
+  }
+}))
+
+test('a fraction item is answered on the fraction pad, and a reload mid-question keeps it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const item = {
+    id: 'frac-add-sub-mixed.symbolic:3', skillId: 'frac-add-sub-mixed', templateId: 'frac-add-sub-mixed.symbolic', seed: 3, format: 'symbolic',
+    prompt: '1 1/4 + 1/2 = ?', speak: 'one and one fourth plus one half equals what?',
+    answer: { kind: 'fraction', value: { whole: 1, num: 3, den: 4 } },
+  }
+  await setPending(page, item)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('[data-prompt] .frac')).toHaveCount(2)
+
+  // Half-filled, then the page reloads: the same question comes back.
+  await page.waitForTimeout(450)
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('button', { name: 'Next box' }).click()
+  await page.getByRole('button', { name: '3', exact: true }).click()
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  await page.getByRole('button', { name: /^Whole number/ }).click()
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('button', { name: 'Next box' }).click()
+  await page.getByRole('button', { name: '3', exact: true }).click()
+  await page.getByRole('button', { name: 'Next box' }).click()
+  await page.getByRole('button', { name: '4', exact: true }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: item.id, given: '1 3/4', correct: true })
+})
