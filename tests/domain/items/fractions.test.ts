@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import fc from 'fast-check'
 import { isCorrect, parseFraction } from '../../../src/domain/answers'
-import { fracValueEq } from '../../../src/domain/fractions'
+import { addF, divF, fracValueEq, isSimplest, mulF, subF } from '../../../src/domain/fractions'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { generateItem, instantiate, templatesFor } from '../../../src/domain/items/generator'
@@ -15,13 +15,12 @@ import type { Frac, Item } from '../../../src/domain/types'
 registerAllTemplates()
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
-const BASIC = ['frac-meaning', 'frac-of-amount', 'frac-equivalent', 'frac-simplify', 'frac-compare']
-const skills = SKILLS.filter(s => BASIC.includes(s.id))
+const skills = SKILLS.filter(s => s.strand === 'fractions')
 const allTemplates: ItemTemplate[] = skills.flatMap(s => templatesFor(s.id))
 const build = (t: ItemTemplate, seed: number): Item => instantiate(t, createRng(seed), seed, ((seed % 3) + 2) as 2 | 3 | 4)
 
 describe('registration and coverage', () => {
-  test('every non-word format of the five basic skills has a template, and only declared formats are used', () => {
+  test('every fraction skill has templates for every declared non-word format', () => {
     for (const s of skills) {
       for (const fmt of s.formats.filter(x => x !== 'word')) expect(templatesFor(s.id).some(t => t.format === fmt), `${s.id}/${fmt}`).toBe(true)
       for (const t of templatesFor(s.id)) expect(s.formats, t.id).toContain(t.format)
@@ -145,4 +144,111 @@ test('generateItem is deterministic for a seed', () => {
   for (let seed = 1; seed <= 30; seed++) {
     expect(generateItem('frac-equivalent', { seed, choices: 3 })).toEqual(generateItem('frac-equivalent', { seed, choices: 3 }))
   }
+})
+
+// ---------- fraction operations (Task 4) ----------
+
+const OP_SKILLS = ['frac-add-sub-like', 'frac-add-sub-unlike', 'frac-add-sub-mixed', 'frac-multiply', 'frac-divide']
+const OPERAND = String.raw`\d+(?: \d+\/\d+|\/\d+)?`
+const EXPR = new RegExp(`(${OPERAND}) ([+−×÷]) (${OPERAND})`)
+const top = (x: Frac): number => x.whole * x.den + x.num
+const fracPart = (x: Frac): Frac => f(0, x.num, x.den)
+const compute = (a: Frac, b: Frac, op: string): Frac =>
+  (op === '+' ? addF(a, b) : op === '-' || op === '−' ? subF(a, b) : op === '×' ? mulF(a, b) : divF(a, b))
+
+/** The operation an item asks about, read from its prompt ("What is 3/4 + 1/6?", "worked out 6 ÷ 3/4 ..."). */
+function opIn(it: Item): { a: Frac; b: Frac; op: string } | null {
+  const m = EXPR.exec(it.prompt)
+  return m ? { a: parseFraction(m[1])!, b: parseFraction(m[3])!, op: m[2] } : null
+}
+
+const itemsOf = (skillId: string, seeds: number, format?: Item['format']): Item[] =>
+  Array.from({ length: seeds }, (_, i) => generateItem(skillId, { seed: i + 1, ...(format ? { format } : {}), choices: ((i % 3) + 2) as 2 | 3 | 4 }))
+
+describe('fraction operations', () => {
+  test('typed operation items set fracOperands that give the answer', () => {
+    for (const s of OP_SKILLS) {
+      for (const t of templatesFor(s)) {
+        for (let seed = 1; seed <= 300; seed++) {
+          const it = build(t, seed)
+          if (it.answer.kind !== 'fraction') continue
+          const where = `${it.id}: ${it.prompt}`
+          expect(it.fracOperands, where).toBeDefined()
+          const { a, b, op } = it.fracOperands!
+          expect(fracValueEq(compute(a, b, op), it.answer.value), where).toBe(true)
+        }
+      }
+    }
+  })
+  test('operations stay in range: no negative or zero result, no zero dividend, denominators at most 12', () => {
+    for (const s of OP_SKILLS) {
+      for (const t of templatesFor(s)) {
+        for (let seed = 1; seed <= 300; seed++) {
+          const it = build(t, seed)
+          const written = opIn(it)
+          for (const o of [written, it.fracOperands].filter(x => x != null)) {
+            const where = `${it.id}: ${it.prompt}`
+            expect(o.a.den, where).toBeLessThanOrEqual(12)
+            expect(o.b.den, where).toBeLessThanOrEqual(12)
+            expect(top(o.a), where).toBeGreaterThan(0)
+            expect(top(o.b), where).toBeGreaterThan(0)
+            if (o.op === '-' || o.op === '−') expect(top(o.a) * o.b.den, where).toBeGreaterThan(top(o.b) * o.a.den)
+            // Written operands are in lowest terms, except same-denominator items (2/8 + 3/8 is natural there).
+            if (s !== 'frac-add-sub-like' && o === written) for (const x of [o.a, o.b]) expect(x.num === 0 || isSimplest(fracPart(x)), where).toBe(true)
+          }
+        }
+      }
+    }
+  })
+  test('frac-mixed-improper items are typed and set the asked form', () => {
+    for (const t of templatesFor('frac-mixed-improper')) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const it = build(t, seed)
+        expect(it.answer.kind).toBe('fraction')
+        if (it.answer.kind !== 'fraction') continue
+        expect(it.answer.form, it.prompt).toBe(/mixed number/.test(it.prompt) ? 'mixed' : 'improper')
+        // The same value in the other form is wrong.
+        const v = it.answer.value
+        const other = it.answer.form === 'mixed' ? `${top(v)}/${v.den}` : `${Math.floor(top(v) / v.den)} ${top(v) % v.den}/${v.den}`
+        expect(isCorrect(it, other), `${it.prompt} ${other}`).toBe(false)
+      }
+    }
+  })
+  test('unlike items cover both related and unrelated denominators within 200 seeds', () => {
+    let related = 0, unrelated = 0
+    for (const it of itemsOf('frac-add-sub-unlike', 200)) {
+      const o = opIn(it)!
+      expect(o.a.den, it.prompt).not.toBe(o.b.den)
+      const [lo, hi] = [Math.min(o.a.den, o.b.den), Math.max(o.a.den, o.b.den)]
+      if (hi % lo === 0) related++
+      else unrelated++
+    }
+    expect(related).toBeGreaterThan(0)
+    expect(unrelated).toBeGreaterThan(0)
+  })
+  test('mixed subtraction includes a regrouping case within 200 seeds', () => {
+    const regroup = itemsOf('frac-add-sub-mixed', 200, 'symbolic').filter(it => {
+      const o = opIn(it)!
+      return o.op === '−' && top(fracPart(o.a)) * o.b.den < top(fracPart(o.b)) * o.a.den
+    })
+    expect(regroup.length).toBeGreaterThan(0)
+    expect(itemsOf('frac-add-sub-mixed', 200, 'symbolic').every(it => opIn(it)!.a.whole > 0 && opIn(it)!.b.whole > 0)).toBe(true)
+  })
+  test('addAcross distractor appears in unlike-denominator choice items and is tagged wholeNumberThinking', () => {
+    let seen = 0
+    for (const it of itemsOf('frac-add-sub-unlike', 200, 'symbolic')) {
+      const o = opIn(it)!
+      if (!it.choices || o.op !== '+') continue
+      seen++
+      const across = addAcross(o.a, o.b).value
+      const c = it.choices.find(x => fracValueEq(parseFraction(x.label)!, across))
+      expect(c, `${it.prompt} ${it.choices.map(x => x.label).join(', ')}`).toBeDefined()
+      expect(c!.error).toBe('wholeNumberThinking')
+    }
+    expect(seen).toBeGreaterThan(10)
+  })
+  test('frac-divide includes whole ÷ fraction and frac-multiply includes whole × fraction within 200 seeds', () => {
+    expect(itemsOf('frac-divide', 200, 'symbolic').some(it => { const o = opIn(it)!; return o.a.num === 0 && o.b.num > 0 })).toBe(true)
+    expect(itemsOf('frac-multiply', 200, 'symbolic').some(it => { const o = opIn(it)!; return (o.a.num === 0) !== (o.b.num === 0) })).toBe(true)
+  })
 })

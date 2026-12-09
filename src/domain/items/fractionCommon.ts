@@ -1,13 +1,22 @@
 import type { Rng } from '../rng'
-import type { Choice, ErrorType, Frac } from '../types'
+import type { Choice, ErrorType, Frac, Item, VisualSpec } from '../types'
+import { parseFraction } from '../answers'
 import { fracText, fracValueEq, mulF, toImproper, toMixed } from '../fractions'
+import { speakMath } from '../speakMath'
 import type { ChoiceCount } from './generator'
+import type { Made } from './wholeOpsCommon'
 
 export interface FracWrong { value: Frac; error: ErrorType }
 
 export const fracChoiceId = (f: Frac): string => `f${f.whole}-${f.num}-${f.den}`
 
 const top = (f: Frac): number => f.whole * f.den + f.num
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+
+/** A numerator 1..d-1 with no common factor with d. */
+export function coprimeNum(rng: Rng, d: number): number {
+  for (;;) { const n = rng.int(1, d - 1); if (gcd(n, d) === 1) return n }
+}
 
 /**
  * n choices: the correct fraction plus n-1 wrong ones. Wrongs equal in value to the correct one or to each other
@@ -41,6 +50,26 @@ export function buildFracChoices(rng: Rng, correct: Frac, wrongs: FracWrong[], n
   return rng.shuffle(all)
 }
 
+/** A fraction multiple-choice item; spoken from the prompt unless speak is given. */
+export function fracChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual'>>, rng: Rng, correct: Frac, wrongs: FracWrong[], n: ChoiceCount): Made {
+  const { speak, ...rest } = base
+  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: fracChoiceId(correct) }, choices: buildFracChoices(rng, correct, wrongs, n) }
+}
+
+/** Id of the choice whose label is a fraction equal in value to v. */
+export function choiceWithValue(item: Item, v: Frac): string {
+  const c = item.choices!.find(x => { const p = parseFraction(x.label); return p !== null && fracValueEq(p, v) })
+  if (!c) throw new Error(`no choice worth ${fracText(v)} in ${item.id}`)
+  return c.id
+}
+
+/** A shaded bar or circle; several of them (all but the last full) when shaded is more than one whole. */
+export function shadedPicture(kind: 'bar' | 'circle', parts: number, shaded: number): VisualSpec {
+  const count = Math.max(1, Math.ceil(shaded / parts))
+  if (kind === 'bar') return { kind: 'fractionBar', parts, shaded, ...(count > 1 ? { bars: count } : {}) }
+  return { kind: 'fractionCircle', parts, shaded, ...(count > 1 ? { circles: count } : {}) }
+}
+
 // ---------- diagnostic fraction distractors ----------
 
 /** Tops added and bottoms added: 1/2 + 1/3 -> 2/5. */
@@ -55,9 +84,11 @@ export const biggerDenBigger = (a: Frac, b: Frac): FracWrong =>
 export const numOnlyScaled = (f: Frac, k: number): FracWrong =>
   ({ value: { whole: 0, num: top(f) * k, den: f.den }, error: 'wholeNumberThinking' })
 
-/** Division that flips the dividend instead of the divisor: a ÷ b done as (1/a) × b. */
-export const flipWrong = (a: Frac, b: Frac): FracWrong =>
-  ({ value: mulF({ whole: 0, num: a.den, den: top(a) }, b), error: 'concept' })
+/** Division that flips the dividend instead of the divisor: a ÷ b done as (1/a) × b. The dividend must not be 0. */
+export function flipWrong(a: Frac, b: Frac): FracWrong {
+  if (top(a) === 0) throw new RangeError('flipWrong: dividend is 0')
+  return { value: mulF({ whole: 0, num: a.den, den: top(a) }, b), error: 'concept' }
+}
 
 /** Whole × fraction that multiplies top and bottom: 4 × 2/3 -> 8/12. */
 export const numOnlyTimesWhole = (f: Frac, k: number): FracWrong =>

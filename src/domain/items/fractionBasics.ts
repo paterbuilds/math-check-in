@@ -1,12 +1,12 @@
 import type { Rng } from '../rng'
-import type { Choice, Frac, Item, VisualSpec } from '../types'
+import type { Choice, Frac, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
-import { fracText, fracValueEq, simplify } from '../fractions'
+import { fracText, simplify } from '../fractions'
 import { speakDen, speakFrac, speakMath } from '../speakMath'
 import { choiceIdFor } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import { toWords } from './numberSense'
-import { biggerDenBigger, buildFracChoices, fracChoiceId, numOnlyScaled } from './fractionCommon'
+import { biggerDenBigger, choiceWithValue, coprimeNum, fracChoiceId, fracChoiceMade, numOnlyScaled, shadedPicture } from './fractionCommon'
 import type { FracWrong } from './fractionCommon'
 import { choiceMade, lineChoices, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
@@ -16,25 +16,8 @@ const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const cmp = (a: Frac, b: Frac): number => (a.whole * a.den + a.num) * b.den - (b.whole * b.den + b.num) * a.den
 
-/** A numerator 1..d-1 with no common factor with d. */
-function coprimeNum(rng: Rng, d: number): number {
-  for (;;) { const n = rng.int(1, d - 1); if (gcd(n, d) === 1) return n }
-}
-
 /** Every "n/d" or "w n/d" in a text, in order. */
 const fractionsIn = (text: string): Frac[] => (text.match(/(?:\d+ )?\d+\/\d+/g) ?? []).map(s => parseFraction(s)!)
-
-/** Id of the choice whose label is a fraction equal in value to v. */
-function choiceWithValue(item: Item, v: Frac): string {
-  const c = item.choices!.find(x => { const p = parseFraction(x.label); return p !== null && fracValueEq(p, v) })
-  if (!c) throw new Error(`no choice worth ${fracText(v)} in ${item.id}`)
-  return c.id
-}
-
-function fracChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual'>>, rng: Rng, correct: Frac, wrongs: FracWrong[], n: ChoiceCount): Made {
-  const { speak, ...rest } = base
-  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: fracChoiceId(correct) }, choices: buildFracChoices(rng, correct, wrongs, n) }
-}
 
 function typedFracMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'visual'>>, value: Frac, mustSimplify = false): Made {
   return { ...base, speak: speakMath(base.prompt), answer: { kind: 'fraction', value, ...(mustSimplify ? { mustSimplify: true as const } : {}) } }
@@ -46,9 +29,6 @@ function pictureValue(v: VisualSpec | undefined): Frac {
   if (v?.kind === 'fractionLine') return F(v.mark, v.parts)
   throw new Error('no fraction picture')
 }
-
-const shadedPicture = (kind: 'bar' | 'circle', parts: number, shaded: number): VisualSpec =>
-  (kind === 'bar' ? { kind: 'fractionBar', parts, shaded } : { kind: 'fractionCircle', parts, shaded })
 
 // ---------- frac-meaning ----------
 
