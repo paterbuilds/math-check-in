@@ -121,7 +121,7 @@ const meaningPaint = story(MEANING, 'paint', rng => {
 // ---------- frac-of-amount ----------
 
 const AMOUNT = 'frac-of-amount'
-const amountFrac = (rng: Rng): Frac => { const d = rng.pick(SMALL_DENS); return F(rng.int(1, d - 1), d) }
+const amountFrac = (rng: Rng): Frac => { const d = rng.pick(SMALL_DENS); return F(coprimeNum(rng, d), d) }
 const multipleOf = (rng: Rng, d: number, lo: number, hi: number): number => d * rng.int(Math.ceil(lo / d), Math.floor(hi / d))
 const amountSolve = solveWith(v => mul(v[0], v[1]))
 
@@ -133,8 +133,8 @@ const amountPay = story(AMOUNT, 'pay', rng => {
 
 const amountBoard = story(AMOUNT, 'board', rng => {
   const f = amountFrac(rng)
-  const len = multipleOf(rng, f.den, 12, 96)
-  return word(AMOUNT, `A ${len}-foot board is cut and ${fracText(f)} of it is used for a shelf. How many feet of the board are used?`, { kind: 'number', value: (len * f.num) / f.den })
+  const len = multipleOf(rng, f.den, 4, 16)
+  return word(AMOUNT, `A board is ${len} feet long. ${fracText(f)} of it is used for a shelf. How many feet of the board are used?`, { kind: 'number', value: (len * f.num) / f.den })
 }, amountSolve)
 
 const amountRecipe = story(AMOUNT, 'recipe', rng => {
@@ -146,7 +146,11 @@ const amountRecipe = story(AMOUNT, 'recipe', rng => {
 // ---------- frac-equivalent ----------
 
 const EQUIV = 'frac-equivalent'
-function equivalentParts(rng: Rng): { f: Frac; parts: number } {
+function equivalentParts(rng: Rng, rulerMarks = false): { f: Frac; parts: number } {
+  if (rulerMarks) {
+    const d = rng.pick([2, 4, 8])
+    return { f: F(coprimeNum(rng, d), d), parts: rng.pick([4, 8, 16].filter(p => p % d === 0 && p > d)) }
+  }
   const d = rng.pick([2, 3, 4, 6])
   return { f: F(coprimeNum(rng, d), d), parts: d * rng.int(2, 4) }
 }
@@ -154,7 +158,7 @@ const equivalentSolve = solveWith(v => mul(v[0], v[1]))
 const equivalentAnswer = ({ f, parts }: { f: Frac; parts: number }) => ({ kind: 'number', value: (f.num * parts) / f.den }) as const
 
 const equivalentRuler = story(EQUIV, 'ruler', rng => {
-  const e = equivalentParts(rng)
+  const e = equivalentParts(rng, true)
   return word(EQUIV, `A ruler marks each inch into ${e.parts} equal parts. A bolt is ${fracText(e.f)} inch long. How many of those parts long is the bolt?`, equivalentAnswer(e))
 }, equivalentSolve)
 
@@ -172,9 +176,11 @@ const equivalentCup = story(EQUIV, 'cup', rng => {
 
 const SIMPLIFY = 'frac-simplify'
 /** n of d where n and d share a factor, so the fraction can be reduced. */
-function reducible(rng: Rng): { n: number; d: number } {
-  const q = rng.pick([3, 4, 5, 6, 7]), p = coprimeNum(rng, q), g = rng.int(2, 4)
-  return { n: p * g, d: q * g }
+function reducible(rng: Rng, maxD = 28): { n: number; d: number } {
+  for (;;) {
+    const q = rng.pick([3, 4, 5, 6, 7]), p = coprimeNum(rng, q), g = rng.int(2, 4)
+    if (q * g <= maxD) return { n: p * g, d: q * g }
+  }
 }
 const simplifyAnswer = ({ n, d }: { n: number; d: number }): Answer => ({ kind: 'fraction', value: F(n, d), mustSimplify: true })
 const simplifySolve = solveWith(v => [v[1][0], v[0][0]])
@@ -185,7 +191,7 @@ const simplifyCrew = story(SIMPLIFY, 'crew', rng => {
 }, simplifySolve)
 
 const simplifyShift = story(SIMPLIFY, 'shift', rng => {
-  const r = reducible(rng)
+  const r = reducible(rng, 12)
   return word(SIMPLIFY, `A shift is ${r.d} hours long. You spent ${r.n} of those hours on the loading dock. What fraction of the shift is that? Use simplest form.`, simplifyAnswer(r))
 }, simplifySolve)
 
@@ -211,7 +217,7 @@ const compareTanks = story(COMPARE, 'tanks', rng => {
   return word(COMPARE, `The first van's gas tank is ${fracText(a)} full. The second van's tank is ${fracText(b)} full. Type the fraction for the fuller tank.`, larger(a, b))
 }, compareSolve)
 
-const compareFlour = story(COMPARE, 'flour', rng => {
+const compareOil = story(COMPARE, 'oil', rng => {
   const [a, b] = comparePair(rng)
   return word(COMPARE, `One bread recipe needs ${fracText(a)} cup of oil. Another needs ${fracText(b)} cup. Type the amount for the recipe that needs more oil.`, larger(a, b))
 }, compareSolve)
@@ -266,8 +272,8 @@ const UNLIKE = 'frac-add-sub-unlike'
 const unlikeStory = (name: string, op: '+' | '-', text: (a: string, b: string) => string): ItemTemplate =>
   story(UNLIKE, name, rng => { const [a, b] = unlikePair(rng, op === '-'); return opWord(UNLIKE, text(fracText(a), fracText(b)), a, op, b) }, solveOp(op))
 
-const unlikeFlour = unlikeStory('flour', '+', (a, b) => `A bread recipe takes ${a} cup of flour. A second batch takes ${b} cup. How many cups of flour do you need for both?`)
-const unlikeHours = unlikeStory('hours', '+', (a, b) => `You spent ${a} of an hour on paperwork and ${b} of an hour restocking. What part of an hour was that in all?`)
+const unlikeFlour = unlikeStory('flour', '+', (a, b) => `A bread recipe takes ${a} cup of flour. A second recipe takes ${b} cup. How many cups of flour do you need for both?`)
+const unlikeHours = unlikeStory('hours', '+', (a, b) => `You spent ${a} of an hour on paperwork and ${b} of an hour restocking. How many hours was that in all?`)
 const unlikeTank = unlikeStory('tank', '-', (a, b) => `A tank was ${a} full. After a long drive it was ${b} full. What fraction of a tank was used?`)
 const unlikeLumber = unlikeStory('lumber', '-', (a, b) => `A trim piece is ${a} foot long. You cut off ${b} foot. How many feet are left?`)
 
@@ -295,7 +301,7 @@ const MULTIPLY = 'frac-multiply'
 const multiplyRecipe = story(MULTIPLY, 'recipe', rng => {
   const a = rng.next() < 0.5 ? mixedNum(rng, [2, 3, 4], 1, 3) : properFrac(rng, [2, 3, 4, 5, 6, 8])
   const b = properFrac(rng, [2, 3, 4, 5, 6])
-  return opWord(MULTIPLY, `A recipe uses ${fracText(a)} cups of sugar. You make ${fracText(b)} of the recipe. How many cups of sugar do you need?`, a, '×', b)
+  return opWord(MULTIPLY, `A recipe uses ${fracText(a)} ${a.whole === 0 ? 'cup' : 'cups'} of sugar. You make ${fracText(b)} of the recipe. How many cups of sugar do you need?`, a, '×', b)
 }, solveOp('×'))
 
 const multiplyPaint = story(MULTIPLY, 'paint', rng => {
@@ -314,21 +320,25 @@ const multiplyGas = story(MULTIPLY, 'gas', rng => {
 
 const DIVIDE = 'frac-divide'
 const divideCheese = story(DIVIDE, 'cheese', rng => {
-  const a = properFrac(rng, [4, 8])
-  const k = rng.pick([2, 3, 4, 5, 6])
+  let a = properFrac(rng, [4, 8]), k = rng.pick([2, 3, 4, 5, 6])
+  while (8 * a.num < a.den * k) { a = properFrac(rng, [4, 8]); k = rng.pick([2, 3, 4, 5, 6]) }
   return opWord(DIVIDE, `A block of cheese weighs ${fracText(a)} pound. It is split equally among ${k} roommates. How many pounds does each roommate get?`, a, '÷', W(k))
 }, solveOp('÷'))
 
 const divideBoard = story(DIVIDE, 'board', rng => {
   const f = properFrac(rng, [2, 3, 4, 5, 6, 8])
-  const len = f.num * rng.int(1, 4) * (f.num === 1 ? rng.int(2, 6) : 1)
-  return opWord(DIVIDE, `A ${len}-foot board is cut into pieces that are ${fracText(f)} foot long. How many pieces can you cut?`, W(len), '÷', f)
+  const len = rng.pick([4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16].filter(x => x % f.num === 0))
+  return opWord(DIVIDE, `A board is ${len} feet long. It is cut into pieces that are ${fracText(f)} foot long. How many pieces can you cut?`, W(len), '÷', f)
 }, solveOp('÷'))
 
+/** a is a whole number or half number of scoops (1 to 4) of b, never more than 2 cups. */
 const divideScoop = story(DIVIDE, 'scoop', rng => {
-  const a = properFrac(rng, [2, 3, 4, 5, 6, 8])
-  const b = properFrac(rng, [2, 3, 4, 5, 6, 8])
-  return opWord(DIVIDE, `A recipe needs ${fracText(a)} cup of oats. Your scoop holds ${fracText(b)} cup. How many scoops of oats do you need?`, a, '÷', b)
+  for (;;) {
+    const b = properFrac(rng, [2, 3, 4, 5, 6])
+    const a = mulF(b, F(rng.pick([2, 3, 4, 5, 6, 8]), 2))
+    if (top(a) > 2 * a.den) continue
+    return opWord(DIVIDE, `A recipe needs ${fracText(a)} ${a.whole <= 1 && a.num === 0 || a.whole === 0 ? 'cup' : 'cups'} of oats. Your scoop holds ${fracText(b)} cup. How many of your scoops fill that amount?`, a, '÷', b)
+  }
 }, solveOp('÷'))
 
 /** Adult-context word problems for the 11 fraction skills; at least three stories each. */
@@ -337,7 +347,7 @@ export const FRACTION_WORD_TEMPLATES: ItemTemplate[] = [
   amountPay, amountBoard, amountRecipe,
   equivalentRuler, equivalentFabric, equivalentCup,
   simplifyCrew, simplifyShift, simplifyPaint,
-  compareBits, compareTanks, compareFlour,
+  compareBits, compareTanks, compareOil,
   likePaint, likeFabric, likeTank, likePipe,
   mixedBoard, mixedBroth, improperGas, improperHours,
   unlikeFlour, unlikeHours, unlikeTank, unlikeLumber,

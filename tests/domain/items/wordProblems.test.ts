@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { answerText, isCorrect } from '../../../src/domain/answers'
+import { fracText } from '../../../src/domain/fractions'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
@@ -87,6 +88,21 @@ test('fraction word answers are fractions or whole numbers, never decimals', () 
       expect(['fraction', 'number']).toContain(it.answer.kind)
       expect(answerText(it), it.id).toMatch(/^\d+(?: \d+\/\d+|\/\d+)?$/)
       expect(it.prompt, it.id).not.toMatch(/\d\.\d/)
+    }
+  }
+})
+
+test('a count never sits next to a fraction unless it is an intended mixed number', () => {
+  for (const t of FRACTION_WORD_TEMPLATES) {
+    for (let seed = 1; seed <= 200; seed++) {
+      const it = build(t, seed)
+      const mixed = it.prompt.match(/\d+ \d+\/\d+/g) ?? []
+      const intended: string[] = []
+      for (const f of [it.fracOperands?.a, it.fracOperands?.b]) if (f && f.whole > 0 && f.num > 0) intended.push(fracText(f))
+      // A to-improper story shows one mixed number (the answer is its improper form).
+      if (it.answer.kind === 'fraction' && it.answer.form === 'improper') intended.push(fracText({ ...it.answer.value, whole: Math.floor(it.answer.value.num / it.answer.value.den), num: it.answer.value.num % it.answer.value.den }))
+
+      expect([...mixed].sort(), `${it.id}: ${it.prompt}`).toEqual([...intended].sort())
     }
   }
 })
