@@ -1,0 +1,20 @@
+# The app is one page with no routes, so no SPA redirect is needed.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Always check for a new service worker so updates reach Chromebooks promptly.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/registerSW.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
