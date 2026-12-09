@@ -1,22 +1,24 @@
 import { describe, expect, test } from 'vitest'
-import { isCorrect } from '../../../src/domain/answers'
+import { answerText, isCorrect } from '../../../src/domain/answers'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import { registerAllTemplates } from '../../../src/domain/items'
-import { WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
+import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords'
+import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
 import type { Item } from '../../../src/domain/types'
 
 registerAllTemplates()
-// TEMP (Stage 2 Task 2): Stage 1 strands only until fraction templates land (Tasks 3-5).
-const MEASURABLE = SKILLS.filter(s => (s.strand === 'numberSense' || s.strand === 'wholeOps') && !s.teacherCheckOnly && s.formats.includes('word'))
+const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES]
+const MEASURABLE = SKILLS.filter(s => !s.teacherCheckOnly && s.formats.includes('word') && WORD_TEMPLATES.some(t => t.skillId === s.id))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
 const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
 const words = (s: string): number => s.trim().split(/\s+/).length
 
 describe('word problem coverage', () => {
-  test('each measurable stage-1 skill has >= 3 distinct word stories', () => {
-    expect(MEASURABLE.length).toBe(15)
+  test('each measurable skill with word templates has >= 3 distinct word stories', () => {
+    expect(MEASURABLE.length).toBe(26)
+    expect(MEASURABLE.filter(s => s.strand === 'fractions')).toHaveLength(11)
     for (const s of MEASURABLE) {
       const own = WORD_TEMPLATES.filter(t => t.skillId === s.id)
       const stories = new Set(own.map(t => (t.rungId ? t.id.slice(0, -(t.rungId.length + 1)) : t.id)))
@@ -33,7 +35,7 @@ describe('word problem coverage', () => {
   test('ids are unique, distinct from existing word templates, and registered', () => {
     const ids = WORD_TEMPLATES.map(t => t.id)
     expect(new Set(ids).size).toBe(ids.length)
-    for (const s of MEASURABLE) expect(templatesFor(s.id).some(t => t.id.startsWith(`${s.id}.word`)), s.id).toBe(true)
+    for (const s of MEASURABLE) expect(templatesFor(s.id).some(t => t.format === 'word'), s.id).toBe(true)
     for (const t of WORD_TEMPLATES) expect(templatesFor(t.skillId, t.rungId).some(x => x.id === t.id), t.id).toBe(true)
   })
 })
@@ -74,6 +76,17 @@ test('compare stories never name more accounts than the choices shown', () => {
         const item = instantiate(t, createRng(seed), seed, n)
         for (const w of counts.filter((_, i) => i + 2 !== item.choices!.length)) expect(item.prompt.split(/\W+/), t.id).not.toContain(w)
       }
+    }
+  }
+})
+
+test('fraction word answers are fractions or whole numbers, never decimals', () => {
+  for (const t of FRACTION_WORD_TEMPLATES) {
+    for (let seed = 1; seed <= 200; seed++) {
+      const it = build(t, seed)
+      expect(['fraction', 'number']).toContain(it.answer.kind)
+      expect(answerText(it), it.id).toMatch(/^\d+(?: \d+\/\d+|\/\d+)?$/)
+      expect(it.prompt, it.id).not.toMatch(/\d\.\d/)
     }
   }
 })

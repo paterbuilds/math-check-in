@@ -217,7 +217,7 @@ describe('fraction operations', () => {
   })
   test('unlike items cover both related and unrelated denominators within 200 seeds', () => {
     let related = 0, unrelated = 0
-    for (const it of itemsOf('frac-add-sub-unlike', 200)) {
+    for (const it of itemsOf('frac-add-sub-unlike', 200, 'symbolic')) {
       const o = opIn(it)!
       expect(o.a.den, it.prompt).not.toBe(o.b.den)
       const [lo, hi] = [Math.min(o.a.den, o.b.den), Math.max(o.a.den, o.b.den)]
