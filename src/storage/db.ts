@@ -3,6 +3,7 @@ import type { QueueEntry } from '../domain/engine/engine'
 import type { Zone } from '../domain/profile/derive'
 import { CONFIG } from '../domain/model/config'
 import type { Item, Response, StudentSettings } from '../domain/types'
+import { answerOrder } from '../domain/answerOrder'
 
 export interface Note { id: string; at: number; text: string; skillIds: string[] }
 export interface TeacherCheck { id: string; label: string; checkedAt: number | null; custom: boolean }
@@ -114,17 +115,8 @@ export async function openDb(name: string = DB_NAME): Promise<Repo> {
   }
 }
 
-const SEQ = /^r(\d{7})-/
-
-/**
- * Ruling R25: answer order. Ids made by the student screens start with a sequence number (r0000012-…), which wins
- * when both ids have one, so a clock that moved backwards can't reorder answers. Otherwise by time, then id.
- */
-export function answerOrder(a: Response, b: Response): number {
-  const sa = SEQ.exec(a.id), sb = SEQ.exec(b.id)
-  if (sa && sb && sa[1] !== sb[1]) return Number(sa[1]) - Number(sb[1])
-  return a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-}
+/** Ruling R25: answer order lives in the domain so profile views and storage share one comparator. */
+export { answerOrder } from '../domain/answerOrder'
 
 export function needsBackupReminder(p: Profile, now: number): boolean {
   // Never exported: count from when the profile was created.

@@ -76,5 +76,5 @@ export function sessionDots(responses: Response[], currentSession: string, finis
 export const newId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${performance.now()}`
 
-/** Response ids carry their answer order: a zero-padded sequence number, then a unique suffix (see answerOrder in db.ts). */
+/** Response ids carry their answer order: a zero-padded sequence number, then a unique suffix (see answerOrder in domain/answerOrder.ts). */
 export const responseId = (index: number): string => `r${String(index).padStart(7, '0')}-${newId()}`

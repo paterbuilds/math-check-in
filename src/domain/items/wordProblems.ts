@@ -197,7 +197,7 @@ function compareStory(name: string, ask: string, lo: number, hi: number, fallbac
 const compareOrder: ItemTemplate[] = [
   compareStory('offers', 'You are comparing job offers. Which yearly pay is the {w}?', 20000, 90000, [30500, 30050, 35000, 53000]),
   compareStory('apartments', 'You are touring apartments. Which monthly rent is the {w}?', 550, 2400, [1050, 1005, 1500, 1150]),
-  compareStory('savings', 'You checked four savings accounts. Which balance is the {w}?', 300, 9000, [1050, 1005, 1500, 5010]),
+  compareStory('savings', 'You checked several savings accounts. Which balance is the {w}?', 300, 9000, [1050, 1005, 1500, 5010]),
 ]
 
 const RD = 'rounding'

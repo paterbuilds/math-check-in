@@ -132,6 +132,11 @@ describe('factGrid', () => {
     expect(Object.keys(g)).toEqual([k])
     expect(g[k]).toBe('notYet')
   })
+  test('uses answer order (sequence ids win over a clock that moved backwards) (R25/R33)', () => {
+    const a = { ...resp({ factKey: k, at: 50 }), id: 'r0000001-a' }
+    const b = { ...resp({ factKey: k, correct: false, at: 10 }), id: 'r0000002-b' }
+    expect(factGrid([a, b], '×', 1)[k]).toBe('notYet')
+  })
   test('subtraction keys use the plain minus', () => {
     const r = () => resp({ factKey: '9-4', skillId: 'sub-facts' })
     expect(factGrid([r(), r()], '-', 1)['9-4']).toBe('fluent')

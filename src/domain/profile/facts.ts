@@ -1,4 +1,5 @@
 import { CONFIG } from '../model/config'
+import { answerOrder } from '../answerOrder'
 import type { Op, Response } from '../types'
 
 export type FactState = 'fluent' | 'slow' | 'notYet' | 'untested'
@@ -24,7 +25,7 @@ export function factGrid(responses: Response[], op: Op, multiplier: number): Rec
   }
   const out: Record<string, FactState> = {}
   for (const [k, rs] of byFact) {
-    const last = rs.sort((a, b) => a.at - b.at).slice(-2)
+    const last = rs.sort(answerOrder).slice(-2)
     const ok = (r: Response): boolean => r.correct && !r.idk
     out[k] = !ok(last[last.length - 1]) ? 'notYet'
       : last.length === 2 && ok(last[0]) && median(last.map(r => r.ms)) <= CONFIG.factFluentMs * multiplier ? 'fluent' : 'slow'

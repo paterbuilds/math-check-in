@@ -64,3 +64,15 @@ describe.each(WORD_TEMPLATES.map(t => [t.id, t] as const))('word template %s', (
     }
   })
 })
+
+test('compare stories never name more accounts than the choices shown', () => {
+  const counts = ['two', 'three', 'four']
+  for (const t of WORD_TEMPLATES.filter(x => x.skillId === 'compare-order')) {
+    for (const n of [2, 3, 4] as const) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const item = instantiate(t, createRng(seed), seed, n)
+        for (const w of counts.filter((_, i) => i + 2 !== item.choices!.length)) expect(item.prompt.split(/\W+/), t.id).not.toContain(w)
+      }
+    }
+  }
+})

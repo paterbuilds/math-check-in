@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
+import { SPEECH_FORMATS } from '../../domain/engine/analysis'
 import { SKILLS, STRANDS } from '../../domain/skillmap'
 import type { Item, StrandId, StudentSettings } from '../../domain/types'
 import { Block, strandColor } from '../blocks/Block'
 import { AnswerInputs, picksLines } from './AnswerInputs'
 import { Visual } from './Visual'
-
-const SPEECH_FORMATS = new Set(['spokenToTyped', 'writtenToSpoken'])
 
 /** What the speaker reads. writtenToSpoken: the prompt without the digits, then the choices (Ruling R7). */
 export function spokenText(item: Item): string {
@@ -31,7 +30,7 @@ interface Props {
 export function Question({ item, settings, busy, tower, speechUnavailable, saveError, onSpeak, onAnswer, onStop, preview = false }: Props) {
   const skill = SKILLS.find(s => s.id === item.skillId)
   const strand = STRANDS.find(s => s.id === skill?.strand) ?? STRANDS[0]
-  const showSpeaker = settings.readAloud !== 'off' || SPEECH_FORMATS.has(item.format)
+  const showSpeaker = settings.readAloud !== 'off' || SPEECH_FORMATS.includes(item.format)
   const [calcOpen, setCalcOpen] = useState(false)
 
   useEffect(() => {

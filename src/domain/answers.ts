@@ -13,7 +13,8 @@ export function isCorrect(item: Item, given: string): boolean {
     case 'number':
       return normalizeNumber(given) === a.value
     case 'digits':
-      return given.replace(/[,\s]/g, '') === a.value
+      // Ruling R31: one leading $ and one trailing period are allowed; leading zeros still count ("04006" ≠ "4006").
+      return given.trim().replace(/^\$/, '').replace(/[,\s]/g, '').replace(/\.$/, '') === a.value
     case 'choice':
       return given === a.choiceId
   }
