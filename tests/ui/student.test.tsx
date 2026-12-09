@@ -159,6 +159,18 @@ test('the number pad Done is also ignored within the guard (R32)', async () => {
   expect(await repo.responses()).toHaveLength(n + 1)
 })
 
+test('a clock that jumps backwards while a question is shown does not block answers', async () => {
+  const repo = await launch()
+  const item = await pendingItem(repo)
+  freezeClock()
+  // The Chromebook's clock is corrected backwards by an hour while the question is on screen.
+  advanceClock(-60 * 60 * 1000)
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  await shownItem(repo, item.id)
+  const rs = await repo.responses()
+  expect(rs[rs.length - 1]).toMatchObject({ itemId: item.id, idk: true })
+})
+
 test('a saved question whose template is now flagged is replaced on load (R33)', async () => {
   const repo = await openDb(dbName())
   const item: Item = {

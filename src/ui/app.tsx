@@ -172,7 +172,9 @@ export function App({ repo: given }: Props) {
     // Double-tap guard: the ref flips before any await, so a second tap in the same frame is ignored. Ruling R32: a
     // second tap that lands on the next question (100–300 ms later) is ignored too, by the time since it was shown.
     if (busyRef.current || !repo || !profile?.pending) return
-    if (Date.now() - shownAt.current < ANSWER_GUARD_MS) return
+    // A clock corrected backwards makes the gap negative; never let that block answers.
+    const sinceShown = Date.now() - shownAt.current
+    if (sinceShown >= 0 && sinceShown < ANSWER_GUARD_MS) return
     busyRef.current = true
     setBusy(true)
     setSaveError(false)
