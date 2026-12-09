@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { SKILLS, buildGraph } from '../../src/domain/skillmap'
+import { SKILLS, STRANDS, buildGraph } from '../../src/domain/skillmap'
 import { skillUnit } from '../../src/domain/engine/engine'
 import { applyRecheck, needsMoreEvidence, strandLevel, struggleBoundary, zones } from '../../src/domain/profile/derive'
 import { factGrid } from '../../src/domain/profile/facts'
@@ -56,6 +56,9 @@ describe('struggleBoundary', () => {
     const b = struggleBoundary(st({ 'place-value': 'mastered', 'add-multidigit': 'notYet' }), graph)
     expect(b.wholeOps).toBeNull() // add-facts not mastered, so add-multidigit is notYet zone
     expect(b.numberSense).toBeNull()
+  })
+  test('struggleBoundary has a key for every strand', () => {
+    expect(Object.keys(struggleBoundary(st({}), graph)).sort()).toEqual(STRANDS.map(s => s.id).sort())
   })
   test('untested/unsure readyNext skills are not boundaries', () => {
     expect(struggleBoundary(st({ 'place-value': 'unsure' }), graph).numberSense).toBeNull()

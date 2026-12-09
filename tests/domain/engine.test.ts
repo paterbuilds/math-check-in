@@ -19,9 +19,9 @@ const SETTINGS: StudentSettings = {
 function emptyState(over: Partial<EngineState> = {}): EngineState {
   return { responses: [], queue: [], flaggedTemplates: [], settings: SETTINGS, now: T0, ...over }
 }
-
-/** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
+/** Every measurable unit: plain skills by id, ladder skills by rung.
+ * TEMP (Stage 2 Task 2): Stage 1 strands only until fraction templates land (Tasks 3-5); then drop the filter. */
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && (s.strand === 'numberSense' || s.strand === 'wholeOps'))
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))

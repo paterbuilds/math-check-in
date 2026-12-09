@@ -8,7 +8,8 @@ import { WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
 import type { Item } from '../../../src/domain/types'
 
 registerAllTemplates()
-const MEASURABLE = SKILLS.filter(s => s.strand !== undefined && !s.teacherCheckOnly && s.formats.includes('word'))
+// TEMP (Stage 2 Task 2): Stage 1 strands only until fraction templates land (Tasks 3-5).
+const MEASURABLE = SKILLS.filter(s => (s.strand === 'numberSense' || s.strand === 'wholeOps') && !s.teacherCheckOnly && s.formats.includes('word'))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
 const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
 const words = (s: string): number => s.trim().split(/\s+/).length

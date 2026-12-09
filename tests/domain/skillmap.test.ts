@@ -43,10 +43,42 @@ describe('skill map', () => {
     expect(a).toContain('mul-facts')
     expect(a).toContain('place-value')
   })
-  test('entry skill of each strand exists in that strand', () => {
+  test('every strand entry skill exists in its strand', () => {
     const g = buildGraph(SKILLS)
-    expect(STRANDS.map(s => s.entrySkillId)).toEqual(['place-value', 'mul-facts'])
-    for (const st of STRANDS) expect(g.get(st.entrySkillId).strand).toBe(st.id)
+    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent']])
+    for (const st of STRANDS) for (const id of st.entrySkillIds) expect(g.get(id).strand).toBe(st.id)
+  })
+  test('fractions strand: order 3, colour #1D9E75', () => {
+    const f = STRANDS.find(s => s.id === 'fractions')!
+    expect(f).toMatchObject({ name: 'Fractions', color: '#1D9E75', order: 3 })
+  })
+  test('fraction skills match spec 7.1: ids, prereqs, formats', () => {
+    const table: [string, string[], string[]][] = [
+      ['frac-meaning', ['compare-order', 'div-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-of-amount', ['frac-meaning', 'div-facts', 'mul-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-equivalent', ['frac-meaning', 'mul-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-simplify', ['frac-equivalent', 'div-facts'], ['symbolic', 'word', 'spotMistake']],
+      ['frac-compare', ['frac-equivalent'], ['visual', 'symbolic', 'word']],
+      ['frac-add-sub-like', ['frac-meaning', 'add-facts', 'sub-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-mixed-improper', ['frac-meaning', 'mul-facts', 'div-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-add-sub-unlike', ['frac-add-sub-like', 'frac-equivalent'], ['symbolic', 'word', 'spotMistake']],
+      ['frac-add-sub-mixed', ['frac-add-sub-unlike', 'frac-mixed-improper'], ['symbolic', 'word', 'spotMistake']],
+      ['frac-multiply', ['frac-simplify', 'mul-facts'], ['visual', 'symbolic', 'word']],
+      ['frac-divide', ['frac-multiply'], ['symbolic', 'word', 'spotMistake']],
+    ]
+    const fr = SKILLS.filter(s => s.strand === 'fractions')
+    expect(fr.map(s => s.id)).toEqual(table.map(t => t[0]))
+    for (const [id, prereqs, formats] of table) {
+      const s = fr.find(x => x.id === id)!
+      expect(s.prereqs, id).toEqual(prereqs)
+      expect(s.formats, id).toEqual(formats)
+      expect(s.calculator, id).toBe(false)
+    }
+  })
+  test('ancestors of frac-divide include mul-facts and div-facts', () => {
+    const a = buildGraph(SKILLS).ancestors('frac-divide')
+    expect(a).toContain('mul-facts')
+    expect(a).toContain('div-facts')
   })
   test('topo puts prereqs first; dependents and byStrand work', () => {
     const g = buildGraph(SKILLS)

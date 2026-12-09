@@ -57,9 +57,10 @@ export function openUnit(strand: StrandId, a: Analysis): Unit | null {
     }
     return null
   }
-  const entry = STRANDS.find(s => s.id === strand)!.entrySkillId
-  const first = explore(entry, false)
-  if (first) return first
+  for (const entry of STRANDS.find(s => s.id === strand)!.entrySkillIds) {
+    const first = explore(entry, false)
+    if (first) return first
+  }
   for (const id of GRAPH.topo()) {
     const s = GRAPH.get(id)
     if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) continue
