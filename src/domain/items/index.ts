@@ -1,4 +1,6 @@
 import { registerFacts } from './facts'
+import { FRACTION_BASIC_TEMPLATES } from './fractionBasics'
+import { registerTemplates } from './generator'
 import { registerMultidigit } from './multidigit'
 import { registerNumberSense } from './numberSense'
 import { registerOrderOfOps } from './orderOfOps'
@@ -14,9 +16,15 @@ export function registerWholeOps(): void {
   registerOrderOfOps()
 }
 
+/** Every fraction template. Lives here, not in fractionCommon, to avoid an import cycle (Stage 2 Ruling R1). Idempotent. */
+export function registerFractions(): void {
+  registerTemplates(FRACTION_BASIC_TEMPLATES)
+}
+
 /** Registers every template set. Later tasks append their register function here. Idempotent. */
 export function registerAllTemplates(): void {
   registerNumberSense()
   registerWordProblems()
   registerWholeOps()
+  registerFractions()
 }
