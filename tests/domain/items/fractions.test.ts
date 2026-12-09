@@ -94,7 +94,8 @@ describe.each(allTemplates.map(t => [t.id, t] as const))('template %s', (_id, t)
       expect(isCorrect(it, t.solve(it)), where).toBe(true)
       if (it.choices) {
         const n = (seed % 3) + 2
-        const expected = t.skillId === 'frac-compare' ? Math.min(n, 3) : n
+        // frac-compare has three honest answers (R3); a worked item offers at most one choice per line.
+        const expected = t.skillId === 'frac-compare' ? Math.min(n, 3) : it.visual?.kind === 'worked' ? Math.min(n, it.visual.lines.length) : n
         expect(it.choices, where).toHaveLength(expected)
         expect(new Set(it.choices.map(c => c.id)).size).toBe(expected)
         expect(new Set(it.choices.map(c => c.label)).size).toBe(expected)
@@ -246,6 +247,23 @@ describe('fraction operations', () => {
       expect(c!.error).toBe('wholeNumberThinking')
     }
     expect(seen).toBeGreaterThan(10)
+  })
+  test('no worked line repeats the line before it, and a "Simplest form" line appears only when something simplifies', () => {
+    let short = 0, long = 0
+    for (const s of OP_SKILLS) {
+      for (const t of templatesFor(s).filter(x => x.format === 'spotMistake')) {
+        for (let seed = 1; seed <= 300; seed++) {
+          const it = build(t, seed)
+          if (it.visual?.kind !== 'worked') throw new Error('no worked lines')
+          const values = it.visual.lines.map(l => /: (.+)$/.exec(l)![1])
+          for (let i = 1; i < values.length; i++) expect(values[i], it.visual.lines.join(' / ')).not.toBe(values[i - 1])
+          if (values.length === 4) long++
+          else { expect(values).toHaveLength(3); short++ }
+        }
+      }
+    }
+    expect(short).toBeGreaterThan(0)
+    expect(long).toBeGreaterThan(0)
   })
   test('frac-divide includes whole ÷ fraction and frac-multiply includes whole × fraction within 200 seeds', () => {
     expect(itemsOf('frac-divide', 200, 'symbolic').some(it => { const o = opIn(it)!; return o.a.num === 0 && o.b.num > 0 })).toBe(true)

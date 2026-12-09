@@ -148,6 +148,12 @@ function nudge(rng: Rng, f: Frac): Frac {
   return opts.length ? rng.pick(opts) : M(f.whole + 1, f.num, f.den)
 }
 
+const alreadySimplest = (f: Frac): boolean => fracText(simplest(f)) === fracText(f)
+
+/** The closing "Simplest form" step, left out when the line before it is already in simplest form. */
+const simplestStep = (prev: Frac, final: Frac): [string, string][] =>
+  (alreadySimplest(prev) ? [] : [['Simplest form', fracText(final)]])
+
 // ---------- frac-add-sub-like ----------
 
 const LIKE = 'frac-add-sub-like'
@@ -303,11 +309,13 @@ const unlikeSpot: ItemTemplate = {
       let combined = F(op === '+' ? r1.num + r2.num : r1.num - r2.num, L)
       if (bad === 3) combined = op === '+' && rng.next() < 0.5 ? F(combined.num, 2 * L) : F(combined.num + rng.pick([1, -1]), combined.den)
       if (combined.num <= 0) continue
+      // With nothing to simplify there is no line 4 to get wrong.
+      if (bad === 4 && alreadySimplest(combined)) continue
       const final = bad === 4 ? nudge(rng, simplest(combined)) : simplest(combined)
       return workedMade(rng, UNLIKE, a, op, b, [
         [`Rewrite with bottom number ${L}`, exprText(r1, op, r2)],
         [`${op === '+' ? 'Add' : 'Subtract'} the tops`, fracText(combined)],
-        ['Simplest form', fracText(final)],
+        ...simplestStep(combined, final),
       ], bad, choices)
     }
   },
@@ -394,13 +402,14 @@ const mixedSpot: ItemTemplate = {
           : M(combined.whole, combined.num + rng.pick([1, -1]), L)
       }
       if (combined.whole < 0 || combined.num <= 0) continue
+      if (bad === 4 && alreadySimplest(combined)) continue
       let final = simplest(combined)
       if (bad === 4) final = op === '+' && combined.num >= L && rng.next() < 0.5 ? simplest(M(combined.whole, combined.num - L, L)) : nudge(rng, final)
       const rewrite = op === '+' ? 'Rewrite' : a.den === b.den ? 'Regroup' : 'Rewrite and regroup'
       return workedMade(rng, MIXED, a, op, b, [
         [rewrite, exprText(a2, op, b2)],
         [`${op === '+' ? 'Add' : 'Subtract'} wholes and fractions`, fracText(combined)],
-        ['Simplest form', fracText(final)],
+        ...simplestStep(combined, final),
       ], bad, choices)
     }
   },
@@ -493,11 +502,12 @@ const divideSpot: ItemTemplate = {
       let product = F(top(x) * top(y), x.den * y.den)
       if (bad === 3) product = F(product.num + rng.pick([1, -1]), product.den)
       if (product.num <= 0) continue
+      if (bad === 4 && alreadySimplest(product)) continue
       const final = bad === 4 ? nudge(rng, simplest(product)) : simplest(product)
       return workedMade(rng, DIVIDE, a, '÷', b, [
         ['Flip the second fraction and multiply', exprText(x, '×', y)],
         ['Multiply', fracText(product)],
-        ['Simplest form', fracText(final)],
+        ...simplestStep(product, final),
       ], bad, choices)
     }
   },

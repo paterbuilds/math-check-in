@@ -48,11 +48,15 @@ function fractionVerdict(a: Extract<Answer, { kind: 'fraction' }>, given: string
   const no = { ok: false, unsimplified: false }
   if (!g || !fracValueEq(g, a.value)) return no
   const improper = (f: Frac): boolean => f.whole === 0 && f.num >= f.den
-  // Judged against the expected value: improper is fine when the expected answer is itself improper.
-  const unsimplified = !isSimplest(g) || (a.form !== 'improper' && !improper(a.value) && improper(g))
+  /** Fraction part of a whole or more: 7/4, and also 1 5/4 (a mixed number with an improper part). */
+  const topHeavyPart = (f: Frac): boolean => f.num > 0 && f.num >= f.den
+  // Judged against the expected value: a plain improper entry is fine when the expected answer is itself improper.
+  // A mixed number with an improper part is never the usual shape.
+  const oddShape = topHeavyPart(g) && (g.whole > 0 || !improper(a.value))
+  const unsimplified = !isSimplest(g) || (a.form !== 'improper' && oddShape)
   if (a.mustSimplify && unsimplified) return no
   if (a.form === 'improper' && g.whole > 0) return no
-  if (a.form === 'mixed' && g.whole === 0 && g.num >= g.den) return no
+  if (a.form === 'mixed' && topHeavyPart(g)) return no
   return { ok: true, unsimplified }
 }
 

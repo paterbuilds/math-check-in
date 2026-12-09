@@ -147,3 +147,25 @@ test('improper-valued answers: judged against the expected shape', () => {
   expect(answerNote(fracItem(f(1, 0, 1)), '4/4')).toBe('unsimplified')
   expect(answerNote(fracItem(f(0, 3, 4)), '6/8')).toBe('unsimplified')
 })
+
+test('a mixed number with an improper fraction part is not the usual shape', () => {
+  // Wrong when the mixed form was asked for.
+  const mixed = fracItem(f(2, 1, 4), { form: 'mixed' })
+  expect(isCorrect(mixed, '1 5/4')).toBe(false)
+  expect(isCorrect(mixed, '2 1/4')).toBe(true)
+  // Correct with the note otherwise.
+  const plain = fracItem(f(11, 5, 12))
+  expect(isCorrect(plain, '10 17/12')).toBe(true)
+  expect(answerNote(plain, '10 17/12')).toBe('unsimplified')
+  expect(answerNote(plain, '11 5/12')).toBeUndefined()
+  expect(answerNote(fracItem(f(0, 3, 2)), '0 3/2')).toBeUndefined()
+})
+test('Ruling R5: asked form but not in lowest terms is correct with the note', () => {
+  const improper = fracItem(f(0, 11, 4), { form: 'improper' })
+  expect(isCorrect(improper, '22/8')).toBe(true)
+  expect(answerNote(improper, '22/8')).toBe('unsimplified')
+  const mixed = fracItem(f(2, 3, 4), { form: 'mixed' })
+  expect(isCorrect(mixed, '2 6/8')).toBe(true)
+  expect(answerNote(mixed, '2 6/8')).toBe('unsimplified')
+  expect(isCorrect(mixed, '1 7/4')).toBe(false)
+})
