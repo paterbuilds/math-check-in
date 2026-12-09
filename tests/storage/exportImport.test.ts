@@ -68,6 +68,57 @@ describe('export/import', () => {
     expect(await repo.responses()).toHaveLength(2)
   })
 
+  // A file that passes shallow checks but would crash the app after replacing good data (unknown skill in the queue, etc.).
+  const withProfile = (over: Record<string, unknown>, responses: unknown[] = []) =>
+    JSON.stringify({ app: 'ged-math-diagnostic', schema: 1, exportedAt: 1, studentId: 'stu1', profile: { ...mkProfile(), ...over }, responses })
+  const goodItem = mkResp('x').item
+  const note = { id: 'n', at: 1, text: 't', skillIds: ['rounding'] }
+  const flag = { templateId: 'rounding.symbolic', note: 'odd', at: 1, sampleItem: goodItem }
+  const check = { id: 'c', label: 'Reads numbers', checkedAt: null, custom: false }
+  test.each([
+    ['queue entry with unknown skill', withProfile({ queue: [{ kind: 'recheck', skillId: 'nope', remaining: 1 }] })],
+    ['queue entry with unknown rung', withProfile({ queue: [{ kind: 'recheck', skillId: 'add-multidigit', rungId: '9x9', remaining: 1 }] })],
+    ['queue entry with bad kind', withProfile({ queue: [{ kind: 'later', skillId: 'rounding', remaining: 1 }] })],
+    ['queue entry without remaining', withProfile({ queue: [{ kind: 'recheck', skillId: 'rounding' }] })],
+    ['queue entry not an object', withProfile({ queue: ['rounding'] })],
+    ['note missing text', withProfile({ notes: [{ ...note, text: undefined }] })],
+    ['note with non-string skill tag', withProfile({ notes: [{ ...note, skillIds: [5] }] })],
+    ['flag without sample item', withProfile({ flags: [{ ...flag, sampleItem: null }] })],
+    ['flag with non-string note', withProfile({ flags: [{ ...flag, note: 3 }] })],
+    ['teacher check with bad checkedAt', withProfile({ teacherChecks: [{ ...check, checkedAt: 'yesterday' }] })],
+    ['teacher check missing custom', withProfile({ teacherChecks: [{ ...check, custom: undefined }] })],
+    ['learningNow with a number', withProfile({ learningNow: [7] })],
+    ['learningNow with an unknown skill', withProfile({ learningNow: ['nope'] })],
+    ['slipped with an unknown skill', withProfile({ slipped: ['nope'] })],
+    ['manualZones with a bad zone', withProfile({ manualZones: { rounding: 'someday' } })],
+    ['manualZones with an unknown skill', withProfile({ manualZones: { nope: 'canDo' } })],
+    ['recheck history with an unknown skill', withProfile({ recheckHistory: [{ skillId: 'nope', at: 1, result: 'mastered' }] })],
+    ['recheck history with an unknown rung', withProfile({ recheckHistory: [{ skillId: 'add-multidigit', rungId: '9x9', at: 1, result: 'mastered' }] })],
+    ['pending item with unknown skill', withProfile({ pending: { item: { ...goodItem, skillId: 'nope' }, sessionId: 's' } })],
+    ['pending item with bad format', withProfile({ pending: { item: { ...goodItem, format: 'typed' }, sessionId: 's' } })],
+    ['pending with bad context', withProfile({ pending: { item: goodItem, sessionId: 's', context: 'quiz' } })],
+    ['response item with unknown skill', withProfile({}, [{ ...mkResp('r'), item: { ...goodItem, skillId: 'nope' } }])],
+    ['response item with unknown rung', withProfile({}, [{ ...mkResp('r'), item: { ...goodItem, skillId: 'add-multidigit', rungId: '9x9' } }])],
+    ['response item with bad format', withProfile({}, [{ ...mkResp('r'), item: { ...goodItem, format: 'typed' } }])],
+  ])('deep check: %s is refused and existing data is unchanged', async (_n, text) => {
+    const repo = await seeded()
+    const before = await repo.getProfile()
+    const beforeRs = await repo.responses()
+    expect(await parseImport(blob(text))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+    expect(await repo.getProfile()).toEqual(before)
+    expect(await repo.responses()).toEqual(beforeRs)
+  })
+
+  test('a file using every optional field with known skills is accepted', async () => {
+    const text = withProfile({
+      queue: [{ kind: 'spotCheck', skillId: 'add-multidigit', rungId: '3x3', remaining: 2 }, { kind: 'recheck', skillId: 'rounding', remaining: 4 }],
+      notes: [note], flags: [flag], teacherChecks: [check], learningNow: ['rounding'], slipped: ['place-value'],
+      manualZones: { rounding: 'learningNow' }, recheckHistory: [{ skillId: 'add-multidigit', rungId: '3x3', at: 1, result: 'slipped' }],
+      pending: { item: goodItem, sessionId: 's', context: 'spotCheck' },
+    }, [mkResp('r1')])
+    expect((await parseImport(blob(text))).ok).toBe(true)
+  })
+
   test('different studentId import returns ok with data.studentId so UI can confirm replace', async () => {
     const src = await openDb(dbName())
     await src.saveProfile(mkProfile({ studentId: 'someone-else' }))
@@ -115,7 +166,7 @@ describe('deep validation', () => {
   test('a complete valid file still passes', async () => {
     expect((await parseImport(blob(JSON.stringify(base())))).ok).toBe(true)
     expect((await parseImport(blob(mut((o) => { o.profile.notices = [{ id: 'n', at: 1, text: 'x' }] })))).ok).toBe(true)
-    expect((await parseImport(blob(mut((o) => { o.profile.recheckHistory = [{ skillId: 's', rungId: '3x2', at: 1, result: 'slipped' }] })))).ok).toBe(true)
+    expect((await parseImport(blob(mut((o) => { o.profile.recheckHistory = [{ skillId: 'mul-multidigit', rungId: '3x2', at: 1, result: 'slipped' }] })))).ok).toBe(true)
   })
 
   test('malformed salt in an encrypted envelope is not-a-backup, not wrong-password', async () => {

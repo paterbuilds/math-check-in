@@ -1,4 +1,6 @@
-import type { Response } from '../domain/types'
+import { SKILLS } from '../domain/skillmap'
+import type { Zone } from '../domain/profile/derive'
+import type { Format, Response } from '../domain/types'
 import type { Profile, Repo } from './db'
 
 export const APP_ID = 'ged-math-diagnostic'
@@ -72,19 +74,46 @@ const str = (v: unknown): boolean => typeof v === 'string'
 const num = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v)
 const bool = (v: unknown): boolean => typeof v === 'boolean'
 const numOrNull = (v: unknown): boolean => v === null || num(v)
-const arr = (v: unknown): boolean => Array.isArray(v)
+
+const every = (v: unknown, ok: (x: unknown) => boolean): boolean => Array.isArray(v) && v.every(ok)
+
+/** Every Format value; the check below fails to compile if the Format union gains a member missing here. */
+const FORMATS = ['visual', 'symbolic', 'word', 'spotMistake', 'spokenToTyped', 'writtenToSpoken'] as const satisfies readonly Format[]
+const allFormatsListed: [Exclude<Format, (typeof FORMATS)[number]>] extends [never] ? true : false = true
+void allFormatsListed
+const CONTEXTS: readonly string[] = ['diagnostic', 'recheck', 'spotCheck']
+const ZONES: readonly Zone[] = ['canDo', 'learningNow', 'readyNext', 'notYet']
+const SKILL_BY_ID = new Map(SKILLS.map(s => [s.id, s]))
+
+/** A skill this app knows (and, when given, one of its ladder rungs). Unknown ids would crash the engine and teacher views. */
+const knownSkill = (skillId: unknown, rungId?: unknown): boolean => {
+  if (!str(skillId)) return false
+  const s = SKILL_BY_ID.get(skillId as string)
+  if (!s) return false
+  return rungId === undefined || (str(rungId) && !!s.ladder?.some(r => r.id === rungId))
+}
+const knownSkillId = (v: unknown): boolean => knownSkill(v)
 
 function validItem(i: unknown): boolean {
-  return isObj(i) && str(i.id) && str(i.skillId) && str(i.templateId) && str(i.format) && isObj(i.answer)
+  return isObj(i) && str(i.id) && knownSkill(i.skillId, i.rungId) && str(i.templateId) && (FORMATS as readonly string[]).includes(i.format as string) && isObj(i.answer)
 }
 
 function validResponse(r: unknown): boolean {
   return (
     isObj(r) && str(r.id) && str(r.itemId) && validItem(r.item) && (r.given === null || str(r.given)) &&
-    bool(r.idk) && bool(r.correct) && num(r.ms) && num(r.at) && str(r.sessionId) &&
-    (r.context === 'diagnostic' || r.context === 'recheck' || r.context === 'spotCheck')
+    bool(r.idk) && bool(r.correct) && num(r.ms) && num(r.at) && str(r.sessionId) && CONTEXTS.includes(r.context as string)
   )
 }
+
+const validQueueEntry = (e: unknown): boolean =>
+  isObj(e) && (e.kind === 'recheck' || e.kind === 'spotCheck') && knownSkill(e.skillId, e.rungId) && num(e.remaining)
+const validNote = (n: unknown): boolean => isObj(n) && str(n.id) && num(n.at) && str(n.text) && every(n.skillIds, str)
+const validFlag = (f: unknown): boolean => isObj(f) && str(f.templateId) && str(f.note) && num(f.at) && validItem(f.sampleItem)
+const validTeacherCheck = (c: unknown): boolean => isObj(c) && str(c.id) && str(c.label) && numOrNull(c.checkedAt) && bool(c.custom)
+const validManualZones = (z: unknown): boolean =>
+  isObj(z) && Object.entries(z).every(([k, v]) => knownSkillId(k) && ZONES.includes(v as Zone))
+const validPending = (p: unknown): boolean =>
+  p === null || (isObj(p) && validItem(p.item) && str(p.sessionId) && (p.context === undefined || CONTEXTS.includes(p.context as string)))
 
 function validSettings(s: unknown): boolean {
   return (
@@ -100,7 +129,7 @@ function validSettings(s: unknown): boolean {
 const validNotice = (n: unknown): boolean => isObj(n) && str(n.id) && num(n.at) && str(n.text)
 
 const validRecheck = (h: unknown): boolean =>
-  isObj(h) && str(h.skillId) && (h.rungId === undefined || str(h.rungId)) && num(h.at) &&
+  isObj(h) && knownSkill(h.skillId, h.rungId) && num(h.at) &&
   ['mastered', 'slipped', 'notYet'].includes(h.result as string)
 
 function validProfile(p: unknown): boolean {
@@ -108,10 +137,11 @@ function validProfile(p: unknown): boolean {
   return (
     p.schema === 1 && str(p.studentId) && str(p.name) && str(p.pinHash) && num(p.createdAt) &&
     numOrNull(p.lastExportAt) && numOrNull(p.baselineAt) && validSettings(p.settings) &&
-    (p.pending === null || (isObj(p.pending) && validItem(p.pending.item) && str(p.pending.sessionId))) &&
-    arr(p.learningNow) && arr(p.slipped) && arr(p.notes) && arr(p.teacherChecks) && arr(p.queue) && arr(p.flags) &&
-    isObj(p.manualZones) && (p.notices === undefined || (arr(p.notices) && (p.notices as unknown[]).every(validNotice))) &&
-    (p.recheckHistory === undefined || (arr(p.recheckHistory) && (p.recheckHistory as unknown[]).every(validRecheck)))
+    validPending(p.pending) &&
+    every(p.learningNow, knownSkillId) && every(p.slipped, knownSkillId) && every(p.notes, validNote) &&
+    every(p.teacherChecks, validTeacherCheck) && every(p.queue, validQueueEntry) && every(p.flags, validFlag) &&
+    validManualZones(p.manualZones) && (p.notices === undefined || every(p.notices, validNotice)) &&
+    (p.recheckHistory === undefined || every(p.recheckHistory, validRecheck))
   )
 }
 
