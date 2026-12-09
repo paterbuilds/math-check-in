@@ -40,15 +40,39 @@ export function skillDone(skillId: string, a: Analysis): boolean {
 /**
  * Spec §7.3 per-skill gating: every measurable prerequisite in another strand is mastered, assumed or done (not yet and
  * capped not sure count), so a skill waits until the skills it builds on elsewhere are known, but is never blocked by weak ones.
+ * Ruling R8: a prerequisite also counts as ready when its own strand has no open unit left (that strand's diagnostic is
+ * finished, so the prerequisite can never be resolved — e.g. compare-order untested because place-value came out not yet).
  */
 export function crossStrandReady(skillId: string, a: Analysis): boolean {
+  return ready(skillId, a, [])
+}
+
+/**
+ * `stack`: strands whose open state is being worked out further up the call chain. A strand already on it counts as not
+ * finished, so a cycle between strands can only make a skill wait (never loop). Strand prerequisites run from later strands
+ * to earlier ones, so in practice no cycle arises and the answer is exact.
+ */
+function ready(skillId: string, a: Analysis, stack: readonly StrandId[]): boolean {
   const s = GRAPH.get(skillId)
   return s.prereqs.every(id => {
     const p = GRAPH.get(id)
     if (p.strand === s.strand || p.teacherCheckOnly) return true
     const st = a.skills.get(id)
-    return st === 'mastered' || st === 'assumed' || skillDone(id, a)
+    if (st === 'mastered' || st === 'assumed' || skillDone(id, a)) return true
+    return !stack.includes(p.strand) && strandFinished(p.strand, a, [...stack, s.strand])
   })
+}
+
+/** Per-analysis memo of strand-finished answers, keyed by strand and the (sorted) stack it was worked out under. Pure: an Analysis is never mutated. */
+const finishedMemo = new WeakMap<Analysis, Map<string, boolean>>()
+
+function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[]): boolean {
+  let memo = finishedMemo.get(a)
+  if (!memo) finishedMemo.set(a, (memo = new Map()))
+  const key = `${strand}|${[...stack].sort().join(',')}`
+  let done = memo.get(key)
+  if (done === undefined) memo.set(key, (done = openUnitIn(strand, a, stack) === null))
+  return done
 }
 
 /**
@@ -60,10 +84,14 @@ export function crossStrandReady(skillId: string, a: Analysis): boolean {
  * already started there. Neither the walk nor the sweep enters a skill that is not crossStrandReady.
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
+  return openUnitIn(strand, a, [])
+}
+
+function openUnitIn(strand: StrandId, a: Analysis, stack: readonly StrandId[]): Unit | null {
   const visited = new Set<string>()
   const explore = (id: string, rescue: boolean): Unit | null => {
     const s = GRAPH.get(id)
-    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || !crossStrandReady(id, a)) return null
+    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || !ready(id, a, stack)) return null
     if (a.skipped.has(id) && !rescue) return null
     visited.add(id)
     const nav = navState(id, a)

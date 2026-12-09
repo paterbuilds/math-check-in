@@ -9,6 +9,8 @@ import { registerAllTemplates, templatesFor } from '../../src/domain/items'
 import type { EngineState, QueueEntry } from '../../src/domain/engine/engine'
 import type { ExportFile } from '../../src/storage/exportImport'
 import type { Item, Response, StudentSettings } from '../../src/domain/types'
+import { analyze } from '../../src/domain/engine/analysis'
+import { openUnit } from '../../src/domain/engine/navigate'
 import fixture from '../fixtures/stage1-backup.json'
 
 const T0 = Date.UTC(2026, 11, 8, 15)
@@ -283,6 +285,16 @@ function resolvedIn(responses: Response[], id: string): boolean {
   return ['mastered', 'notYet', 'assumed'].includes(st) || responses.filter(r => r.item.skillId === id).length >= CONFIG.skillCap
 }
 
+/**
+ * Ruling R8: the prerequisite's strand had no open unit before response i (its diagnostic walk was finished). A later
+ * answer can reopen it (e.g. a mastered fraction skill makes compare-order assumed, so number-line becomes reachable).
+ */
+const strandFinishedAt = (responses: Response[], i: number, id: string): boolean => {
+  registerAllTemplates()
+  const prefix = responses.slice(0, i)
+  return openUnit(skillOf(id).strand, analyze({ responses: prefix, settings: SETTINGS, flaggedTemplates: [], now: prefix.length ? prefix[i - 1].at : T0 })) === null
+}
+
 describe('cross-strand gating and fraction spot-checks', () => {
   test('fresh student: no frac-equivalent item before mul-facts is resolved, no frac-meaning item before div-facts and compare-order are resolved', () => {
     expect(otherStrandPrereqs('frac-equivalent')).toEqual(['mul-facts'])
@@ -291,6 +303,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
       simStudent(new Set(ALL_UNITS), 0.05, 101),
       simStudent(new Set(STAGE1_UNITS), 0.05, 102),
       simStudent(allBut('mul-facts', 'div-facts', 'frac-equivalent', 'frac-meaning'), 0.05, 103),
+      simStudent(allBut('place-value', 'frac-equivalent'), 0.05, 104),
     ]
     for (const student of students) {
       const r = run(student)
@@ -299,12 +312,30 @@ describe('cross-strand gating and fraction spot-checks', () => {
       rs.forEach((x, i) => {
         if (!isFraction(x.item)) return
         fractionItems++
-        for (const p of otherStrandPrereqs(x.item.skillId)) expect([x.item.skillId, i, p, resolvedIn(rs.slice(0, i), p)]).toEqual([x.item.skillId, i, p, true])
+        for (const p of otherStrandPrereqs(x.item.skillId)) {
+          const ok = resolvedIn(rs.slice(0, i), p) || strandFinishedAt(rs, i, p)
+          expect([x.item.skillId, i, p, ok]).toEqual([x.item.skillId, i, p, true])
+        }
       })
       expect(fractionItems).toBeGreaterThan(0)
       // The first fraction question is the strand's entry skill.
       expect(rs.find(x => isFraction(x.item))!.item.skillId).toBe('frac-equivalent')
     }
+  })
+
+  test('student failing place-value (compare-order never tested) gets frac-meaning once Number sense is finished (Ruling R8)', () => {
+    const r = run(simStudent(allBut('place-value', 'frac-equivalent'), 0.05, 151))
+    expect(r.finished).toBe(true)
+    const rs = r.state.responses
+    const st = statuses(r.state)
+    expect(st.get('place-value')?.status).toBe('notYet')
+    expect(rs.some(x => x.context === 'diagnostic' && x.item.skillId === 'compare-order')).toBe(false)
+    const firstMeaning = rs.findIndex(x => x.item.skillId === 'frac-meaning')
+    expect(firstMeaning).toBeGreaterThan(0)
+    // compare-order was still unresolved then; frac-meaning was served because Number sense had nothing open.
+    expect(resolvedIn(rs.slice(0, firstMeaning), 'compare-order')).toBe(false)
+    expect(strandFinishedAt(rs, firstMeaning, 'compare-order')).toBe(true)
+    expect(st.get('frac-meaning')?.status).toBe('mastered')
   })
 
   test('student who knows whole numbers but not unlike denominators: frac-add-sub-like mastered, frac-add-sub-unlike notYet', () => {
