@@ -24,16 +24,18 @@ interface Props {
   onSpeak: (text: string) => void
   onAnswer: (given: string | null) => void
   onStop: () => void
+  /** Teacher preview: no auto-read, no stop or "don't know" buttons. The caller keeps the answer out of the student's data. */
+  preview?: boolean
 }
 
-export function Question({ item, settings, busy, tower, speechUnavailable, saveError, onSpeak, onAnswer, onStop }: Props) {
+export function Question({ item, settings, busy, tower, speechUnavailable, saveError, onSpeak, onAnswer, onStop, preview = false }: Props) {
   const skill = SKILLS.find(s => s.id === item.skillId)
   const strand = STRANDS.find(s => s.id === skill?.strand) ?? STRANDS[0]
   const showSpeaker = settings.readAloud !== 'off' || SPEECH_FORMATS.has(item.format)
   const [calcOpen, setCalcOpen] = useState(false)
 
   useEffect(() => {
-    if (settings.readAloud === 'auto') onSpeak(spokenText(item))
+    if (settings.readAloud === 'auto' && !preview) onSpeak(spokenText(item))
     setCalcOpen(false)
   }, [item.id])
 
@@ -57,10 +59,12 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
       {item.visual && !picksLines(item) && <Visual v={item.visual} />}
       <AnswerInputs item={item} disabled={busy} onAnswer={onAnswer} />
       {saveError && <p class="quiet" role="alert">That answer didn’t save. Please answer again.</p>}
-      <footer class="q-bottom">
-        <button type="button" class="secondary" disabled={busy} onClick={() => onAnswer(null)}>I don’t know this yet</button>
-        <button type="button" class="secondary" disabled={busy} onClick={onStop}>Stop for today</button>
-      </footer>
+      {!preview && (
+        <footer class="q-bottom">
+          <button type="button" class="secondary" disabled={busy} onClick={() => onAnswer(null)}>I don’t know this yet</button>
+          <button type="button" class="secondary" disabled={busy} onClick={onStop}>Stop for today</button>
+        </footer>
+      )}
     </main>
   )
 }

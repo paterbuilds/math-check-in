@@ -3,7 +3,9 @@ import type { Response } from '../../domain/types'
 import { needsBackupReminder } from '../../storage/db'
 import type { Profile as StudentProfile, Repo } from '../../storage/db'
 import { ExportBackup, ImportBackup } from './Backup'
+import { Flags } from './Flags'
 import { Notes } from './Notes'
+import { Preview } from './Preview'
 import { Profile } from './Profile'
 import { Recheck } from './Recheck'
 import { Settings } from './Settings'
@@ -11,11 +13,11 @@ import { SkillDetail } from './SkillDetail'
 import { TeacherChecks } from './TeacherChecks'
 import { teacherView } from './view'
 
-/** Teacher tabs. Task 13 adds its own tab here. */
-export type TeacherTab = 'profile' | 'notes' | 'checks' | 'recheck' | 'settings' | 'backup'
+/** Teacher tabs. */
+export type TeacherTab = 'profile' | 'notes' | 'checks' | 'recheck' | 'preview' | 'flags' | 'settings' | 'backup'
 
 const TABS: [TeacherTab, string][] = [
-  ['profile', 'Profile'], ['notes', 'Notes'], ['checks', 'Teacher checks'], ['recheck', 'Recheck a skill'],
+  ['profile', 'Profile'], ['notes', 'Notes'], ['checks', 'Teacher checks'], ['recheck', 'Recheck a skill'], ['preview', 'Preview'], ['flags', 'Flags'],
   ['settings', 'Settings'], ['backup', 'Export'],
 ]
 
@@ -73,6 +75,8 @@ export function TeacherShell({ repo, profile, responses, onSave, onImported, onL
       {tab === 'notes' && <Notes profile={profile} onUpdate={save} now={Date.now} />}
       {tab === 'checks' && <TeacherChecks profile={profile} onUpdate={save} now={Date.now} />}
       {tab === 'recheck' && <Recheck profile={profile} onUpdate={save} />}
+      {tab === 'preview' && <Preview profile={profile} onUpdate={save} now={Date.now} />}
+      {tab === 'flags' && <Flags profile={profile} onUpdate={save} />}
       {tab === 'settings' && <Settings profile={profile} onUpdate={save} />}
       {tab === 'backup' && (
         <div class="backup">
