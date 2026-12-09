@@ -3,8 +3,9 @@ import { CONFIG } from '../../src/domain/model/config'
 import { createRng } from '../../src/domain/rng'
 import { SKILLS } from '../../src/domain/skillmap'
 import {
-  enqueueSpotChecks, nextItem, nextStep, recordResponse, skillUnit, statuses,
+  enqueueSpotChecks, nextItem, nextStep, recordResponse, skillStatuses, skillUnit, statuses,
 } from '../../src/domain/engine/engine'
+import { registerAllTemplates, templatesFor } from '../../src/domain/items'
 import type { EngineState, QueueEntry } from '../../src/domain/engine/engine'
 import type { Item, Response, StudentSettings } from '../../src/domain/types'
 
@@ -40,27 +41,28 @@ function simStudent(knows: Set<string>, slip = 0.05, seed = 1): Student {
   }
 }
 
-interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState }
+interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState; finished: boolean }
 
-/** Drives the engine to completion (diagnostic, then the spot-checks it asks for). */
+/** Drives the engine to completion (diagnostic, then the spot-checks it asks for, then any reopened skills). */
 function run(student: Student, start: EngineState = emptyState(), seed = 7, max = 400): Run {
   let state = start
   let diagnosticState: EngineState | undefined
+  let finished = false
   const asked: Run['asked'] = []
   for (let i = 0; i < max; i++) {
     const step = nextStep(state, seed + i)
     if (!step) {
       diagnosticState ??= state
       const withSpot = enqueueSpotChecks(state)
-      if (withSpot.queue.length === 0) break
       state = withSpot
+      if (withSpot.queue.length === 0) { finished = true; break }
       continue
     }
     asked.push(step)
     const at = state.now + 20_000
     state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
   }
-  return { state, asked, diagnosticState: diagnosticState ?? state }
+  return { state, asked, diagnosticState: diagnosticState ?? state, finished }
 }
 
 const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
@@ -73,10 +75,14 @@ describe('adaptive engine', () => {
     const st = statuses(r.diagnosticState)
     for (const u of ALL_UNITS) expect([u, st.get(u)?.status]).toEqual([u, expect.stringMatching(/^(mastered|assumed)$/)])
     expect([...st.values()].some(s => s.status === 'assumed')).toBe(true)
-    // Spot-checks ran for the assumed priority skills and did not find a problem.
-    const spot = r.asked.filter(a => a.context === 'spotCheck')
+    // Spot-checks ran for the assumed priority skills; all answered correctly, so (Ruling R17) those units stay assumed.
+    expect(r.finished).toBe(true)
+    const spot = r.state.responses.filter(x => x.context === 'spotCheck')
     expect(spot.length).toBeGreaterThan(0)
-    for (const a of spot) expect(statuses(r.state).get(unitOf(a.item))?.status).not.toBe('notYet')
+    expect(spot.every(x => x.correct && !x.idk)).toBe(true)
+    const final = statuses(r.state)
+    for (const x of spot) expect(final.get(unitOf(x.item))?.status).toBe('assumed')
+    for (const u of ALL_UNITS) expect([u, final.get(u)?.status]).toEqual([u, expect.stringMatching(/^(mastered|assumed)$/)])
   })
 
   test('student who can\'t multiply past 2x2: mul-multidigit#2x2 mastered, #3x2 notYet, #3x3 never asked', () => {
@@ -175,5 +181,55 @@ describe('adaptive engine', () => {
     expect(nextItem(reopened, 1234)).toEqual(a)
     expect(nextItem(r.state, 1234)).toEqual(a)
     expect(a).not.toBeNull()
+  })
+
+  test('a wrong recheck never demotes a mastered unit (Ruling R16)', () => {
+    const done = run(simStudent(new Set(ALL_UNITS))).state
+    const before = statuses(done)
+    const beforeSkills = skillStatuses(done)
+    expect(before.get('mul-facts')?.status).toBe('mastered')
+    expect(before.get('add-facts')?.status).toBe('assumed')
+    let state: EngineState = { ...done, queue: [{ kind: 'recheck', skillId: 'mul-facts', remaining: 3 }] }
+    const forgetful = simStudent(new Set(), 0, 61)
+    for (let i = 0; i < 3; i++) {
+      const step = nextStep(state, 300 + i)!
+      expect(step.context).toBe('recheck')
+      const at = state.now + 1000
+      state = recordResponse({ ...state, now: at }, forgetful(step.item, step.context, at))
+    }
+    expect(state.responses.slice(-3).some(x => !x.correct)).toBe(true)
+    const after = statuses(state)
+    expect(after.get('mul-facts')?.status).toBe('mastered')
+    for (const [u, v] of before) if (v.status === 'assumed') expect([u, after.get(u)?.status]).toEqual([u, 'assumed'])
+    expect(skillStatuses(state)).toEqual(beforeSkills)
+    expect(nextStep(state, 9)).toBeNull()
+  })
+
+  test('failed spot-check reopens the skill and steps down to its prerequisites (Ruling R17)', () => {
+    const knows = allBut('add-multidigit#3x3', 'add-multidigit#4x4', 'add-multidigit#5x5')
+    const r = run(simStudent(knows, 0.05, 71))
+    expect(r.finished).toBe(true)
+    const rs = r.state.responses
+    const spotIdx = rs.findIndex(x => x.context === 'spotCheck' && x.item.skillId === 'add-multidigit')
+    expect(spotIdx).toBeGreaterThanOrEqual(0)
+    expect(rs.some(x => x.context === 'spotCheck' && x.item.skillId === 'add-multidigit' && !x.correct)).toBe(true)
+    const later = rs.slice(spotIdx).filter(x => x.context === 'diagnostic')
+    expect(later.some(x => x.item.skillId === 'add-multidigit')).toBe(true)
+    expect(later.some(x => x.item.skillId === 'add-facts')).toBe(true)
+    const st = statuses(r.state)
+    expect(st.get('add-multidigit#3x3')?.status).toBe('notYet')
+    expect(st.get('add-facts')?.status).toBe('mastered')
+    expect(rs.filter(x => unitOf(x.item) === 'add-multidigit#3x3').length).toBeLessThanOrEqual(CONFIG.skillCap)
+  })
+
+  test('an unservable queue entry is dropped and the driver loop terminates', () => {
+    registerAllTemplates()
+    const flagged = templatesFor('rounding').map(t => t.id)
+    const start = emptyState({ flaggedTemplates: flagged, queue: [{ kind: 'recheck', skillId: 'rounding', remaining: 2 }] })
+    const r = run(simStudent(new Set(ALL_UNITS), 0.05, 81), start)
+    expect(r.finished).toBe(true)
+    expect(r.state.queue).toEqual([])
+    expect(nextItem(r.state, 1)).toBeNull()
+    expect(r.asked.some(a => a.item.skillId === 'rounding')).toBe(false)
   })
 })

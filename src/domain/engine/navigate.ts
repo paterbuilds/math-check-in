@@ -34,34 +34,38 @@ function navState(skillId: string, a: Analysis): Nav {
 
 /**
  * The open unit in a strand: walk from the entry skill, up to dependents from a mastered skill and down to prerequisites
- * otherwise (not yet, or capped at not sure yet). Skills already assumed (below a mastered skill) are never walked into.
+ * otherwise (not yet, or capped at not sure yet). Skills already assumed (below a mastered skill) are not walked into —
+ * except on a step down from a skill reopened by a failed spot-check (Ruling R17), so the struggle boundary is found.
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
- * (e.g. subtracting across zeros when multi-digit subtraction is assumed), and continues any walk already started there.
+ * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
+ * already started there.
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
   const visited = new Set<string>()
-  const explore = (id: string): Unit | null => {
-    if (visited.has(id)) return null
-    visited.add(id)
+  const explore = (id: string, rescue: boolean): Unit | null => {
     const s = GRAPH.get(id)
-    if (s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) return null
+    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly) return null
+    if (a.skipped.has(id) && !rescue) return null
+    visited.add(id)
     const nav = navState(id, a)
     if ('open' in nav) return nav.open
-    for (const next of nav.done === 'mastered' ? GRAPH.dependents(id) : GRAPH.prereqs(id)) {
-      const u = explore(next)
+    const up = nav.done === 'mastered'
+    const rescueBelow = !up && (rescue || a.reopened.has(id))
+    for (const next of up ? GRAPH.dependents(id) : GRAPH.prereqs(id)) {
+      const u = explore(next, rescueBelow)
       if (u) return u
     }
     return null
   }
   const entry = STRANDS.find(s => s.id === strand)!.entrySkillId
-  const first = explore(entry)
+  const first = explore(entry, false)
   if (first) return first
   for (const id of GRAPH.topo()) {
     const s = GRAPH.get(id)
     if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) continue
     const solidBelow = s.prereqs.every(p => a.skills.get(p) === 'mastered' || a.skills.get(p) === 'assumed')
-    if (a.diagTested.has(id) || (a.skills.get(id) === 'untested' && solidBelow)) {
-      const u = explore(id)
+    if (a.diagTested.has(id) || a.reopened.has(id) || (a.skills.get(id) === 'untested' && solidBelow)) {
+      const u = explore(id, false)
       if (u) return u
     }
   }

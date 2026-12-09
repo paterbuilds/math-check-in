@@ -40,16 +40,19 @@ export function skillStatuses(state: EngineState): Map<string, SkillStatus> {
   return new Map(run(state).skills)
 }
 
+const servable = (e: QueueEntry, a: Analysis): boolean =>
+  e.remaining > 0 && (a.units.get(unitFor(e.skillId, e.rungId).key)?.formats.length ?? 0) > 0
+
+/** The first queue entry that can be served: entries with no usable template (all flagged) are passed over. */
 function queuedUnit(state: EngineState, a: Analysis): { unit: Unit; kind: QueueEntry['kind'] } | null {
-  for (const e of state.queue) {
-    if (e.remaining <= 0) continue
-    const unit = unitFor(e.skillId, e.rungId)
-    if (a.units.get(unit.key)?.formats.length) return { unit, kind: e.kind }
-  }
-  return null
+  const e = state.queue.find(q => servable(q, a))
+  return e ? { unit: unitFor(e.skillId, e.rungId), kind: e.kind } : null
 }
 
-/** The next question and the context to record its response under; null when the diagnostic is complete and the queue is empty. */
+/**
+ * The next question and the context to record its response under. Null exactly when the diagnostic is complete and no
+ * queue entry can be served; `pruneQueue` (also applied by `recordResponse` and `enqueueSpotChecks`) then leaves the queue empty.
+ */
 export function nextStep(state: EngineState, seed: number): Step | null {
   const a = run(state)
   const queued = queuedUnit(state, a)
@@ -66,15 +69,22 @@ export function nextItem(state: EngineState, seed: number): Item | null {
   return nextStep(state, seed)?.item ?? null
 }
 
-/** Appends a response; a recheck/spot-check response uses up one question of the first matching queue entry. */
+/** Drops queue entries that are used up or can't be served (every template for the unit flagged, or no usable format). */
+export function pruneQueue(state: EngineState): EngineState {
+  const a = run(state)
+  const queue = state.queue.filter(e => servable(e, a))
+  return queue.length === state.queue.length ? state : { ...state, queue }
+}
+
+/** Appends a response; a recheck/spot-check response uses up one question of the first matching queue entry. Prunes the queue. */
 export function recordResponse(state: EngineState, r: Response): EngineState {
   let queue = state.queue
   if (r.context !== 'diagnostic') {
     const key = unitFor(r.item.skillId, r.item.rungId).key
     const i = queue.findIndex(e => e.remaining > 0 && e.kind === r.context && unitFor(e.skillId, e.rungId).key === key)
-    if (i >= 0) queue = queue.map((e, j) => (j === i ? { ...e, remaining: e.remaining - 1 } : e)).filter(e => e.remaining > 0)
+    if (i >= 0) queue = queue.map((e, j) => (j === i ? { ...e, remaining: e.remaining - 1 } : e))
   }
-  return { ...state, responses: [...state.responses, r], queue, now: Math.max(state.now, r.at) }
+  return pruneQueue({ ...state, responses: [...state.responses, r], queue, now: Math.max(state.now, r.at) })
 }
 
 /** True when no strand has an open unit (queue not considered). */
@@ -84,19 +94,22 @@ export function diagnosticComplete(state: EngineState): boolean {
 
 /**
  * After the diagnostic: queue SPOT_CHECK_QUESTIONS spot-check questions for each SPOT_CHECK_PRIORITY skill that is
- * assumed. Idempotent — skips skills already queued or already spot-checked. Returns the state unchanged before the
- * diagnostic is complete.
+ * assumed and servable. Idempotent — skips skills already queued or already spot-checked. Always prunes the queue;
+ * adds nothing before the diagnostic is complete. Driver: when `nextStep` returns null, call this; if the queue is
+ * still empty, the run is finished.
  */
 export function enqueueSpotChecks(state: EngineState): EngineState {
-  const a = run(state)
-  if (pickDiagnosticUnit(state.responses, a) !== null) return state
+  const pruned = pruneQueue(state)
+  const a = run(pruned)
+  if (pickDiagnosticUnit(pruned.responses, a) !== null) return pruned
   const add: QueueEntry[] = SPOT_CHECK_PRIORITY
     .filter(id => a.skills.get(id) === 'assumed'
-      && !state.queue.some(e => e.kind === 'spotCheck' && e.skillId === id)
-      && !state.responses.some(r => r.context === 'spotCheck' && r.item.skillId === id))
+      && !pruned.queue.some(e => e.kind === 'spotCheck' && e.skillId === id)
+      && !pruned.responses.some(r => r.context === 'spotCheck' && r.item.skillId === id))
     .map(id => {
       const u = unitFor(id)
       return { kind: 'spotCheck' as const, skillId: id, ...(u.rungId !== undefined ? { rungId: u.rungId } : {}), remaining: SPOT_CHECK_QUESTIONS }
     })
-  return add.length ? { ...state, queue: [...state.queue, ...add] } : state
+    .filter(e => servable(e, a))
+  return add.length ? { ...pruned, queue: [...pruned.queue, ...add] } : pruned
 }

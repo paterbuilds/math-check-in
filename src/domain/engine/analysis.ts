@@ -47,13 +47,31 @@ export interface Analysis {
   units: Map<string, UnitInfo>
   /** Skill-level status used for navigation (ladder skills: the starting rung's status). */
   skills: Map<string, SkillStatus>
-  /** Skills below a mastered skill that had no diagnostic questions: never explored, boosted prior. */
+  /** Assumed skills: below a mastered skill, no diagnostic questions, no failed spot-check. Boosted prior; not walked into. */
   skipped: Set<string>
+  /** Skills with at least one diagnostic response. */
   diagTested: Set<string>
+  /** Ruling R17: skills with a wrong or "I don't know" spot-check answer. They leave assumed and reopen in the walk. */
+  reopened: Set<string>
   byUnit: Map<string, Response[]>
 }
 
 export interface AnalysisInput { responses: Response[]; settings: StudentSettings; flaggedTemplates: string[]; now: number }
+
+/**
+ * Ruling R16 (mastered latch): a unit whose responses, taken in order, classify as mastered at any prefix stays mastered,
+ * whatever answers come later — a failed recheck never demotes it. Otherwise the status of all its evidence.
+ */
+function latchedStatus(prior: number, rs: Response[], now: number, boosted: boolean): { status: SkillStatus; evidence?: SkillEvidence } {
+  if (rs.length === 0) return { status: classify(undefined, boosted) }
+  const sorted = [...rs].sort((a, b) => a.at - b.at)
+  const evidence = foldEvidence(prior, sorted, now)
+  let status = classify(evidence, boosted)
+  for (let i = 1; status !== 'mastered' && i < sorted.length; i++) {
+    if (classify(foldEvidence(prior, sorted.slice(0, i), now), boosted) === 'mastered') status = 'mastered'
+  }
+  return { status, evidence }
+}
 
 /**
  * Computes every unit's evidence and status. Skills are processed dependents-first (reverse topological order) so that,
@@ -73,13 +91,14 @@ export function analyze(state: AnalysisInput): Analysis {
   const belowMastered = new Set<string>()
   const skipped = new Set<string>()
   const diagTested = new Set<string>()
-  const hasDiag = (u: Unit): boolean => (byUnit.get(u.key) ?? []).some(r => r.context === 'diagnostic')
+  const reopened = new Set<string>()
+  const of = (u: Unit): Response[] => byUnit.get(u.key) ?? []
+  const hasDiag = (u: Unit): boolean => of(u).some(r => r.context === 'diagnostic')
 
   const unitInfo = (u: Unit, boosted: boolean): UnitInfo => {
-    const rs = byUnit.get(u.key) ?? []
+    const rs = of(u)
     const prior = CONFIG.pInitDefault + (boosted ? CONFIG.pInitAssumedBoost : 0)
-    const evidence = rs.length ? foldEvidence(prior, rs, state.now) : undefined
-    const status = classify(evidence, boosted)
+    const { status, evidence } = latchedStatus(prior, rs, state.now, boosted)
     const formats = allowedFormats(u, state.settings, flagged)
     const resolved = status === 'mastered' || status === 'notYet' || rs.length >= CONFIG.skillCap || formats.length === 0
     return { status, ...(evidence ? { evidence } : {}), n: rs.length, resolved, formats }
@@ -91,7 +110,10 @@ export function analyze(state: AnalysisInput): Analysis {
     if (us.length === 0) continue
     const tested = us.some(hasDiag)
     if (tested) diagTested.add(id)
-    const boost = belowMastered.has(id) && !tested
+    const spot = us.flatMap(u => of(u).filter(r => r.context === 'spotCheck'))
+    const spotFailed = spot.some(r => r.idk || !r.correct)
+    if (spotFailed) reopened.add(id)
+    const boost = belowMastered.has(id) && !tested && !spotFailed
     if (boost) skipped.add(id)
     let level: SkillStatus
     if (s.ladder) {
@@ -109,8 +131,16 @@ export function analyze(state: AnalysisInput): Analysis {
       units.set(us[0].key, info)
       level = info.status
     }
+    // Ruling R17: an assumed skill whose spot-check answers were all correct stays assumed (never mastered).
+    if (boost && spot.length > 0) {
+      for (const u of us) {
+        const info = units.get(u.key)!
+        if (info.status !== 'mastered') units.set(u.key, { ...info, status: 'assumed' })
+      }
+      if (level !== 'mastered') level = 'assumed'
+    }
     skills.set(id, level)
     if (level === 'mastered') for (const a of GRAPH.ancestors(id)) belowMastered.add(a)
   }
-  return { units, skills, skipped, diagTested, byUnit }
+  return { units, skills, skipped, diagTested, reopened, byUnit }
 }
