@@ -16,7 +16,7 @@ import { ImportBackup } from './teacher/Backup'
 import { Pin } from './teacher/Pin'
 import { applyRecheckResult, recheckResult } from './teacher/rechecks'
 import { TeacherShell } from './teacher/TeacherShell'
-import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver } from './student/session'
+import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver, withBaseline } from './student/session'
 
 type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'progress' | 'teacher'
 
@@ -165,7 +165,7 @@ export function App({ repo: given }: Props) {
       const state = recordResponse(before, r)
       // Ruling R26: a finished recheck flags a slipped skill or notes a move to Can do for the teacher.
       const result = recheckResult(before, state, r)
-      const next = advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id)
+      const next = withBaseline(advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id), state, r)
       await repo.commitAnswer(r, next)
       setResponses(state.responses)
       setProfile(next)

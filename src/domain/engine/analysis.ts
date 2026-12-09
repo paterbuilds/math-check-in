@@ -41,7 +41,11 @@ export function allowedFormats(u: Unit, settings: StudentSettings, flagged: Set<
     !(settings.speechAvailable === false && SPEECH_FORMATS.includes(f)) && ts.some(t => t.format === f))
 }
 
-export interface UnitInfo { status: SkillStatus; evidence?: SkillEvidence; n: number; resolved: boolean; formats: Format[] }
+/** The starting probability for a unit's evidence: boosted for an assumed unit. The only place the prior is worked out (R28). */
+export const priorFor = (boosted: boolean): number => CONFIG.pInitDefault + (boosted ? CONFIG.pInitAssumedBoost : 0)
+
+/** prior = the starting probability this unit's evidence was folded from (see priorFor). */
+export interface UnitInfo { status: SkillStatus; evidence?: SkillEvidence; n: number; resolved: boolean; formats: Format[]; prior: number }
 
 export interface Analysis {
   units: Map<string, UnitInfo>
@@ -99,11 +103,11 @@ export function analyze(state: AnalysisInput): Analysis {
 
   const unitInfo = (u: Unit, boosted: boolean): UnitInfo => {
     const rs = of(u)
-    const prior = CONFIG.pInitDefault + (boosted ? CONFIG.pInitAssumedBoost : 0)
+    const prior = priorFor(boosted)
     const { status, evidence } = latchedStatus(prior, rs, state.now, boosted)
     const formats = allowedFormats(u, state.settings, flagged)
     const resolved = status === 'mastered' || status === 'notYet' || rs.length >= CONFIG.skillCap || formats.length === 0
-    return { status, ...(evidence ? { evidence } : {}), n: rs.length, resolved, formats }
+    return { status, ...(evidence ? { evidence } : {}), n: rs.length, resolved, formats, prior }
   }
 
   for (const id of [...GRAPH.topo()].reverse()) {

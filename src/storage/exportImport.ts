@@ -96,6 +96,9 @@ function validSettings(s: unknown): boolean {
   )
 }
 
+/** Ruling R28: corrupt notices would break the teacher profile tab (and with it the way back to Import). */
+const validNotice = (n: unknown): boolean => isObj(n) && str(n.id) && num(n.at) && str(n.text)
+
 function validProfile(p: unknown): boolean {
   if (!isObj(p)) return false
   return (
@@ -103,7 +106,7 @@ function validProfile(p: unknown): boolean {
     numOrNull(p.lastExportAt) && numOrNull(p.baselineAt) && validSettings(p.settings) &&
     (p.pending === null || (isObj(p.pending) && validItem(p.pending.item) && str(p.pending.sessionId))) &&
     arr(p.learningNow) && arr(p.slipped) && arr(p.notes) && arr(p.teacherChecks) && arr(p.queue) && arr(p.flags) &&
-    isObj(p.manualZones)
+    isObj(p.manualZones) && (p.notices === undefined || (arr(p.notices) && (p.notices as unknown[]).every(validNotice)))
   )
 }
 

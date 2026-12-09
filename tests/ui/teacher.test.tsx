@@ -7,7 +7,11 @@ import { exportData, MSG_NOT_BACKUP } from '../../src/storage/exportImport'
 import type { Profile, Repo } from '../../src/storage/db'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import type { Format, Item, Response } from '../../src/domain/types'
-import { responseId } from '../../src/ui/student/session'
+import { responseId, withBaseline } from '../../src/ui/student/session'
+import { diagnosticComplete, nextStep, recordResponse } from '../../src/domain/engine/engine'
+import type { EngineState } from '../../src/domain/engine/engine'
+import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
+import { teacherView } from '../../src/ui/teacher/view'
 import { dbName, mkProfile } from '../storage/helpers'
 
 registerAllTemplates()
@@ -166,7 +170,12 @@ test('failed recheck on a mastered skill shows slipped and keeps it in Can do', 
   const block = document.querySelector('[data-skill="mul-facts"]') as HTMLElement
   expect(block.textContent).toContain('slipped — review')
   expect((await repo.getProfile())!.slipped).toEqual(['mul-facts'])
-  fireEvent.click(screen.getByRole('button', { name: 'Clear slipped flag for Multiplication facts' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open Multiplication facts' }))
+  const history = await screen.findByRole('region', { name: 'Rechecks' })
+  expect(history.querySelectorAll('li')).toHaveLength(1)
+  expect(history.textContent).toContain('slipped — review')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to profile' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear slipped flag for Multiplication facts' }))
   await waitFor(async () => expect((await repo.getProfile())!.slipped).toEqual([]))
   expect(zoneOf('mul-facts')).toBe('canDo')
 })
@@ -288,4 +297,42 @@ test('settings save at once', async () => {
   fireEvent.change(screen.getByLabelText('Fact time allowance'), { target: { value: '2' } })
   await waitFor(async () => expect((await repo.getProfile())!.settings).toMatchObject({ textSize: 'large', breakEveryMinutes: 10, fluencyMultiplier: 2 }))
   expect(document.body.classList.contains('text-large')).toBe(true)
+})
+
+test('the baseline is set by the answer that completes the diagnostic, and only once (R27)', () => {
+  let state: EngineState = { responses: [], queue: [], flaggedTemplates: [], settings, now: 1_000 }
+  let p = mkProfile({ settings })
+  for (let i = 0; i < 500 && !diagnosticComplete(state); i++) {
+    const step = nextStep(state, 3)!
+    const r: Response = { id: responseId(i), itemId: step.item.id, item: step.item, given: null, idk: true, correct: false, ms: 900, at: 1_000 + i, sessionId: 's', context: step.context }
+    state = recordResponse(state, r)
+    const done = diagnosticComplete(state)
+    p = withBaseline(p, state, r)
+    expect(p.baselineAt).toBe(done ? r.at : null)
+  }
+  expect(diagnosticComplete(state)).toBe(true)
+  const later = state.responses[state.responses.length - 1]
+  expect(withBaseline(p, state, { ...later, at: 99_999 }).baselineAt).toBe(p.baselineAt)
+})
+
+test('“at the start” does not change when now moves forward a year (R27)', () => {
+  const rs = masteredHistory()
+  const p = mkProfile({ settings, baselineAt: rs[rs.length - 1].at })
+  const confidence = (now: number): string => {
+    render(<SkillDetail profile={p} responses={rs} view={teacherView(p, rs, now)} skillId="mul-facts" now={now} onUpdate={() => {}} onBack={() => {}} />)
+    const text = screen.getByRole('region', { name: 'Confidence' }).textContent ?? ''
+    cleanup()
+    return text
+  }
+  const start = (t: string) => /At the start: (\d+)%/.exec(t)?.[1]
+  const nowPct = (t: string) => /Now: (\d+)%/.exec(t)?.[1]
+  const today = confidence(Date.now())
+  const nextYear = confidence(Date.now() + 365 * 86_400_000)
+  expect(start(today)).toBeDefined()
+  expect(start(nextYear)).toBe(start(today))
+  expect(nowPct(nextYear)).not.toBe(nowPct(today))
+  // While baselineAt is still null, the diagnostic answers are judged at the last one's time, not now.
+  const q = mkProfile({ settings })
+  render(<SkillDetail profile={q} responses={rs} view={teacherView(q, rs, Date.now() + 365 * 86_400_000)} skillId="mul-facts" now={Date.now() + 365 * 86_400_000} onUpdate={() => {}} onBack={() => {}} />)
+  expect(start(screen.getByRole('region', { name: 'Confidence' }).textContent ?? '')).toBe(start(today))
 })

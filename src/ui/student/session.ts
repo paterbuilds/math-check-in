@@ -1,4 +1,4 @@
-import { enqueueSpotChecks, nextStep } from '../../domain/engine/engine'
+import { diagnosticComplete, enqueueSpotChecks, nextStep } from '../../domain/engine/engine'
 import type { EngineState } from '../../domain/engine/engine'
 import { CONFIG } from '../../domain/model/config'
 import type { Item, Response, StudentSettings } from '../../domain/types'
@@ -41,6 +41,11 @@ export function advance(p: Profile, state: EngineState, sessionId: string): Prof
   }
   const pending: Pending | null = step ? { item: step.item, sessionId, context: step.context } : null
   return { ...p, queue: s.queue, pending }
+}
+
+/** Ruling R27: the start-of-year baseline is fixed at the answer that completes the diagnostic (state includes that answer). */
+export function withBaseline(p: Profile, state: EngineState, r: Response): Profile {
+  return p.baselineAt === null && r.context === 'diagnostic' && diagnosticComplete(state) ? { ...p, baselineAt: r.at } : p
 }
 
 /** A response for a tap: `given` null means "I don't know this yet". */

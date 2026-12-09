@@ -2,7 +2,7 @@ import { recordResponse, skillStatuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import type { Format, Response } from '../../src/domain/types'
-import { applyRecheckResult, enqueueRechecks, recheckResult, RECHECK_QUESTIONS } from '../../src/ui/teacher/rechecks'
+import { applyRecheckResult, enqueueRechecks, recheckHistory, recheckResult, RECHECK_QUESTIONS } from '../../src/ui/teacher/rechecks'
 import { mkProfile } from '../storage/helpers'
 
 registerAllTemplates()
@@ -12,9 +12,9 @@ const NOW = 1_800_000_000_000
 const FORMATS: Format[] = ['symbolic', 'word', 'visual']
 
 let n = 0
-/** A mul-facts response, right or "I don't know", in the given context. */
-function resp(i: number, right: boolean, context: Response['context']): Response {
-  const item = generateItem('mul-facts', { seed: 100 + i, format: FORMATS[i % 3], choices: 4 })
+/** A response (mul-facts unless another skill is given), right or "I don't know", in the given context. */
+function resp(i: number, right: boolean, context: Response['context'], skillId = 'mul-facts'): Response {
+  const item = generateItem(skillId, { seed: 100 + i, format: FORMATS[i % 3], choices: 4 })
   const a = item.answer
   const given = a.kind === 'choice' ? a.choiceId : String(a.value)
   return {
@@ -27,11 +27,11 @@ const base = (responses: Response[] = [], queue = enqueueRechecks(mkProfile(), [
   ({ responses, queue, flaggedTemplates: [], settings, now: NOW })
 
 /** Records the recheck answers one by one; returns the result of the answer that finished the entry. */
-function runRecheck(start: EngineState, rights: boolean[]) {
+function runRecheck(start: EngineState, rights: boolean[], offset = 50) {
   let state = start
   let last = null
   rights.forEach((right, j) => {
-    const r = resp(50 + j, right, 'recheck')
+    const r = resp(offset + j, right, 'recheck')
     const next = recordResponse(state, r)
     last = recheckResult(state, next, r)
     if (j < rights.length - 1) expect(last).toBeNull()
@@ -85,4 +85,31 @@ test('a recheck that neither masters nor slips changes nothing', () => {
   expect(result).toMatchObject({ moved: false, slipped: false })
   const p0 = mkProfile({ learningNow: ['mul-facts'] })
   expect(applyRecheckResult(p0, result!, NOW)).toEqual(p0)
+})
+
+test('back-to-back rechecks: the second is judged against the first (master, then fail → slipped)', () => {
+  const first = runRecheck(base(), [true, true, true, true])
+  expect(first.result).toMatchObject({ mastered: true, moved: true })
+  const again = { ...first.state, queue: enqueueRechecks(mkProfile(), [{ skillId: 'mul-facts' }]).queue }
+  const second = runRecheck(again, [false, false, false, false], 60)
+  expect(second.result).toMatchObject({ before: 'mastered', slipped: true, mastered: false, moved: false })
+  expect(skillStatuses(second.state).get('mul-facts')).toBe('mastered')
+  // A repeated success is not "moved" again.
+  const third = runRecheck({ ...first.state, queue: again.queue }, [true, true, true, true], 70)
+  expect(third.result).toMatchObject({ before: 'mastered', mastered: false, moved: false, slipped: false })
+  // History (R29): each finished recheck, judged as it stood then.
+  expect(recheckHistory(second.state, 'mul-facts').map(h => h.result)).toEqual(['mastered', 'slipped'])
+  expect(recheckHistory({ ...second.state, responses: second.state.responses.slice(0, -1) }, 'mul-facts').map(h => h.result)).toEqual(['mastered'])
+})
+
+test('an assumed skill mastered by a recheck gets no moved notice (it was already in Can do)', () => {
+  // div-facts mastered in the diagnostic makes mul-facts (below it, never asked) assumed.
+  const history = [0, 1, 2, 3, 4].map(i => resp(i, true, 'diagnostic', 'div-facts'))
+  const start = base(history)
+  expect(skillStatuses(start).get('mul-facts')).toBe('assumed')
+  const { result } = runRecheck(start, [true, true, true, true])
+  expect(result).toMatchObject({ before: 'assumed', mastered: true, moved: false, slipped: false })
+  const p = applyRecheckResult(mkProfile({ learningNow: ['mul-facts'] }), result!, NOW)
+  expect(p.notices ?? []).toEqual([])
+  expect(p.learningNow).toEqual([])
 })

@@ -1,5 +1,5 @@
 import { GRAPH } from '../../domain/engine/analysis'
-import { skillUnit, statuses } from '../../domain/engine/engine'
+import { skillUnit } from '../../domain/engine/engine'
 import { errorMix, ladderSummary } from '../../domain/profile/ladders'
 import type { ErrorType, Format, Response } from '../../domain/types'
 import type { Profile } from '../../storage/db'
@@ -7,7 +7,8 @@ import { engineState } from '../student/session'
 import { FactGrid } from './FactGrid'
 import { moveSkill } from './moves'
 import type { MoveTarget } from './moves'
-import { displayUnit, ERROR_LABEL, FORMAT_LABEL, formatDate, pctOf, STATUS_LABEL, ZONE_LABEL } from './view'
+import { recheckHistory } from './rechecks'
+import { baselineEvidence, displayUnit, ERROR_LABEL, FORMAT_LABEL, formatDate, pctOf, STATUS_LABEL, ZONE_LABEL } from './view'
 import type { TeacherView } from './view'
 
 interface Props {
@@ -20,12 +21,7 @@ interface Props {
   onBack: () => void
 }
 
-/**
- * Start-of-year baseline: answers up to profile.baselineAt when it is set, otherwise the diagnostic answers only
- * (so rechecks and spot-checks show as change since the start).
- */
-const baselineResponses = (p: Profile, rs: Response[]): Response[] =>
-  rs.filter(r => (p.baselineAt !== null ? r.at <= p.baselineAt : r.context === 'diagnostic'))
+const HISTORY_LABEL = { mastered: 'mastered', slipped: 'slipped — review', notYet: 'not yet' } as const
 
 const pctText = (n: number | undefined): string => (n === undefined ? 'not measured' : `${n}%`)
 
@@ -33,7 +29,8 @@ export function SkillDetail({ profile, responses, view, skillId, now, onUpdate, 
   const s = GRAPH.get(skillId)
   const mine = responses.filter(r => r.item.skillId === skillId)
   const nowPct = pctOf(view.units.get(displayUnit(s))?.evidence)
-  const basePct = pctOf(statuses(engineState(profile, baselineResponses(profile, responses), now)).get(displayUnit(s))?.evidence)
+  const basePct = pctOf(baselineEvidence(profile, responses, displayUnit(s)))
+  const history = recheckHistory(engineState(profile, responses, now), skillId)
   const byFormat = new Map<Format, number>()
   for (const r of mine) byFormat.set(r.item.format, (byFormat.get(r.item.format) ?? 0) + 1)
   const errors = errorMix(responses, skillId)
@@ -66,6 +63,19 @@ export function SkillDetail({ profile, responses, view, skillId, now, onUpdate, 
       <section aria-label="Confidence">
         <h3>Confidence</h3>
         <p>Now: {pctText(nowPct)}. At the start: {pctText(basePct)}.</p>
+      </section>
+
+      <section aria-label="Rechecks">
+        <h3>Rechecks</h3>
+        {history.length === 0 ? <p class="quiet">No rechecks yet.</p> : (
+          <ul>
+            {history.map(h => (
+              <li key={`${h.at}-${h.label}`}>
+                {formatDate(h.at)}: {h.label !== s.name && `${h.label}, `}{HISTORY_LABEL[h.result]}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-label="Questions asked">

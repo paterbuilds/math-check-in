@@ -25,6 +25,17 @@ export function displayUnit(s: Skill): string {
   return s.ladder ? skillUnit(s.id, s.ladder[startRungIndex(s)].id) : s.id
 }
 
+/**
+ * Ruling R27: start-of-year evidence for a unit, judged at the baseline time (never at "now", so it can't drift).
+ * baselineAt set: answers up to it, judged at baselineAt. Not yet set: the diagnostic answers, judged at the last one's time.
+ */
+export function baselineEvidence(p: Profile, responses: Response[], unitKey: string): SkillEvidence | undefined {
+  const base = p.baselineAt !== null ? responses.filter(r => r.at <= p.baselineAt!) : responses.filter(r => r.context === 'diagnostic')
+  if (base.length === 0) return undefined
+  const at = p.baselineAt ?? Math.max(...base.map(r => r.at))
+  return statuses(engineState(p, base, at)).get(unitKey)?.evidence
+}
+
 /** Confidence as a whole percent, or undefined with no evidence. */
 export const pctOf = (e: SkillEvidence | undefined): number | undefined => (e && e.n > 0 ? Math.round(e.p * 100) : undefined)
 
