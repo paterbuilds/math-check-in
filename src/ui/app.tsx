@@ -188,7 +188,7 @@ export function App({ repo: given }: Props) {
       const result = recheckResult(before, state, r)
       const next = withBaseline(advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id), state, r)
       await repo.commitAnswer(r, next)
-      // The next question counts as shown from now (the effect below runs only after it renders).
+      // The next question counts as shown from now (the shownAt effect runs only after it renders).
       shownAt.current = Date.now()
       setResponses(state.responses)
       setProfile(next)
