@@ -161,3 +161,54 @@ body.contrast-high .block { border-color: #000000 !important; border-width: 3px;
 .snap { animation: snap-in 420ms ease-out both; }
 body.reduced-motion *, body.reduced-motion *::before { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .snap { animation: none; } }
+
+/* Teacher mode (behind the PIN). Teacher screens may show percentages and confidence. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.pin form { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.pin label, .teacher label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 700; }
+.teacher label.check { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; }
+main.teacher { max-width: 72rem; }
+.t-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.75rem; }
+.t-header h1 { margin: 0; }
+.t-header nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+button.tab { min-height: 2.4rem; font-size: 0.85rem; padding: 0.3rem 0.8rem; }
+button.tab.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.tab.leave { margin-left: auto; }
+button.small { min-height: 2rem; font-size: 0.8rem; padding: 0.2rem 0.7rem; border-width: 1px; }
+.banner { display: flex; align-items: center; gap: 1rem; margin: 0.75rem 0; padding: 0.6rem 1rem; border: 2px solid var(--focus); border-radius: 0.5rem; background: var(--surface); }
+.warning { padding: 0.5rem 0.75rem; border-left: 4px solid var(--focus); background: var(--surface); }
+.notices { list-style: none; padding: 0; margin: 1rem 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.notices li { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 0.75rem; border: 2px solid var(--accent); border-radius: 0.5rem; background: var(--surface); }
+.summary ul { margin: 0.25rem 0 0.5rem; padding-left: 1.2rem; }
+.t-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin: 1rem 0 2rem; }
+.t-columns section, .t-columns [data-zone-column] { min-height: 6rem; }
+.t-block { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+button.block-button { padding: 0; border: none; background: none; min-height: 0; text-align: left; }
+.t-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.8rem; }
+.mark { padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--muted); }
+.mark-warn { border-color: var(--focus); color: var(--text); font-weight: 700; margin-left: 0.5rem; }
+.block-pct { font-weight: 400; font-size: 0.85rem; }
+.skill-detail section { margin-top: 1rem; }
+.bars { list-style: none; padding: 0; }
+.bars li { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
+.bar-label { min-width: 13rem; }
+.bar { display: inline-block; height: 1rem; background: var(--accent); border-radius: 0.2rem; }
+.fact-grid { border-collapse: collapse; font-size: 0.75rem; }
+.fact-grid caption { text-align: left; color: var(--muted); padding-bottom: 0.25rem; }
+.fact-grid th { padding: 0.1rem 0.3rem; font-weight: 700; }
+.fact, .swatch { width: 1.6rem; height: 1.6rem; text-align: center; border: 1px solid var(--line); }
+.swatch { display: inline-block; line-height: 1.5rem; font-size: 0.75rem; }
+.fact-fluent { background: #2e7d32; color: #ffffff; }
+.fact-slow { background: #f2c14e; color: #111111; }
+.fact-notYet { background: #b3261e; color: #ffffff; }
+.fact-untested { background: var(--surface); }
+.legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; margin-top: 0.5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.teacher fieldset { border: 2px solid var(--line); border-radius: 0.5rem; margin: 0.75rem 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.rungs { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0 0 0.5rem 2rem; font-size: 0.9rem; }
+.note-form, .backup section, .form-grid { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+.note-form textarea { font: inherit; width: min(40rem, 100%); padding: 0.5rem; border: 2px solid var(--line); border-radius: 0.5rem; }
+.note-list, .check-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.teacher select { font: inherit; padding: 0.35rem 0.5rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); }
+.backup section { margin: 1rem 0 2rem; }

@@ -12,6 +12,10 @@ import { Progress } from './student/Progress'
 import { Question } from './student/Question'
 import { SessionEnd } from './student/SessionEnd'
 import { Setup } from './student/Setup'
+import { ImportBackup } from './teacher/Backup'
+import { Pin } from './teacher/Pin'
+import { applyRecheckResult, recheckResult } from './teacher/rechecks'
+import { TeacherShell } from './teacher/TeacherShell'
 import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver } from './student/session'
 
 type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'progress' | 'teacher'
@@ -41,56 +45,79 @@ export function App({ repo: given }: Props) {
   const [speechOff, setSpeechOff] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [newlyCanDo, setNewlyCanDo] = useState<Set<string>>(new Set())
+  /** The teacher PIN session lives only here, in memory: a reload or leaving teacher mode locks it again. */
+  const [teacherUnlocked, setTeacherUnlocked] = useState(false)
   const busyRef = useRef(false)
   const session = useRef({ id: '', startedAt: 0, lastBreakAt: 0 })
   const shownAt = useRef(Date.now())
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        registerAllTemplates()
-        const r = given ?? (await openDb())
-        let p = await r.getProfile()
-        setRepo(r)
-        if (!p) { setScreen('setup'); return }
-        // Ruling R13: record whether this device can speak, so the engine skips speech formats without voices.
-        const avail = await speechAvailable()
-        if (p.settings.speechAvailable !== avail) { p = { ...p, settings: { ...p.settings, speechAvailable: avail } }; await r.saveProfile(p) }
-        const rs = await r.responses() // in answer order
-        setResponses(rs)
-        if (p.pending && !avail && SPEECH_FORMATS.includes(p.pending.item.format)) {
-          // Ruling R25: a speech item saved while voices existed can't be answered now; move on to the next step.
-          const now = Date.now()
+  useEffect(() => { void load() }, [])
+
+  async function load(): Promise<void> {
+    try {
+      registerAllTemplates()
+      const r = repo ?? given ?? (await openDb())
+      let p = await r.getProfile()
+      setRepo(r)
+      if (!p) { setScreen('setup'); return }
+      // Ruling R13: record whether this device can speak, so the engine skips speech formats without voices.
+      const avail = await speechAvailable()
+      if (p.settings.speechAvailable !== avail) { p = { ...p, settings: { ...p.settings, speechAvailable: avail } }; await r.saveProfile(p) }
+      const rs = await r.responses() // in answer order
+      setResponses(rs)
+      if (p.pending && !avail && SPEECH_FORMATS.includes(p.pending.item.format)) {
+        // Ruling R25: a speech item saved while voices existed can't be answered now; move on to the next step.
+        const now = Date.now()
+        session.current = { id: newId(), startedAt: now, lastBreakAt: now }
+        p = advance({ ...p, pending: null }, engineState(p, rs, now), session.current.id)
+        await r.saveProfile(p)
+        setProfile(p)
+        setScreen(p.pending ? 'question' : 'home')
+        return
+      }
+      if (p.pending) {
+        // Resume on exactly the saved question; never regenerate it. The same sitting continues if its last answer
+        // is recent; otherwise (e.g. the next day) a new sitting starts on that same question.
+        const now = Date.now()
+        const mine = rs.filter(x => x.sessionId === p!.pending!.sessionId).map(x => x.at)
+        if (mine.length && now - Math.max(...mine) < p.settings.sessionMinutes * 60_000) {
+          session.current = { id: p.pending.sessionId, startedAt: Math.min(...mine), lastBreakAt: Math.min(...mine) }
+        } else {
           session.current = { id: newId(), startedAt: now, lastBreakAt: now }
-          p = advance({ ...p, pending: null }, engineState(p, rs, now), session.current.id)
+          p = { ...p, pending: { ...p.pending, sessionId: session.current.id } }
           await r.saveProfile(p)
-          setProfile(p)
-          setScreen(p.pending ? 'question' : 'home')
-          return
-        }
-        if (p.pending) {
-          // Resume on exactly the saved question; never regenerate it. The same sitting continues if its last answer
-          // is recent; otherwise (e.g. the next day) a new sitting starts on that same question.
-          const now = Date.now()
-          const mine = rs.filter(x => x.sessionId === p!.pending!.sessionId).map(x => x.at)
-          if (mine.length && now - Math.max(...mine) < p.settings.sessionMinutes * 60_000) {
-            session.current = { id: p.pending.sessionId, startedAt: Math.min(...mine), lastBreakAt: Math.min(...mine) }
-          } else {
-            session.current = { id: newId(), startedAt: now, lastBreakAt: now }
-            p = { ...p, pending: { ...p.pending, sessionId: session.current.id } }
-            await r.saveProfile(p)
-          }
-          setProfile(p)
-          setScreen('question')
-          return
         }
         setProfile(p)
-        setScreen('home')
-      } catch {
-        setLoadError(true)
+        setScreen('question')
+        return
       }
-    })()
-  }, [])
+      setProfile(p)
+      setScreen('home')
+    } catch {
+      setLoadError(true)
+    }
+  }
+
+  /** A backup replaced this Chromebook's data: lock teacher mode and load everything again. */
+  function reload(): void {
+    setTeacherUnlocked(false)
+    setProfile(null)
+    setResponses([])
+    setScreen('loading')
+    void load()
+  }
+
+  /** Teacher changes show at once; if the save fails, the stored profile is shown again and the error passed on. */
+  async function saveTeacherProfile(p: Profile): Promise<void> {
+    setProfile(p)
+    try {
+      await repo!.saveProfile(p)
+    } catch (e) {
+      const stored = await repo!.getProfile().catch(() => null)
+      if (stored) setProfile(stored)
+      throw e
+    }
+  }
 
   useEffect(() => applyBodyClasses(profile), [profile?.settings])
   useEffect(() => { if (screen === 'question') shownAt.current = Date.now() }, [screen, profile?.pending?.item.id])
@@ -134,8 +161,11 @@ export function App({ repo: given }: Props) {
       const r = buildResponse(item, context, givenAnswer, Math.max(0, at - shownAt.current), at, session.current.id, responseId(responses.length))
       // Ruling R24: work out the next state first, then save the answer, the queue and the next question in one
       // transaction. If it fails nothing was saved, so "please answer again" is true and nothing here has changed.
-      const state = recordResponse(engineState(profile, responses, at), r)
-      const next = advance(profile, state, session.current.id)
+      const before = engineState(profile, responses, at)
+      const state = recordResponse(before, r)
+      // Ruling R26: a finished recheck flags a slipped skill or notes a move to Can do for the teacher.
+      const result = recheckResult(before, state, r)
+      const next = advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id)
       await repo.commitAnswer(r, next)
       setResponses(state.responses)
       setProfile(next)
@@ -173,7 +203,7 @@ export function App({ repo: given }: Props) {
 
   if (loadError) return <main class="center"><h1>This app couldn’t open its saved data.</h1><p>Ask your teacher for help.</p></main>
   if (screen === 'loading' || !repo) return <main class="center" aria-busy="true"><p>Loading…</p></main>
-  if (screen === 'setup' || !profile) return <Setup onSave={createProfile} />
+  if (screen === 'setup' || !profile) return <Setup onSave={createProfile} restore={<ImportBackup repo={repo} current={null} onImported={reload} />} />
 
   switch (screen) {
     case 'question':
@@ -204,13 +234,10 @@ export function App({ repo: given }: Props) {
         reducedMotion={profile.settings.reducedMotion} onBack={() => setScreen('home')} />
     }
     case 'teacher':
-      return (
-        <main class="center">
-          <h1>Teacher mode</h1>
-          <p>Teacher mode is coming in the next update.</p>
-          <button type="button" class="secondary" onClick={() => setScreen('home')}>Back</button>
-        </main>
-      )
+      return teacherUnlocked
+        ? <TeacherShell repo={repo} profile={profile} responses={responses} onSave={saveTeacherProfile} onImported={reload}
+            onLeave={() => { setTeacherUnlocked(false); setScreen('home') }} />
+        : <Pin pinHash={profile.pinHash} onUnlock={() => setTeacherUnlocked(true)} onBack={() => setScreen('home')} />
     default:
       return (
         <main class="center home">

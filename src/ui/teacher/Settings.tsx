@@ -1,0 +1,52 @@
+import type { StudentSettings } from '../../domain/types'
+import type { Profile } from '../../storage/db'
+
+interface Props { profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void }
+
+type Opt<T> = [T, string][]
+
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: Opt<T>; onChange: (v: T) => void }) {
+  return (
+    <label>{label}
+      <select value={String(value)} onChange={e => {
+        const raw = (e.currentTarget as HTMLSelectElement).value
+        onChange(options.find(([v]) => String(v) === raw)![0])
+      }}>
+        {options.map(([v, text]) => <option key={String(v)} value={String(v)}>{text}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** Every per-student setting (spec §9.6). Changes save at once. */
+export function Settings({ profile, onUpdate }: Props) {
+  const s = profile.settings
+  const set = <K extends keyof StudentSettings>(k: K) => (v: StudentSettings[K]): void => onUpdate(p => ({ ...p, settings: { ...p.settings, [k]: v } }))
+  const breakOpts: Opt<number> = [[0, 'No breaks'], [5, 'Every 5 minutes'], [10, 'Every 10 minutes'], [15, 'Every 15 minutes']]
+
+  return (
+    <div class="settings">
+      <h2>Settings</h2>
+      <div class="form-grid">
+        <Choice label="Read aloud" value={s.readAloud} onChange={set('readAloud')}
+          options={[['off', 'Off'], ['button', 'Speaker button'], ['auto', 'Read each question automatically']]} />
+        <Choice label="Text size" value={s.textSize} onChange={set('textSize')}
+          options={[['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']]} />
+        <Choice label="Font" value={s.font} onChange={set('font')} options={[['default', 'Default'], ['dyslexia', 'Dyslexia-friendly']]} />
+        <Choice label="Contrast" value={s.contrast} onChange={set('contrast')} options={[['normal', 'Normal'], ['high', 'High']]} />
+        <Choice label="Answer choices" value={s.choices} onChange={set('choices')} options={[[4, '4'], [3, '3'], [2, '2']]} />
+        <Choice label="Session length" value={s.sessionMinutes} onChange={set('sessionMinutes')}
+          options={[...new Set([10, 15, 20, 25, 30, s.sessionMinutes])].sort((a, b) => a - b).map(m => [m, `${m} minutes`] as [number, string])} />
+        <Choice label="Break reminder" value={s.breakEveryMinutes ?? 0} onChange={v => set('breakEveryMinutes')(v === 0 ? null : v)}
+          options={breakOpts.some(([v]) => v === (s.breakEveryMinutes ?? 0)) ? breakOpts : [...breakOpts, [s.breakEveryMinutes!, `Every ${s.breakEveryMinutes} minutes`]]} />
+        <Choice label="Fact time allowance" value={s.fluencyMultiplier} onChange={set('fluencyMultiplier')}
+          options={[...new Set([1, 1.5, 2, 3, s.fluencyMultiplier])].sort((a, b) => a - b).map(m => [m, m === 1 ? 'Standard (3 seconds)' : `${m} times longer (${3 * m} seconds)`] as [number, string])} />
+        <label class="check">
+          <input type="checkbox" checked={s.reducedMotion} onChange={e => set('reducedMotion')((e.currentTarget as HTMLInputElement).checked)} />
+          Reduced motion (no snap animations)
+        </label>
+      </div>
+      <p class="quiet">Read-aloud voices on this Chromebook: {s.speechAvailable ? 'available' : 'not available'}. This is checked each time the app opens.</p>
+    </div>
+  )
+}

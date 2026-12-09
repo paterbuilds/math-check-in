@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { App } from '../../src/ui/app'
+import { hashPin, openDb } from '../../src/storage/db'
+import { exportData, MSG_NOT_BACKUP } from '../../src/storage/exportImport'
+import type { Profile, Repo } from '../../src/storage/db'
+import { generateItem, registerAllTemplates } from '../../src/domain/items'
+import type { Format, Item, Response } from '../../src/domain/types'
+import { responseId } from '../../src/ui/student/session'
+import { dbName, mkProfile } from '../storage/helpers'
+
+registerAllTemplates()
+
+const PIN = '1234'
+const settings = { ...mkProfile().settings, speechAvailable: false }
+
+async function seed(over: Partial<Profile> = {}, rs: Response[] = []): Promise<Repo> {
+  const repo = await openDb(dbName())
+  await repo.replaceAll(mkProfile({ pinHash: await hashPin(PIN), settings, ...over }), rs)
+  return repo
+}
+
+async function enterPin(pin: string): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Teacher' }))
+  fireEvent.input(await screen.findByLabelText('Teacher PIN'), { target: { value: pin } })
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+}
+
+async function openTeacher(repo: Repo): Promise<void> {
+  render(<App repo={repo} />)
+  await enterPin(PIN)
+  await screen.findByRole('navigation', { name: 'Teacher' })
+}
+
+const tab = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Teacher' })).getByRole('button', { name }))
+const zoneOf = (skillId: string) => document.querySelector(`[data-skill="${skillId}"]`)?.closest('[data-zone-column]')?.getAttribute('data-zone-column')
+
+/** Answers the current student item, right or wrong. */
+function answer(item: Item, right: boolean): void {
+  const a = item.answer
+  if (a.kind === 'choice') {
+    const id = right ? a.choiceId : item.choices!.find(c => c.id !== a.choiceId)!.id
+    fireEvent.click(document.querySelector(`[data-choice="${id}"]`) as HTMLElement)
+    return
+  }
+  const truth = String(a.value)
+  for (const d of right ? truth : truth === '1' ? '2' : '1') fireEvent.click(screen.getByRole('button', { name: d }))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+}
+
+async function shownItem(repo: Repo, prev?: string): Promise<Item> {
+  let item: Item | undefined
+  await waitFor(async () => {
+    item = (await repo.getProfile())?.pending?.item
+    if (!item || item.id === prev) throw new Error('no new pending item yet')
+    const el = document.querySelector('[data-item-id]')
+    if (el?.getAttribute('data-item-id') !== item.id || (el as HTMLElement).dataset.busy === 'true') throw new Error('not shown yet')
+  })
+  return item!
+}
+
+/** Plays the 4 recheck questions in student mode (right or "I don't know"), stops, and opens teacher mode. */
+async function playRecheck(repo: Repo, right: boolean): Promise<void> {
+  render(<App repo={repo} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+  let item = await shownItem(repo)
+  for (let i = 0; i < 4; i++) {
+    const p = (await repo.getProfile())!
+    expect(p.pending!.context).toBe('recheck')
+    expect(item.skillId).toBe('mul-facts')
+    if (right) answer(item, true)
+    else fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+    item = await shownItem(repo, item.id)
+  }
+  expect((await repo.getProfile())!.queue.filter(e => e.kind === 'recheck')).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Stop for today' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Done for today' }))
+  await enterPin(PIN)
+  await screen.findByRole('navigation', { name: 'Teacher' })
+}
+
+afterEach(() => cleanup())
+
+test('wrong PIN keeps teacher mode locked', async () => {
+  const repo = await seed()
+  render(<App repo={repo} />)
+  await enterPin('9999')
+  await screen.findByText('That PIN doesn’t match.')
+  expect(screen.queryByRole('navigation', { name: 'Teacher' })).toBeNull()
+  expect(screen.getByLabelText('Teacher PIN')).toBeTruthy()
+})
+
+test('student mode cannot reach notes', async () => {
+  const secret = 'Counts on fingers for sevens'
+  const repo = await seed({ notes: [{ id: 'n1', at: Date.now(), text: secret, skillIds: ['mul-facts'] }] })
+  render(<App repo={repo} />)
+  await screen.findByRole('button', { name: 'Start' })
+  const clean = () => {
+    expect(document.body.textContent).not.toContain(secret)
+    expect(screen.queryByRole('navigation', { name: 'Teacher' })).toBeNull()
+  }
+  clean()
+  fireEvent.click(screen.getByRole('button', { name: 'My progress' }))
+  await screen.findByRole('heading', { name: 'My progress' })
+  clean()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Teacher' }))
+  await screen.findByLabelText('Teacher PIN')
+  clean()
+  // With the PIN the note is there; leaving teacher mode locks it again.
+  fireEvent.input(screen.getByLabelText('Teacher PIN'), { target: { value: PIN } })
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+  await screen.findByRole('navigation', { name: 'Teacher' })
+  tab('Notes')
+  await screen.findByText(secret)
+  fireEvent.click(screen.getByRole('button', { name: 'Leave teacher mode' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Teacher' }))
+  await screen.findByLabelText('Teacher PIN')
+  clean()
+})
+
+test('tapping a Ready skill moves it to Learning now and persists', async () => {
+  const repo = await seed()
+  await openTeacher(repo)
+  expect(zoneOf('add-facts')).toBe('readyNext')
+  fireEvent.click(screen.getByRole('button', { name: 'Move Addition facts to Learning now' }))
+  await waitFor(() => expect(zoneOf('add-facts')).toBe('learningNow'))
+  expect((await repo.getProfile())!.learningNow).toEqual(['add-facts'])
+  cleanup()
+  await openTeacher(repo)
+  expect(zoneOf('add-facts')).toBe('learningNow')
+})
+
+test('mastering recheck shows the moved notice', async () => {
+  const repo = await seed({ queue: [{ kind: 'recheck', skillId: 'mul-facts', remaining: 4 }], learningNow: ['mul-facts'], manualZones: { 'mul-facts': 'learningNow' } })
+  await playRecheck(repo, true)
+  await screen.findByText('Multiplication facts moved to Can do')
+  expect(zoneOf('mul-facts')).toBe('canDo')
+  const p = (await repo.getProfile())!
+  expect(p.learningNow).toEqual([])
+  expect(p.manualZones).toEqual({})
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Multiplication facts moved to Can do' }))
+  await waitFor(() => expect(screen.queryByText('Multiplication facts moved to Can do')).toBeNull())
+  expect((await repo.getProfile())!.notices).toEqual([])
+})
+
+const FORMATS: Format[] = ['symbolic', 'word', 'visual']
+function masteredHistory(): Response[] {
+  const start = Date.now() - 3_600_000
+  return [0, 1, 2, 3, 4].map(i => {
+    const item = generateItem('mul-facts', { seed: 300 + i, format: FORMATS[i % 3], choices: 4 })
+    const a = item.answer
+    return {
+      id: responseId(i), itemId: item.id, item, given: a.kind === 'choice' ? a.choiceId : String(a.value), idk: false, correct: true,
+      ms: 1500, at: start + i * 1000, sessionId: 'old', context: 'diagnostic' as const,
+    }
+  })
+}
+
+test('failed recheck on a mastered skill shows slipped and keeps it in Can do', async () => {
+  const repo = await seed({ queue: [{ kind: 'recheck', skillId: 'mul-facts', remaining: 4 }] }, masteredHistory())
+  await playRecheck(repo, false)
+  await screen.findByText('Multiplication facts slipped — review')
+  expect(zoneOf('mul-facts')).toBe('canDo')
+  const block = document.querySelector('[data-skill="mul-facts"]') as HTMLElement
+  expect(block.textContent).toContain('slipped — review')
+  expect((await repo.getProfile())!.slipped).toEqual(['mul-facts'])
+  fireEvent.click(screen.getByRole('button', { name: 'Clear slipped flag for Multiplication facts' }))
+  await waitFor(async () => expect((await repo.getProfile())!.slipped).toEqual([]))
+  expect(zoneOf('mul-facts')).toBe('canDo')
+})
+
+test('note tagged to mul-facts appears in its skill detail', async () => {
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Notes')
+  fireEvent.input(await screen.findByLabelText('New note'), { target: { value: 'Skip-counts by 7 on paper' } })
+  fireEvent.click(within(screen.getByRole('group', { name: 'Tag skills' })).getByLabelText('Multiplication facts'))
+  fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+  await waitFor(async () => expect((await repo.getProfile())!.notes.map(n => [n.text, n.skillIds])).toEqual([['Skip-counts by 7 on paper', ['mul-facts']]]))
+  tab('Profile')
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Multiplication facts' }))
+  await screen.findByRole('heading', { name: 'Multiplication facts' })
+  expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Skip-counts by 7 on paper')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to profile' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Addition facts' }))
+  await screen.findByRole('heading', { name: 'Addition facts' })
+  expect(document.body.textContent).not.toContain('Skip-counts by 7 on paper')
+})
+
+test('fact grid shades 7×8 as slow when answered correctly in 6 s', async () => {
+  const item: Item = {
+    id: 'mul-facts.symbolic:1', skillId: 'mul-facts', templateId: 'mul-facts.symbolic', format: 'symbolic', prompt: '7 × 8 = ?',
+    speak: 'What is 7 times 8?', answer: { kind: 'number', value: 56 }, factKey: '7×8', operands: { a: 7, b: 8, op: '×' }, seed: 1,
+  }
+  const r: Response = { id: responseId(0), itemId: item.id, item, given: '56', idk: false, correct: true, ms: 6000, at: Date.now() - 1000, sessionId: 's', context: 'diagnostic' }
+  const repo = await seed({}, [r])
+  await openTeacher(repo)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Multiplication facts' }))
+  const grid = await screen.findByRole('table', { name: 'Multiplication facts grid' })
+  expect(grid.querySelector('[data-fact="7×8"]')!.getAttribute('data-state')).toBe('slow')
+  expect(grid.querySelector('[data-fact="8×7"]')!.getAttribute('data-state')).toBe('untested')
+  expect(grid.querySelectorAll('[data-fact]')).toHaveLength(144)
+})
+
+function chooseFile(blob: Blob, name = 'backup.json'): void {
+  const input = screen.getByLabelText('Backup file') as HTMLInputElement
+  Object.defineProperty(input, 'files', { value: [new File([blob], name, { type: 'application/json' })], configurable: true })
+  fireEvent.change(input)
+}
+
+test('import refuses a bad file, and asks before replacing with a different student’s backup', async () => {
+  const other = await seed({ studentId: 'stu2', name: 'Ana' })
+  const backup = await exportData(other)
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Export')
+  chooseFile(new Blob(['not json']))
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+  await screen.findByText(MSG_NOT_BACKUP)
+  chooseFile(backup)
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+  await screen.findByText("Replace this Chromebook's data with Ana's backup?")
+  expect((await repo.getProfile())!.name).toBe('Sam')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect((await repo.getProfile())!.name).toBe('Sam')
+  chooseFile(backup)
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+  await screen.findByText('Welcome, Ana.')
+  expect((await repo.getProfile())!.studentId).toBe('stu2')
+  expect(screen.queryByRole('navigation', { name: 'Teacher' })).toBeNull()
+})
+
+test('export warns about a lost password and records lastExportAt after the download (R22)', async () => {
+  const urls = { create: vi.fn(() => 'blob:x'), revoke: vi.fn() }
+  Object.assign(URL, { createObjectURL: urls.create, revokeObjectURL: urls.revoke })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const repo = await seed({ createdAt: Date.now() - 20 * 86_400_000 })
+  await openTeacher(repo)
+  expect(screen.getByText('This student’s data has never been backed up.')).toBeTruthy()
+  tab('Export')
+  fireEvent.input(screen.getByLabelText('Password (optional)'), { target: { value: 'pw' } })
+  screen.getByText('If this password is lost, the backup can’t be opened. There is no way to recover it.')
+  fireEvent.click(screen.getByRole('button', { name: 'Download backup' }))
+  await screen.findByText(/Backup downloaded/)
+  expect(click).toHaveBeenCalledTimes(1)
+  expect((await repo.getProfile())!.lastExportAt).toBeGreaterThan(Date.now() - 60_000)
+  tab('Profile')
+  expect(screen.queryByText('This student’s data has never been backed up.')).toBeNull()
+  click.mockRestore()
+})
+
+test('recheck screen queues a 4-question recheck for the next session', async () => {
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Recheck a skill')
+  fireEvent.click(screen.getByLabelText('Multiplication facts'))
+  fireEvent.click(screen.getByRole('button', { name: 'Queue rechecks' }))
+  await screen.findByText('Queued 1 check for the next session.')
+  expect((await repo.getProfile())!.queue).toEqual([{ kind: 'recheck', skillId: 'mul-facts', remaining: 4 }])
+})
+
+test('teacher checks list the §7.3 defaults plus read-numbers, with dates, and custom checks', async () => {
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Teacher checks')
+  const ids = [...document.querySelectorAll('[data-check]')].map(e => e.getAttribute('data-check'))
+  expect(ids).toEqual(['writes-numbers', 'writes-steps', 'lines-up-columns', 'uses-scratch-paper', 'read-numbers'])
+  fireEvent.click(screen.getByLabelText('Reads multi-digit numbers aloud correctly'))
+  await screen.findByText(/Checked /)
+  fireEvent.input(screen.getByLabelText('New teacher check'), { target: { value: 'Checks answers by estimating' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(async () => {
+    const cs = (await repo.getProfile())!.teacherChecks
+    expect(cs.find(c => c.id === 'read-numbers')!.checkedAt).not.toBeNull()
+    expect(cs.find(c => c.custom)!.label).toBe('Checks answers by estimating')
+  })
+})
+
+test('settings save at once', async () => {
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Settings')
+  fireEvent.change(screen.getByLabelText('Text size'), { target: { value: 'large' } })
+  fireEvent.change(screen.getByLabelText('Break reminder'), { target: { value: '10' } })
+  fireEvent.change(screen.getByLabelText('Fact time allowance'), { target: { value: '2' } })
+  await waitFor(async () => expect((await repo.getProfile())!.settings).toMatchObject({ textSize: 'large', breakEveryMinutes: 10, fluencyMultiplier: 2 }))
+  expect(document.body.classList.contains('text-large')).toBe(true)
+})

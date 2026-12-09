@@ -1,0 +1,52 @@
+import { GRAPH, startRungIndex } from '../../domain/engine/analysis'
+import { skillStatuses, skillUnit, statuses } from '../../domain/engine/engine'
+import type { SkillEvidence, SkillStatus } from '../../domain/model/bkt'
+import { zones } from '../../domain/profile/derive'
+import type { Zone } from '../../domain/profile/derive'
+import type { ErrorType, Format, Response, Skill } from '../../domain/types'
+import type { Profile } from '../../storage/db'
+import { engineState } from '../student/session'
+
+/** Teacher-screen derivations shared by the profile and skill detail. Teacher screens may show % and confidence. */
+export interface TeacherView {
+  units: Map<string, { status: SkillStatus; evidence?: SkillEvidence }>
+  skills: Map<string, SkillStatus>
+  zones: Record<string, Zone>
+}
+
+export function teacherView(p: Profile, responses: Response[], now: number): TeacherView {
+  const state = engineState(p, responses, now)
+  const skills = skillStatuses(state)
+  return { units: statuses(state), skills, zones: zones(skills, p.learningNow, p.manualZones) }
+}
+
+/** The unit whose evidence stands for the skill: the skill itself, or a ladder skill's starting rung (as skillStatuses does). */
+export function displayUnit(s: Skill): string {
+  return s.ladder ? skillUnit(s.id, s.ladder[startRungIndex(s)].id) : s.id
+}
+
+/** Confidence as a whole percent, or undefined with no evidence. */
+export const pctOf = (e: SkillEvidence | undefined): number | undefined => (e && e.n > 0 ? Math.round(e.p * 100) : undefined)
+
+export const MEASURED = GRAPH.topo().map(id => GRAPH.get(id)).filter(s => !s.teacherCheckOnly)
+
+export const ZONE_LABEL: Record<Zone, string> = {
+  canDo: 'Can do', learningNow: 'Learning now', readyNext: 'Ready to start next', notYet: 'Not yet',
+}
+
+export const STATUS_LABEL: Record<SkillStatus, string> = {
+  mastered: 'Mastered', assumed: 'Assumed, not checked', unsure: 'Not sure yet', notYet: 'Not yet', untested: 'Not tested yet',
+}
+
+export const FORMAT_LABEL: Record<Format, string> = {
+  visual: 'Picture', symbolic: 'Numbers only', word: 'Word problem', spotMistake: 'Spot the mistake',
+  spokenToTyped: 'Hear it, type it', writtenToSpoken: 'See it, pick the spoken form',
+}
+
+export const ERROR_LABEL: Record<ErrorType, string> = {
+  fact: 'Fact slip', regrouping: 'Regrouping', placeValue: 'Place value', lostTrack: 'Lost track of steps',
+  concept: 'Wrong operation or idea', unknown: 'Other',
+}
+
+export const formatDate = (at: number): string =>
+  new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })

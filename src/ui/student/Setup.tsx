@@ -1,9 +1,15 @@
 import { useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
 
-interface Props { onSave: (name: string, pin: string) => Promise<void> }
+interface Props {
+  onSave: (name: string, pin: string) => Promise<void>
+  /** Restore from a backup instead (a replacement Chromebook). */
+  restore?: ComponentChildren
+}
 
 /** First run, done by the teacher: the student's name and a 4-digit teacher PIN, typed twice. */
-export function Setup({ onSave }: Props) {
+export function Setup({ onSave, restore }: Props) {
+  const [restoring, setRestoring] = useState(false)
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
   const [pin2, setPin2] = useState('')
@@ -33,6 +39,8 @@ export function Setup({ onSave }: Props) {
         {error && <p class="quiet" role="alert">{error}</p>}
         <button type="submit" class="primary" disabled={saving}>Save</button>
       </form>
+      {restore && (restoring ? restore
+        : <button type="button" class="teacher-link" onClick={() => setRestoring(true)}>Restore from a backup</button>)}
     </main>
   )
 }

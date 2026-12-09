@@ -6,6 +6,8 @@ import type { Item, Response, StudentSettings } from '../domain/types'
 
 export interface Note { id: string; at: number; text: string; skillIds: string[] }
 export interface TeacherCheck { id: string; label: string; checkedAt: number | null; custom: boolean }
+/** A message for the teacher (e.g. a recheck result), shown on the profile until dismissed. */
+export interface TeacherNotice { id: string; at: number; text: string }
 export interface Flag { templateId: string; note: string; at: number; sampleItem: Item }
 
 export interface Profile {
@@ -24,6 +26,8 @@ export interface Profile {
   flags: Flag[]
   baselineAt: number | null
   lastExportAt: number | null
+  /** Recheck results waiting for the teacher (absent in older data = none). */
+  notices?: TeacherNotice[]
   /** The next question, saved before it is shown. context is the engine's step context (absent = 'diagnostic'). */
   pending: { item: Item; sessionId: string; context?: Response['context'] } | null
 }

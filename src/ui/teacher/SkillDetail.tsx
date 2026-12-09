@@ -1,0 +1,137 @@
+import { GRAPH } from '../../domain/engine/analysis'
+import { skillUnit, statuses } from '../../domain/engine/engine'
+import { errorMix, ladderSummary } from '../../domain/profile/ladders'
+import type { ErrorType, Format, Response } from '../../domain/types'
+import type { Profile } from '../../storage/db'
+import { engineState } from '../student/session'
+import { FactGrid } from './FactGrid'
+import { moveSkill } from './moves'
+import type { MoveTarget } from './moves'
+import { displayUnit, ERROR_LABEL, FORMAT_LABEL, formatDate, pctOf, STATUS_LABEL, ZONE_LABEL } from './view'
+import type { TeacherView } from './view'
+
+interface Props {
+  profile: Profile
+  responses: Response[]
+  view: TeacherView
+  skillId: string
+  now: number
+  onUpdate: (fn: (p: Profile) => Profile) => void
+  onBack: () => void
+}
+
+/**
+ * Start-of-year baseline: answers up to profile.baselineAt when it is set, otherwise the diagnostic answers only
+ * (so rechecks and spot-checks show as change since the start).
+ */
+const baselineResponses = (p: Profile, rs: Response[]): Response[] =>
+  rs.filter(r => (p.baselineAt !== null ? r.at <= p.baselineAt : r.context === 'diagnostic'))
+
+const pctText = (n: number | undefined): string => (n === undefined ? 'not measured' : `${n}%`)
+
+export function SkillDetail({ profile, responses, view, skillId, now, onUpdate, onBack }: Props) {
+  const s = GRAPH.get(skillId)
+  const mine = responses.filter(r => r.item.skillId === skillId)
+  const nowPct = pctOf(view.units.get(displayUnit(s))?.evidence)
+  const basePct = pctOf(statuses(engineState(profile, baselineResponses(profile, responses), now)).get(displayUnit(s))?.evidence)
+  const byFormat = new Map<Format, number>()
+  for (const r of mine) byFormat.set(r.item.format, (byFormat.get(r.item.format) ?? 0) + 1)
+  const errors = errorMix(responses, skillId)
+  const maxErr = Math.max(1, ...Object.values(errors))
+  const notes = profile.notes.filter(n => n.skillIds.includes(skillId)).sort((a, b) => b.at - a.at)
+  const zone = view.zones[skillId]
+  const slipped = profile.slipped.includes(skillId)
+  const move = (to: MoveTarget): void => onUpdate(p => moveSkill(p, skillId, zone, to))
+
+  return (
+    <div class="skill-detail">
+      <button type="button" class="secondary" onClick={onBack}>Back to profile</button>
+      <h2>{s.name}</h2>
+      <p>
+        Status: {STATUS_LABEL[view.skills.get(skillId) ?? 'untested']}. Zone: {ZONE_LABEL[zone]}
+        {skillId in profile.manualZones && ' (moved by you)'}
+        {slipped && <span class="mark mark-warn">slipped — review</span>}
+      </p>
+      <div class="row">
+        <label>Move to{' '}
+          <select value={skillId in profile.manualZones ? zone : 'auto'} onChange={e => move((e.currentTarget as HTMLSelectElement).value as MoveTarget)}>
+            <option value="auto">Where the program puts it</option>
+            {(['canDo', 'learningNow', 'notYet'] as const).map(z => <option key={z} value={z}>{ZONE_LABEL[z]}</option>)}
+          </select>
+        </label>
+        {profile.learningNow.includes(skillId) && <button type="button" class="small" onClick={() => move('auto')}>Take out of Learning now</button>}
+        {slipped && <button type="button" class="small" onClick={() => onUpdate(p => ({ ...p, slipped: p.slipped.filter(x => x !== skillId) }))}>Clear slipped flag</button>}
+      </div>
+
+      <section aria-label="Confidence">
+        <h3>Confidence</h3>
+        <p>Now: {pctText(nowPct)}. At the start: {pctText(basePct)}.</p>
+      </section>
+
+      <section aria-label="Questions asked">
+        <h3>Questions asked</h3>
+        {mine.length === 0 ? <p class="quiet">No questions yet.</p> : (
+          <ul>
+            <li>{mine.length} in all</li>
+            {[...byFormat].map(([f, n]) => <li key={f}>{FORMAT_LABEL[f]}: {n}</li>)}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label="Error types">
+        <h3>Error types</h3>
+        {Object.values(errors).every(n => n === 0) ? <p class="quiet">No wrong answers to sort.</p> : (
+          <ul class="bars">
+            {(Object.keys(errors) as ErrorType[]).filter(e => errors[e] > 0).map(e => (
+              <li key={e}>
+                <span class="bar-label">{ERROR_LABEL[e]}</span>
+                <span class="bar" style={{ width: `${(errors[e] / maxErr) * 12}rem` }} />
+                <span>{errors[e]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {s.ladder && (
+        <section aria-label="Size ladder">
+          <h3>Size ladder</h3>
+          <p>{ladderSummary(view.units, skillId).text}</p>
+          <ul>
+            {s.ladder.map(r => {
+              const u = view.units.get(skillUnit(skillId, r.id))
+              const p = pctOf(u?.evidence)
+              return <li key={r.id}>{r.label}: {STATUS_LABEL[u?.status ?? 'untested']}{p !== undefined && ` (${p}%)`}</li>
+            })}
+          </ul>
+        </section>
+      )}
+
+      {s.factOp && (
+        <section aria-label="Fact grid">
+          <h3>Fact grid</h3>
+          <FactGrid title={`${s.name} grid`} op={s.factOp} responses={mine} multiplier={profile.settings.fluencyMultiplier} />
+        </section>
+      )}
+
+      <section aria-label="Notes">
+        <h3>Notes</h3>
+        {notes.length === 0 ? <p class="quiet">No notes tagged to this skill.</p> : (
+          <ul>{notes.map(n => <li key={n.id}><span class="quiet">{formatDate(n.at)}</span> {n.text}</li>)}</ul>
+        )}
+      </section>
+
+      <section aria-label="Builds on">
+        <h3>Builds on</h3>
+        {GRAPH.ancestors(skillId).length === 0 ? <p class="quiet">Nothing. This is a starting skill.</p> : (
+          <ol>
+            {GRAPH.ancestors(skillId).map(id => {
+              const a = GRAPH.get(id)
+              return <li key={id}>{a.name}: {a.teacherCheckOnly ? 'teacher check' : STATUS_LABEL[view.skills.get(id) ?? 'untested']}</li>
+            })}
+          </ol>
+        )}
+      </section>
+    </div>
+  )
+}
