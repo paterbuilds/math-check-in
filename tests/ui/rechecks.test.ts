@@ -1,3 +1,4 @@
+import { answerText } from '../../src/domain/answers'
 import { recordResponse, skillStatuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
@@ -16,7 +17,7 @@ let n = 0
 function resp(i: number, right: boolean, context: Response['context'], skillId = 'mul-facts'): Response {
   const item = generateItem(skillId, { seed: 100 + i, format: FORMATS[i % 3], choices: 4 })
   const a = item.answer
-  const given = a.kind === 'choice' ? a.choiceId : String(a.value)
+  const given = a.kind === 'choice' ? a.choiceId : answerText(item)
   return {
     id: `r${String(n++).padStart(7, '0')}-x`, itemId: item.id, item, given: right ? given : null, idk: !right, correct: right,
     ms: 1500, at: NOW - 100_000 + i * 1000, sessionId: 's', context,

@@ -1,3 +1,4 @@
+import { answerText } from '../../src/domain/answers'
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
@@ -51,7 +52,7 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(document.querySelector(`[data-choice="${id}"]`) as HTMLElement)
     return
   }
-  const truth = String(a.value)
+  const truth = answerText(item)
   for (const d of right ? truth : truth === '1' ? '2' : '1') fireEvent.click(screen.getByRole('button', { name: d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 }
@@ -159,7 +160,7 @@ function masteredHistory(): Response[] {
     const item = generateItem('mul-facts', { seed: 300 + i, format: FORMATS[i % 3], choices: 4 })
     const a = item.answer
     return {
-      id: responseId(i), itemId: item.id, item, given: a.kind === 'choice' ? a.choiceId : String(a.value), idk: false, correct: true,
+      id: responseId(i), itemId: item.id, item, given: a.kind === 'choice' ? a.choiceId : answerText(item), idk: false, correct: true,
       ms: 1500, at: start + i * 1000, sessionId: 'old', context: 'diagnostic' as const,
     }
   })

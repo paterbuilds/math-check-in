@@ -1,7 +1,10 @@
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
-export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'unknown'
+export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'unknown'
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement'
+
+/** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
+export interface Frac { whole: number; num: number; den: number }
 
 export interface LadderRung { id: string; label: string; digitsA: number; digitsB: number }
 
@@ -24,6 +27,9 @@ export type Answer =
   | { kind: 'number'; value: number; keepLeadingZeros?: false }
   | { kind: 'digits'; value: string }
   | { kind: 'choice'; choiceId: string }
+  | { kind: 'fraction'; value: Frac; mustSimplify?: true; form?: 'mixed' | 'improper' }
+  | { kind: 'money'; cents: number }
+  | { kind: 'time'; hours: number; minutes: number; mode: 'clock' | 'duration' }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -31,6 +37,16 @@ export type VisualSpec =
   | { kind: 'worked'; lines: string[] }
   | { kind: 'array'; rows: number; cols: number }
   | { kind: 'dots'; groups: number[]; crossed?: number }
+  | { kind: 'fractionBar'; parts: number; shaded: number; bars?: number }
+  | { kind: 'fractionCircle'; parts: number; shaded: number; circles?: number }
+  /** mark = tick index from 0. */
+  | { kind: 'fractionLine'; max: 1 | 2 | 3; parts: number; mark: number }
+  | { kind: 'clock'; hours: number; minutes: number }
+  | { kind: 'ruler'; unit: 'in' | 'cm'; units: number; ticksPerUnit: 2 | 4 | 8 | 10; mark: number }
+  | { kind: 'gauge'; label: string; min: number; max: number; step: number; labelEvery: number; value: number; unit: string }
+  | { kind: 'measuringCup'; cups: number; ticksPerCup: 2 | 3 | 4; level: number }
+  /** Values in cents. */
+  | { kind: 'money'; bills: number[]; coins: number[] }
 
 export interface Item {
   id: string
@@ -45,6 +61,8 @@ export interface Item {
   visual?: VisualSpec
   /** Single-operation computation items: the two operands and the operation (used to classify typed errors). */
   operands?: { a: number; b: number; op: Op }
+  /** Single-operation fraction items: the two operands and the operation (used to classify typed errors). */
+  fracOperands?: { a: Frac; b: Frac; op: Op }
   seed: number
   templateId: string
 }
@@ -57,6 +75,8 @@ export interface Response {
   idk: boolean
   correct: boolean
   error?: ErrorType
+  /** Correct, but the fraction was not in simplest form (or improper where mixed is usual). */
+  note?: 'unsimplified'
   ms: number
   at: number
   sessionId: string

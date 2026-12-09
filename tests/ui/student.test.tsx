@@ -1,3 +1,4 @@
+import { answerText } from '../../src/domain/answers'
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
@@ -58,7 +59,7 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(choiceEl(id))
     return
   }
-  const truth = String(a.value)
+  const truth = answerText(item)
   const typed = right ? truth : truth === '1' ? '2' : '1'
   for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
@@ -258,7 +259,7 @@ test('session end names only mastered skills', async () => {
     const { item } = step
     const right = good.has(item.skillId)
     const a = item.answer
-    const given = a.kind === 'choice' ? a.choiceId : String(a.value)
+    const given = a.kind === 'choice' ? a.choiceId : answerText(item)
     state = recordResponse(state, {
       id: `r${i}`, itemId: item.id, item, given: right ? given : null, idk: !right, correct: right, ms: 1500,
       at: 1_000 + i, sessionId: 'old', context: step.context,

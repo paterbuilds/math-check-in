@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks'
-import { isCorrect } from '../../domain/answers'
+import { answerText, isCorrect } from '../../domain/answers'
 import { classifyError } from '../../domain/errors/classify'
 import { generateItem, registerAllTemplates, templatesFor } from '../../domain/items'
 import { SKILLS, STRANDS } from '../../domain/skillmap'
@@ -15,9 +15,7 @@ const noop = (): void => {}
 
 /** The correct answer as the student would read it. */
 export function correctText(item: Item): string {
-  const a = item.answer
-  if (a.kind === 'choice') return item.choices?.find(c => c.id === a.choiceId)?.label ?? a.choiceId
-  return String(a.value)
+  return answerText(item)
 }
 
 /**

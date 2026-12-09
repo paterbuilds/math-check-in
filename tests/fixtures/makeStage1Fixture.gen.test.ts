@@ -1,3 +1,4 @@
+// @ts-nocheck -- one-off generator; node types are not installed
 import { writeFileSync } from 'node:fs'
 import { test } from 'vitest'
 import { createRng } from '../../src/domain/rng'

@@ -1,4 +1,4 @@
-import { SKILLS, buildGraph } from '../skillmap'
+import { SKILLS, STRANDS, buildGraph } from '../skillmap'
 import type { SkillGraph } from '../skillmap'
 import type { SkillStatus } from '../model/bkt'
 import type { StrandId } from '../types'
@@ -45,7 +45,7 @@ export function zones(
 
 /** Per strand: the lowest (topological order) skill whose prerequisites are met and that was tested and came out Not yet; else null. */
 export function struggleBoundary(st: SkillStatusMap, graph: SkillGraph = defaultGraph): Record<StrandId, string | null> {
-  const out = { numberSense: null, wholeOps: null } as Record<StrandId, string | null>
+  const out = Object.fromEntries(STRANDS.map(s => [s.id, null])) as Record<StrandId, string | null>
   for (const id of graph.topo()) {
     const strand = graph.get(id).strand
     if (out[strand] === null && measurable(graph, id) && statusOf(st, id) === 'notYet' && prereqsMet(st, graph, id)) out[strand] = id

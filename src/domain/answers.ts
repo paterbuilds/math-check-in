@@ -1,10 +1,60 @@
-import type { Item } from './types'
+import type { Answer, Frac, Item } from './types'
+import { fracText, fracValueEq, isSimplest } from './fractions'
 
 /** Parse a typed number: ignores one leading dollar sign, commas, spaces and one trailing period. Returns null if not a whole number. */
 export function normalizeNumber(raw: string): number | null {
   const s = raw.trim().replace(/^\$/, '').replace(/[,\s]/g, '').replace(/\.$/, '')
   if (!/^-?\d+$/.test(s)) return null
   return Number(s)
+}
+
+/** "3/4", "1 3/4" or "2" (spaces around the slash allowed). Null for a zero denominator, negatives or any other characters. */
+export function parseFraction(raw: string): Frac | null {
+  const s = raw.trim()
+  let m = /^(\d{1,9})$/.exec(s)
+  if (m) return { whole: Number(m[1]), num: 0, den: 1 }
+  m = /^(?:(\d{1,9})\s+)?(\d{1,9})\s*\/\s*(\d{1,9})$/.exec(s)
+  if (!m) return null
+  const den = Number(m[3])
+  if (den === 0) return null
+  return { whole: m[1] === undefined ? 0 : Number(m[1]), num: Number(m[2]), den }
+}
+
+/** Dollars typed loosely ("5", "5.0", "$5.00", ".75", "1,250.00") to whole cents; null for 3+ decimal places or junk. */
+export function parseMoney(raw: string): number | null {
+  const s = raw.trim().replace(/^\$/, '').replace(/[,\s]/g, '')
+  const m = /^(\d{0,9})(?:\.(\d{0,2}))?$/.exec(s)
+  if (!m || (m[1] === '' && !m[2])) return null
+  return Number(m[1] || '0') * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+}
+
+/** Clock "h:mm" (1-12, 0-59) or duration "Hh Mm" (minutes 0-59). */
+export function parseTime(raw: string, mode: 'clock' | 'duration'): { hours: number; minutes: number } | null {
+  const s = raw.trim()
+  const m = mode === 'clock' ? /^(\d{1,2}):(\d{2})$/.exec(s) : /^(\d{1,3})\s*h\s+(\d{1,2})\s*m$/.exec(s)
+  if (!m) return null
+  const hours = Number(m[1])
+  const minutes = Number(m[2])
+  if (minutes > 59 || (mode === 'clock' && (hours < 1 || hours > 12))) return null
+  return { hours, minutes }
+}
+
+/** A mixed number with a proper fraction part, in lowest terms (or a plain whole number). */
+const isUsualShape = (f: Frac): boolean => isSimplest(f) && f.num < f.den
+
+/**
+ * Value-equal answers are correct. Not the usual shape (unreduced, or improper where mixed is usual) is correct with
+ * the 'unsimplified' note, except Simplify items (mustSimplify) and asked-form items (form), where it is wrong.
+ */
+function fractionVerdict(a: Extract<Answer, { kind: 'fraction' }>, given: string): { ok: boolean; unsimplified: boolean } {
+  const g = parseFraction(given)
+  const no = { ok: false, unsimplified: false }
+  if (!g || !fracValueEq(g, a.value)) return no
+  const unsimplified = a.form === 'improper' ? !isSimplest(g) : !isUsualShape(g)
+  if (a.mustSimplify && unsimplified) return no
+  if (a.form === 'improper' && g.whole > 0) return no
+  if (a.form === 'mixed' && g.whole === 0 && g.num >= g.den) return no
+  return { ok: true, unsimplified }
 }
 
 export function isCorrect(item: Item, given: string): boolean {
@@ -17,5 +67,39 @@ export function isCorrect(item: Item, given: string): boolean {
       return given.trim().replace(/^\$/, '').replace(/[,\s]/g, '').replace(/\.$/, '') === a.value
     case 'choice':
       return given === a.choiceId
+    case 'fraction':
+      return fractionVerdict(a, given).ok
+    case 'money':
+      return parseMoney(given) === a.cents
+    case 'time': {
+      const t = parseTime(given, a.mode)
+      return t !== null && t.hours === a.hours && t.minutes === a.minutes
+    }
+  }
+}
+
+/** 'unsimplified' when a fraction answer is correct but not in the usual simplest form. */
+export function answerNote(item: Item, given: string): 'unsimplified' | undefined {
+  const a = item.answer
+  if (a.kind !== 'fraction') return undefined
+  const v = fractionVerdict(a, given)
+  return v.ok && v.unsimplified ? 'unsimplified' : undefined
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** The correct answer as the student would write it (used by Preview). */
+export function answerText(item: Item): string {
+  const a = item.answer
+  switch (a.kind) {
+    case 'number': return String(a.value)
+    case 'digits': return a.value
+    case 'choice': return item.choices?.find(c => c.id === a.choiceId)?.label ?? a.choiceId
+    case 'fraction': return fracText(a.value)
+    case 'money': return `$${Math.floor(a.cents / 100)}.${String(a.cents % 100).padStart(2, '0')}`
+    case 'time':
+      return a.mode === 'clock'
+        ? `${a.hours}:${String(a.minutes).padStart(2, '0')}`
+        : `${plural(a.hours, 'hour')} ${plural(a.minutes, 'minute')}`
   }
 }

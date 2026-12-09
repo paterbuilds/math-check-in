@@ -38,6 +38,7 @@ export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
 
+  if (answer.kind !== 'number' && answer.kind !== 'digits') return 'unknown' // fraction, money and time errors are classified separately
   const correctStr = answer.kind === 'number' ? String(answer.value) : answer.value
   const correct = Number(correctStr)
   const cleaned = given.replace(/[,\s]/g, '')
