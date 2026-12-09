@@ -134,3 +134,16 @@ test('answerText: fraction, money, clock, duration', () => {
   expect(answerText({ answer: { kind: 'time', hours: 2, minutes: 1, mode: 'duration' } } as Item)).toBe('2 hours 1 minute')
   expect(answerText({ answer: { kind: 'number', value: 42 } } as Item)).toBe('42')
 })
+
+test('improper-valued answers: judged against the expected shape', () => {
+  const simplifyIt = fracItem(f(0, 3, 2), { mustSimplify: true })
+  expect(isCorrect(simplifyIt, '3/2')).toBe(true)
+  expect(answerNote(simplifyIt, '3/2')).toBeUndefined()
+  expect(isCorrect(simplifyIt, '6/4')).toBe(false)
+  const plain = fracItem(f(0, 3, 2))
+  expect(isCorrect(plain, '3/2')).toBe(true)
+  expect(answerNote(plain, '3/2')).toBeUndefined()
+  expect(answerNote(plain, '6/4')).toBe('unsimplified')
+  expect(answerNote(fracItem(f(1, 0, 1)), '4/4')).toBe('unsimplified')
+  expect(answerNote(fracItem(f(0, 3, 4)), '6/8')).toBe('unsimplified')
+})

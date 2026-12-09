@@ -39,9 +39,6 @@ export function parseTime(raw: string, mode: 'clock' | 'duration'): { hours: num
   return { hours, minutes }
 }
 
-/** A mixed number with a proper fraction part, in lowest terms (or a plain whole number). */
-const isUsualShape = (f: Frac): boolean => isSimplest(f) && f.num < f.den
-
 /**
  * Value-equal answers are correct. Not the usual shape (unreduced, or improper where mixed is usual) is correct with
  * the 'unsimplified' note, except Simplify items (mustSimplify) and asked-form items (form), where it is wrong.
@@ -50,7 +47,9 @@ function fractionVerdict(a: Extract<Answer, { kind: 'fraction' }>, given: string
   const g = parseFraction(given)
   const no = { ok: false, unsimplified: false }
   if (!g || !fracValueEq(g, a.value)) return no
-  const unsimplified = a.form === 'improper' ? !isSimplest(g) : !isUsualShape(g)
+  const improper = (f: Frac): boolean => f.whole === 0 && f.num >= f.den
+  // Judged against the expected value: improper is fine when the expected answer is itself improper.
+  const unsimplified = !isSimplest(g) || (a.form !== 'improper' && !improper(a.value) && improper(g))
   if (a.mustSimplify && unsimplified) return no
   if (a.form === 'improper' && g.whole > 0) return no
   if (a.form === 'mixed' && g.whole === 0 && g.num >= g.den) return no
