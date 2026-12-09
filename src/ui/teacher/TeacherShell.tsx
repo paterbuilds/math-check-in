@@ -77,7 +77,7 @@ export function TeacherShell({ repo, profile, responses, onSave, onImported, onL
       {tab === 'recheck' && <Recheck profile={profile} onUpdate={save} />}
       {tab === 'preview' && <Preview profile={profile} onUpdate={save} now={Date.now} />}
       {tab === 'flags' && <Flags profile={profile} onUpdate={save} />}
-      {tab === 'settings' && <Settings profile={profile} onUpdate={save} />}
+      {tab === 'settings' && <Settings profile={profile} onUpdate={save} onSave={update} />}
       {tab === 'backup' && (
         <div class="backup">
           <h2>Export and import</h2>

@@ -5,6 +5,7 @@ import { generateItem, registerAllTemplates, templatesFor } from '../../domain/i
 import { SKILLS, STRANDS } from '../../domain/skillmap'
 import type { Format, Item } from '../../domain/types'
 import type { Profile } from '../../storage/db'
+import { speak } from '../speech'
 import { Question } from '../student/Question'
 
 interface Props { profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void; now: () => number }
@@ -33,6 +34,8 @@ export function Preview({ profile, onUpdate, now }: Props) {
   const [given, setGiven] = useState<string | null>(null)
   const [flagging, setFlagging] = useState(false)
   const [note, setNote] = useState('')
+  const [speechOff, setSpeechOff] = useState(false)
+  const readAloud = (text: string): void => { void speak(text).then(r => { if (r === 'unavailable') setSpeechOff(true) }) }
 
   const skills = MEASURABLE.filter(s => s.strand === strandId)
   const skill = MEASURABLE.find(s => s.id === skillId)!
@@ -116,8 +119,8 @@ export function Preview({ profile, onUpdate, now }: Props) {
             </form>
           )}
           <div class="preview-frame">
-            <Question key={`${item.id}`} item={item} settings={profile.settings} busy={false} tower={[]} speechUnavailable={false}
-              saveError={false} onSpeak={noop} onStop={noop} preview onAnswer={g => { if (g !== null) setGiven(g) }} />
+            <Question key={`${item.id}`} item={item} settings={profile.settings} busy={false} tower={[]} speechUnavailable={speechOff}
+              saveError={false} onSpeak={readAloud} onStop={noop} preview onAnswer={g => { if (g !== null) setGiven(g) }} />
           </div>
           <section class="preview-feedback" aria-label="Teacher feedback" aria-live="polite">
             <p data-template-id={item.templateId}>Template: {item.templateId}</p>

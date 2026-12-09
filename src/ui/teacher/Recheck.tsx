@@ -9,7 +9,7 @@ interface Props { profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => v
 
 const keyOf = (t: RecheckTarget): string => (t.rungId === undefined ? t.skillId : `${t.skillId}#${t.rungId}`)
 
-/** Pick skills or ladder rungs; each is queued as a short check at the start of the student's next session. */
+/** Pick skills or ladder rungs; each is queued as a short check early in the student's next session. */
 export function Recheck({ profile, onUpdate }: Props) {
   const [picked, setPicked] = useState<RecheckTarget[]>([])
   const [message, setMessage] = useState('')
@@ -34,7 +34,7 @@ export function Recheck({ profile, onUpdate }: Props) {
   return (
     <div class="recheck">
       <h2>Recheck a skill</h2>
-      <p class="quiet">Each pick is checked with {RECHECK_QUESTIONS} short questions in different formats at the start of the student’s next session.</p>
+      <p class="quiet">Each pick is checked with {RECHECK_QUESTIONS} short questions in different formats early in the student’s next session.</p>
       {STRANDS.map(st => (
         <fieldset key={st.id}>
           <legend>{st.name}</legend>

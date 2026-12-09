@@ -168,3 +168,24 @@ test('flagging the saved question in teacher mode replaces it when the teacher l
   expect(shown()).not.toBe(item.id)
   expect(await repo.responses()).toEqual([])
 })
+
+test('Read aloud in the preview reads the question, or says it is unavailable', async () => {
+  const speakSpy = vi.fn()
+  Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true,
+    value: { getVoices: () => [{}], cancel: vi.fn(), speak: speakSpy, addEventListener: () => {}, removeEventListener: () => {} },
+  })
+  ;(globalThis as Record<string, unknown>).SpeechSynthesisUtterance = class { rate = 1; text: string; constructor(text: string) { this.text = text } }
+  try {
+    await open({ settings: { ...settings, readAloud: 'button' } })
+    tab('Preview')
+    fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
+    await waitFor(() => expect(speakSpy).toHaveBeenCalledOnce())
+    expect((speakSpy.mock.calls[0][0] as { text: string }).text).toContain(document.querySelector('[data-prompt]')!.textContent!.slice(0, 10))
+  } finally {
+    delete (window as unknown as Record<string, unknown>).speechSynthesis
+    delete (globalThis as Record<string, unknown>).SpeechSynthesisUtterance
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
+  await screen.findByText('Read aloud isn’t available on this device.')
+})

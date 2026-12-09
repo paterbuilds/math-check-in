@@ -291,6 +291,74 @@ test('teacher checks list the §7.3 defaults plus read-numbers, with dates, and 
   })
 })
 
+describe('change PIN', () => {
+  const fill = (current: string, next: string, again: string): void => {
+    fireEvent.input(screen.getByLabelText('Current PIN'), { target: { value: current } })
+    fireEvent.input(screen.getByLabelText('New PIN (4 digits)'), { target: { value: next } })
+    fireEvent.input(screen.getByLabelText('Type the new PIN again'), { target: { value: again } })
+    fireEvent.click(screen.getByRole('button', { name: 'Change PIN' }))
+  }
+
+  test('a wrong current PIN is refused', async () => {
+    const repo = await seed()
+    const before = (await repo.getProfile())!.pinHash
+    await openTeacher(repo)
+    tab('Settings')
+    fill('9999', '5678', '5678')
+    await screen.findByText('That isn’t the current PIN.')
+    expect((await repo.getProfile())!.pinHash).toBe(before)
+  })
+
+  test('a mismatched or short new PIN is refused', async () => {
+    const repo = await seed()
+    const before = (await repo.getProfile())!.pinHash
+    await openTeacher(repo)
+    tab('Settings')
+    fill(PIN, '5678', '5687')
+    await screen.findByText('The two new PINs don’t match.')
+    fill(PIN, '56', '56')
+    await screen.findByText('The new PIN must be 4 digits.')
+    expect((await repo.getProfile())!.pinHash).toBe(before)
+  })
+
+  test('after a change the new PIN unlocks and the old one does not', async () => {
+    const repo = await seed()
+    await openTeacher(repo)
+    tab('Settings')
+    fill(PIN, '5678', '5678')
+    await screen.findByText('PIN changed.')
+    expect(document.body.textContent).not.toMatch(/!/)
+    await waitFor(async () => expect((await repo.getProfile())!.pinHash).not.toContain(PIN))
+    fireEvent.click(screen.getByRole('button', { name: 'Leave teacher mode' }))
+    await enterPin(PIN)
+    await screen.findByText('That PIN doesn’t match.')
+    expect(screen.queryByRole('navigation', { name: 'Teacher' })).toBeNull()
+    fireEvent.input(screen.getByLabelText('Teacher PIN'), { target: { value: '5678' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await screen.findByRole('navigation', { name: 'Teacher' })
+    // A fresh start (reload) uses the stored PIN too.
+    cleanup()
+    render(<App repo={repo} />)
+    await enterPin('5678')
+    await screen.findByRole('navigation', { name: 'Teacher' })
+  })
+})
+
+test('settings note that fact times include read-aloud time', async () => {
+  await openTeacher(await seed())
+  tab('Settings')
+  const select = screen.getByLabelText('Fact time allowance')
+  const note = document.getElementById(select.getAttribute('aria-describedby') ?? '')
+  expect(note?.textContent).toMatch(/includes? .*read.* aloud/i)
+})
+
+test('recheck copy does not promise the very start of the next session', async () => {
+  await openTeacher(await seed())
+  tab('Recheck a skill')
+  expect(document.body.textContent).not.toMatch(/at the start of the/)
+  expect(document.body.textContent).toMatch(/early in the student’s next session/)
+})
+
 test('settings save at once', async () => {
   const repo = await seed()
   await openTeacher(repo)
