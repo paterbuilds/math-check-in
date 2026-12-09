@@ -20,7 +20,7 @@ export type QueueEntry = { kind: 'recheck' | 'spotCheck'; skillId: string; rungI
 export interface Step { item: Item; context: Response['context'] }
 
 /** Assumed skills spot-checked after the diagnostic, most often missed first. */
-export const SPOT_CHECK_PRIORITY = ['sub-across-zeros', 'place-value', 'add-multidigit'] as const
+export const SPOT_CHECK_PRIORITY = ['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-equivalent'] as const
 export const SPOT_CHECK_QUESTIONS = 2
 
 const run = (state: EngineState): Analysis => {

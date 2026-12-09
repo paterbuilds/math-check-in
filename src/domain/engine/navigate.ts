@@ -32,19 +32,38 @@ function navState(skillId: string, a: Analysis): Nav {
   return { done: start }
 }
 
+/** True when the skill's walk is finished (navState `done`): resolved, and for a ladder its climb is over. */
+export function skillDone(skillId: string, a: Analysis): boolean {
+  return 'done' in navState(skillId, a)
+}
+
+/**
+ * Spec §7.3 per-skill gating: every measurable prerequisite in another strand is mastered, assumed or done (not yet and
+ * capped not sure count), so a skill waits until the skills it builds on elsewhere are known, but is never blocked by weak ones.
+ */
+export function crossStrandReady(skillId: string, a: Analysis): boolean {
+  const s = GRAPH.get(skillId)
+  return s.prereqs.every(id => {
+    const p = GRAPH.get(id)
+    if (p.strand === s.strand || p.teacherCheckOnly) return true
+    const st = a.skills.get(id)
+    return st === 'mastered' || st === 'assumed' || skillDone(id, a)
+  })
+}
+
 /**
  * The open unit in a strand: walk from the entry skill, up to dependents from a mastered skill and down to prerequisites
  * otherwise (not yet, or capped at not sure yet). Skills already assumed (below a mastered skill) are not walked into —
  * except on a step down from a skill reopened by a failed spot-check (Ruling R17), so the struggle boundary is found.
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
  * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
- * already started there.
+ * already started there. Neither the walk nor the sweep enters a skill that is not crossStrandReady.
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
   const visited = new Set<string>()
   const explore = (id: string, rescue: boolean): Unit | null => {
     const s = GRAPH.get(id)
-    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly) return null
+    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || !crossStrandReady(id, a)) return null
     if (a.skipped.has(id) && !rescue) return null
     visited.add(id)
     const nav = navState(id, a)
