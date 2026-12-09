@@ -625,7 +625,7 @@ describe('fraction pad (Review Focus #2)', () => {
     render(<Question item={item} settings={{ ...mkProfile().settings, readAloud: 'button' }} busy={false} tower={[]} speechUnavailable={false}
       saveError={false} onSpeak={t => spoken.push(t)} onAnswer={() => {}} onStop={() => {}} />)
     const fracs = [...document.querySelectorAll('[data-prompt] .frac')]
-    expect(fracs.map(f => f.getAttribute('aria-label'))).toEqual(['three fourths', 'one and a half'])
+    expect([...document.querySelectorAll('[data-prompt] .sr-only')].map(s => s.textContent)).toEqual(['three fourths', 'one and a half'])
     expect(fracs[0].querySelector('.frac-num')!.textContent).toBe('3')
     expect(fracs[0].querySelector('.frac-den')!.textContent).toBe('4')
     expect(fracs[1].querySelector('.frac-whole')!.textContent).toBe('1')
@@ -633,6 +633,20 @@ describe('fraction pad (Review Focus #2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
     expect(spoken[0]).toContain('three fourths')
     expect(spoken[0]).not.toContain('/')
+  })
+
+  test('screen readers hear a stacked fraction in words: the heading says "five and a half", not "512"', () => {
+    const prompt = 'A board is 5 1/2 feet long. Cut off 3/4 of a foot. How long is it now?'
+    render(<Question item={{ ...plainFrac, prompt, speak: speakMath(prompt) }} settings={mkProfile().settings} busy={false} tower={[]}
+      speechUnavailable={false} saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+    let name = ''
+    const heading = screen.getByRole('heading', { level: 1, name: n => { name = n; return true } })
+    expect(name).toContain('five and a half feet')
+    expect(name).toContain('three fourths of a foot')
+    expect(name).not.toMatch(/\d/)
+    // The digits drawn on screen are hidden from screen readers; the spoken words are hidden from sight.
+    for (const f of heading.querySelectorAll('.frac')) expect(f.getAttribute('aria-hidden')).toBe('true')
+    expect([...heading.querySelectorAll('.sr-only')].map(s => s.textContent)).toEqual(['five and a half', 'three fourths'])
   })
 
   test('fraction pictures are drawn in currentColor and do not give the answer away', () => {
