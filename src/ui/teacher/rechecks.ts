@@ -1,11 +1,11 @@
-import { analyze, GRAPH, priorFor, skillUnit, unitFor, unitsOf } from '../../domain/engine/analysis'
+import { analyze, GRAPH, priorFor, skillUnit, unitFor } from '../../domain/engine/analysis'
 import type { EngineState } from '../../domain/engine/engine'
 import { registerAllTemplates } from '../../domain/items'
 import { classify, foldEvidence } from '../../domain/model/bkt'
 import type { SkillStatus } from '../../domain/model/bkt'
 import { applyRecheck } from '../../domain/profile/derive'
 import type { Response } from '../../domain/types'
-import type { Profile } from '../../storage/db'
+import type { Profile, RecheckRecord } from '../../storage/db'
 
 /** Questions in one recheck. */
 export const RECHECK_QUESTIONS = 4
@@ -94,29 +94,17 @@ export function recheckResult(before: EngineState, after: EngineState, r: Respon
   }
 }
 
-export interface RecheckHistoryEntry { at: number; label: string; result: 'mastered' | 'slipped' | 'notYet' }
+/** The stored outcome of one finished recheck (R30). */
+export const recheckOutcome = (res: RecheckResult): RecheckRecord['result'] =>
+  res.slipped ? 'slipped' : res.raw === 'mastered' || res.mastered ? 'mastered' : 'notYet'
 
 /**
- * Ruling R29: each finished recheck of the skill (or one of its rungs), oldest first. A unit's recheck answers are taken in
- * runs of RECHECK_QUESTIONS; a run still in progress is left out. Each run is judged as it stood when it finished.
+ * Records a finished recheck: always a recheckHistory entry (R30); then the slipped flag and notice, or (newly mastered)
+ * the moved notice unless it was assumed, and the R18 clean-up.
  */
-export function recheckHistory(state: EngineState, skillId: string): RecheckHistoryEntry[] {
-  const out: RecheckHistoryEntry[] = []
-  for (const u of unitsOf(GRAPH.get(skillId))) {
-    const rs = recheckAnswers(state.responses, u.key)
-    for (let i = 0; i + RECHECK_QUESTIONS <= rs.length; i += RECHECK_QUESTIONS) {
-      const chunk = rs.slice(i, i + RECHECK_QUESTIONS)
-      const last = chunk[chunk.length - 1]
-      const upTo = state.responses.slice(0, state.responses.indexOf(last) + 1)
-      const j = judgeBatch({ ...state, responses: upTo, now: last.at }, u.key, skillId, new Set(chunk.map(x => x.id)))
-      out.push({ at: last.at, label: recheckLabel(skillId, u.rungId), result: j.slipped ? 'slipped' : j.raw === 'mastered' ? 'mastered' : 'notYet' })
-    }
-  }
-  return out.sort((a, b) => a.at - b.at)
-}
-
-/** Records a recheck result: slipped flag and notice, or (newly mastered) the moved notice unless it was assumed, and the R18 clean-up. */
-export function applyRecheckResult(p: Profile, res: RecheckResult, at: number): Profile {
+export function applyRecheckResult(p0: Profile, res: RecheckResult, at: number): Profile {
+  const record: RecheckRecord = { skillId: res.skillId, ...(res.rungId !== undefined ? { rungId: res.rungId } : {}), at, result: recheckOutcome(res) }
+  const p: Profile = { ...p0, recheckHistory: [...(p0.recheckHistory ?? []), record] }
   if (!res.slipped && !res.mastered) return p
   const notice = (text: string) => ({ id: `${at}-${skillUnit(res.skillId, res.rungId)}`, at, text })
   if (res.slipped) {
@@ -126,7 +114,7 @@ export function applyRecheckResult(p: Profile, res: RecheckResult, at: number): 
       notices: [...(p.notices ?? []).filter(n => n.text !== `${res.label} slipped — review`), notice(`${res.label} slipped — review`)],
     }
   }
-  const out: Profile = res.moved ? { ...p, notices: [...(p.notices ?? []), notice(`${res.label} moved to Can do`)] } : { ...p }
+  const out: Profile = res.moved ? { ...p, notices: [...(p.notices ?? []), notice(`${res.label} moved to Can do`)] } : p
   if (res.skillMastered && (res.skillId in p.manualZones || p.learningNow.includes(res.skillId))) {
     const { [res.skillId]: _cleared, ...manualZones } = p.manualZones
     out.learningNow = p.learningNow.filter(id => id !== res.skillId)

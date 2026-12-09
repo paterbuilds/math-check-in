@@ -43,9 +43,12 @@ export function advance(p: Profile, state: EngineState, sessionId: string): Prof
   return { ...p, queue: s.queue, pending }
 }
 
-/** Ruling R27: the start-of-year baseline is fixed at the answer that completes the diagnostic (state includes that answer). */
+/**
+ * Ruling R27: the start-of-year baseline is fixed at the answer that completes the diagnostic (state includes that answer),
+ * whatever its context: a recheck answer can resolve the last open unit. One-shot: only while baselineAt is null.
+ */
 export function withBaseline(p: Profile, state: EngineState, r: Response): Profile {
-  return p.baselineAt === null && r.context === 'diagnostic' && diagnosticComplete(state) ? { ...p, baselineAt: r.at } : p
+  return p.baselineAt === null && diagnosticComplete(state) ? { ...p, baselineAt: r.at } : p
 }
 
 /** A response for a tap: `given` null means "I don't know this yet". */

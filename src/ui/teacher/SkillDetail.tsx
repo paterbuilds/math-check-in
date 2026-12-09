@@ -3,11 +3,10 @@ import { skillUnit } from '../../domain/engine/engine'
 import { errorMix, ladderSummary } from '../../domain/profile/ladders'
 import type { ErrorType, Format, Response } from '../../domain/types'
 import type { Profile } from '../../storage/db'
-import { engineState } from '../student/session'
 import { FactGrid } from './FactGrid'
 import { moveSkill } from './moves'
 import type { MoveTarget } from './moves'
-import { recheckHistory } from './rechecks'
+import { recheckLabel } from './rechecks'
 import { baselineEvidence, displayUnit, ERROR_LABEL, FORMAT_LABEL, formatDate, pctOf, STATUS_LABEL, ZONE_LABEL } from './view'
 import type { TeacherView } from './view'
 
@@ -16,7 +15,6 @@ interface Props {
   responses: Response[]
   view: TeacherView
   skillId: string
-  now: number
   onUpdate: (fn: (p: Profile) => Profile) => void
   onBack: () => void
 }
@@ -25,12 +23,12 @@ const HISTORY_LABEL = { mastered: 'mastered', slipped: 'slipped — review', not
 
 const pctText = (n: number | undefined): string => (n === undefined ? 'not measured' : `${n}%`)
 
-export function SkillDetail({ profile, responses, view, skillId, now, onUpdate, onBack }: Props) {
+export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBack }: Props) {
   const s = GRAPH.get(skillId)
   const mine = responses.filter(r => r.item.skillId === skillId)
   const nowPct = pctOf(view.units.get(displayUnit(s))?.evidence)
   const basePct = pctOf(baselineEvidence(profile, responses, displayUnit(s)))
-  const history = recheckHistory(engineState(profile, responses, now), skillId)
+  const history = (profile.recheckHistory ?? []).filter(h => h.skillId === skillId)
   const byFormat = new Map<Format, number>()
   for (const r of mine) byFormat.set(r.item.format, (byFormat.get(r.item.format) ?? 0) + 1)
   const errors = errorMix(responses, skillId)
@@ -70,8 +68,8 @@ export function SkillDetail({ profile, responses, view, skillId, now, onUpdate, 
         {history.length === 0 ? <p class="quiet">No rechecks yet.</p> : (
           <ul>
             {history.map(h => (
-              <li key={`${h.at}-${h.label}`}>
-                {formatDate(h.at)}: {h.label !== s.name && `${h.label}, `}{HISTORY_LABEL[h.result]}
+              <li key={`${h.at}-${h.rungId ?? ''}`}>
+                {formatDate(h.at)}: {h.rungId !== undefined && `${recheckLabel(skillId, h.rungId)}, `}{HISTORY_LABEL[h.result]}
               </li>
             ))}
           </ul>

@@ -99,6 +99,10 @@ describe('deep validation', () => {
     ['notice missing text', mut((o) => { o.profile.notices = [{ id: 'n', at: 1 }] })],
     ['notice at is string', mut((o) => { o.profile.notices = [{ id: 'n', at: 'today', text: 'x' }] })],
     ['notice is null', mut((o) => { o.profile.notices = [null] })],
+    ['recheckHistory not an array', mut((o) => { o.profile.recheckHistory = 'x' })],
+    ['recheckHistory bad result', mut((o) => { o.profile.recheckHistory = [{ skillId: 's', at: 1, result: 'great' }] })],
+    ['recheckHistory missing skillId', mut((o) => { o.profile.recheckHistory = [{ at: 1, result: 'mastered' }] })],
+    ['recheckHistory rungId number', mut((o) => { o.profile.recheckHistory = [{ skillId: 's', rungId: 3, at: 1, result: 'notYet' }] })],
   ]
   test.each(cases)('%s is refused and data unchanged', async (_n, text) => {
     const repo = await seeded()
@@ -111,6 +115,7 @@ describe('deep validation', () => {
   test('a complete valid file still passes', async () => {
     expect((await parseImport(blob(JSON.stringify(base())))).ok).toBe(true)
     expect((await parseImport(blob(mut((o) => { o.profile.notices = [{ id: 'n', at: 1, text: 'x' }] })))).ok).toBe(true)
+    expect((await parseImport(blob(mut((o) => { o.profile.recheckHistory = [{ skillId: 's', rungId: '3x2', at: 1, result: 'slipped' }] })))).ok).toBe(true)
   })
 
   test('malformed salt in an encrypted envelope is not-a-backup, not wrong-password', async () => {

@@ -313,13 +313,15 @@ test('the baseline is set by the answer that completes the diagnostic, and only 
   expect(diagnosticComplete(state)).toBe(true)
   const later = state.responses[state.responses.length - 1]
   expect(withBaseline(p, state, { ...later, at: 99_999 }).baselineAt).toBe(p.baselineAt)
+  // A recheck answer (served before diagnostic units) can be the one that completes the diagnostic.
+  expect(withBaseline(mkProfile({ settings }), state, { ...later, context: 'recheck' }).baselineAt).toBe(later.at)
 })
 
 test('“at the start” does not change when now moves forward a year (R27)', () => {
   const rs = masteredHistory()
   const p = mkProfile({ settings, baselineAt: rs[rs.length - 1].at })
   const confidence = (now: number): string => {
-    render(<SkillDetail profile={p} responses={rs} view={teacherView(p, rs, now)} skillId="mul-facts" now={now} onUpdate={() => {}} onBack={() => {}} />)
+    render(<SkillDetail profile={p} responses={rs} view={teacherView(p, rs, now)} skillId="mul-facts" onUpdate={() => {}} onBack={() => {}} />)
     const text = screen.getByRole('region', { name: 'Confidence' }).textContent ?? ''
     cleanup()
     return text
@@ -333,6 +335,6 @@ test('“at the start” does not change when now moves forward a year (R27)', (
   expect(nowPct(nextYear)).not.toBe(nowPct(today))
   // While baselineAt is still null, the diagnostic answers are judged at the last one's time, not now.
   const q = mkProfile({ settings })
-  render(<SkillDetail profile={q} responses={rs} view={teacherView(q, rs, Date.now() + 365 * 86_400_000)} skillId="mul-facts" now={Date.now() + 365 * 86_400_000} onUpdate={() => {}} onBack={() => {}} />)
+  render(<SkillDetail profile={q} responses={rs} view={teacherView(q, rs, Date.now() + 365 * 86_400_000)} skillId="mul-facts" onUpdate={() => {}} onBack={() => {}} />)
   expect(start(screen.getByRole('region', { name: 'Confidence' }).textContent ?? '')).toBe(start(today))
 })

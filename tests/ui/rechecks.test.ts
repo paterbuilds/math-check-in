@@ -2,7 +2,7 @@ import { recordResponse, skillStatuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import type { Format, Response } from '../../src/domain/types'
-import { applyRecheckResult, enqueueRechecks, recheckHistory, recheckResult, RECHECK_QUESTIONS } from '../../src/ui/teacher/rechecks'
+import { applyRecheckResult, enqueueRechecks, recheckResult, RECHECK_QUESTIONS } from '../../src/ui/teacher/rechecks'
 import { mkProfile } from '../storage/helpers'
 
 registerAllTemplates()
@@ -80,11 +80,29 @@ test('a recheck that masters a skill reports the move and clears its manual zone
   expect(p.notices?.map(x => x.text)).toEqual(['Multiplication facts moved to Can do'])
 })
 
-test('a recheck that neither masters nor slips changes nothing', () => {
+test('a recheck that neither masters nor slips only records a not-yet history entry', () => {
   const { result } = runRecheck(base(), [true, false, true, false])
   expect(result).toMatchObject({ moved: false, slipped: false })
   const p0 = mkProfile({ learningNow: ['mul-facts'] })
-  expect(applyRecheckResult(p0, result!, NOW)).toEqual(p0)
+  expect(applyRecheckResult(p0, result!, NOW)).toEqual({ ...p0, recheckHistory: [{ skillId: 'mul-facts', at: NOW, result: 'notYet' }] })
+})
+
+test('a removed partial recheck followed by a full one stores exactly one history entry, for the full one (R30)', () => {
+  // Two answers of a recheck the teacher then removed.
+  let state = base()
+  let p = mkProfile()
+  for (const j of [0, 1]) {
+    const r = resp(80 + j, false, 'recheck')
+    const next = recordResponse(state, r)
+    expect(recheckResult(state, next, r)).toBeNull()
+    state = next
+  }
+  state = { ...state, queue: [] }
+  // A full recheck, all right.
+  state = { ...state, queue: enqueueRechecks(mkProfile(), [{ skillId: 'mul-facts' }]).queue }
+  const { result } = runRecheck(state, [true, true, true, true], 90)
+  p = applyRecheckResult(p, result!, NOW)
+  expect(p.recheckHistory).toEqual([{ skillId: 'mul-facts', at: NOW, result: 'mastered' }])
 })
 
 test('back-to-back rechecks: the second is judged against the first (master, then fail → slipped)', () => {
@@ -97,9 +115,9 @@ test('back-to-back rechecks: the second is judged against the first (master, the
   // A repeated success is not "moved" again.
   const third = runRecheck({ ...first.state, queue: again.queue }, [true, true, true, true], 70)
   expect(third.result).toMatchObject({ before: 'mastered', mastered: false, moved: false, slipped: false })
-  // History (R29): each finished recheck, judged as it stood then.
-  expect(recheckHistory(second.state, 'mul-facts').map(h => h.result)).toEqual(['mastered', 'slipped'])
-  expect(recheckHistory({ ...second.state, responses: second.state.responses.slice(0, -1) }, 'mul-facts').map(h => h.result)).toEqual(['mastered'])
+  // History (R29/R30): stored as each recheck finishes.
+  const p = applyRecheckResult(applyRecheckResult(mkProfile(), first.result!, NOW), second.result!, NOW + 1)
+  expect(p.recheckHistory).toEqual([{ skillId: 'mul-facts', at: NOW, result: 'mastered' }, { skillId: 'mul-facts', at: NOW + 1, result: 'slipped' }])
 })
 
 test('an assumed skill mastered by a recheck gets no moved notice (it was already in Can do)', () => {

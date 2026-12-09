@@ -68,7 +68,7 @@ export function TeacherShell({ repo, profile, responses, onSave, onImported, onL
       )}
       {saveError && <p class="banner" role="alert">That change didn’t save. Please try again.</p>}
       {tab === 'profile' && view && (skill
-        ? <SkillDetail profile={profile} responses={responses} view={view} skillId={skill} now={now} onUpdate={save} onBack={() => setSkill(null)} />
+        ? <SkillDetail profile={profile} responses={responses} view={view} skillId={skill} onUpdate={save} onBack={() => setSkill(null)} />
         : <Profile profile={profile} view={view} onUpdate={save} onOpen={setSkill} />)}
       {tab === 'notes' && <Notes profile={profile} onUpdate={save} now={Date.now} />}
       {tab === 'checks' && <TeacherChecks profile={profile} onUpdate={save} now={Date.now} />}
