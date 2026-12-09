@@ -11,6 +11,7 @@ import type { EngineState } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import type { Item, Response } from '../../src/domain/types'
+import { buildResponse } from '../../src/ui/student/session'
 import { dbName, mkProfile } from '../storage/helpers'
 import { advanceClock, freezeClock, installClock, passAnswerGuard } from './clock'
 
@@ -383,4 +384,20 @@ test('a pending speech item is replaced when this device has no voices (R25)', a
   const p = (await repo.getProfile())!
   expect(p.settings.speechAvailable).toBe(false)
   expect(await repo.responses()).toHaveLength(0)
+})
+
+describe('buildResponse fraction notes', () => {
+  const simplifyItem: Item = {
+    id: 'i', skillId: 'frac-simplify', format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 't',
+    answer: { kind: 'fraction', value: { whole: 0, num: 3, den: 4 } },
+  }
+  test('a correct unreduced answer is noted', () => {
+    const r = buildResponse(simplifyItem, 'diagnostic', '6/8', 1000, 1, 's', 'r1')
+    expect(r.correct).toBe(true)
+    expect(r.note).toBe('unsimplified')
+  })
+  test('lowest terms and wrong answers carry no note', () => {
+    expect(buildResponse(simplifyItem, 'diagnostic', '3/4', 1000, 1, 's', 'r1').note).toBeUndefined()
+    expect(buildResponse(simplifyItem, 'diagnostic', '1/2', 1000, 1, 's', 'r1').note).toBeUndefined()
+  })
 })

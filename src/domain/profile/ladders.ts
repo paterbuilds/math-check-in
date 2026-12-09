@@ -38,6 +38,11 @@ export function errorMix(responses: Response[], skillId: string): Record<ErrorTy
   return out
 }
 
+/** Correct answers on a skill that were right but not in the usual simplest form. */
+export function unsimplifiedCount(responses: Response[], skillId: string): number {
+  return responses.filter(r => r.item.skillId === skillId && r.correct && r.note === 'unsimplified').length
+}
+
 /**
  * True when at least 40% of wrong answers on rungs with digitsA >= 3 are regrouping or lostTrack AND the error rate
  * (wrong or "I don't know") on the lowest rung of the ladders is under 25%. Needs evidence on both sides.

@@ -47,7 +47,7 @@ describe('distractor builders', () => {
   test('flipWrong inverts the dividend instead of the divisor', () => {
     // 2/3 ÷ 4/5 done as 3/2 × 4/5 = 12/10
     expect(fracValueEq(flipWrong(f(0, 2, 3), f(0, 4, 5)).value, f(0, 6, 5))).toBe(true)
-    expect(flipWrong(f(0, 2, 3), f(0, 4, 5)).error).toBe('concept')
+    expect(flipWrong(f(0, 2, 3), f(0, 4, 5)).error).toBe('wholeNumberThinking')
   })
   test('numOnlyTimesWhole multiplies top and bottom by the whole number', () => {
     expect(numOnlyTimesWhole(f(0, 2, 3), 4)).toEqual({ value: f(0, 8, 12), error: 'wholeNumberThinking' })

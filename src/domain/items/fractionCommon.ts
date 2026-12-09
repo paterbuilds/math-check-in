@@ -87,7 +87,7 @@ export const numOnlyScaled = (f: Frac, k: number): FracWrong =>
 /** Division that flips the dividend instead of the divisor: a ÷ b done as (1/a) × b. The dividend must not be 0. */
 export function flipWrong(a: Frac, b: Frac): FracWrong {
   if (top(a) === 0) throw new RangeError('flipWrong: dividend is 0')
-  return { value: mulF({ whole: 0, num: a.den, den: top(a) }, b), error: 'concept' }
+  return { value: mulF({ whole: 0, num: a.den, den: top(a) }, b), error: 'wholeNumberThinking' }
 }
 
 /** Whole × fraction that multiplies top and bottom: 4 × 2/3 -> 8/12. */

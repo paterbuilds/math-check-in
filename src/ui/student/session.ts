@@ -3,7 +3,7 @@ import type { EngineState } from '../../domain/engine/engine'
 import { CONFIG } from '../../domain/model/config'
 import type { Item, Response, StudentSettings } from '../../domain/types'
 import { classifyError } from '../../domain/errors/classify'
-import { isCorrect } from '../../domain/answers'
+import { answerNote, isCorrect } from '../../domain/answers'
 import type { Profile } from '../../storage/db'
 
 export const DEFAULT_SETTINGS: StudentSettings = {
@@ -55,9 +55,11 @@ export function withBaseline(p: Profile, state: EngineState, r: Response): Profi
 export function buildResponse(item: Item, context: Context, given: string | null, ms: number, at: number, sessionId: string, id: string): Response {
   const idk = given === null
   const correct = !idk && isCorrect(item, given)
+  const note = correct ? answerNote(item, given) : undefined
   return {
     id, itemId: item.id, item, given, idk, correct, ms, at, sessionId, context,
     ...(!idk && !correct ? { error: classifyError(item, given) } : {}),
+    ...(note ? { note } : {}),
   }
 }
 

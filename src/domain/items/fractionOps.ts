@@ -105,7 +105,7 @@ function opMade(rng: Rng, spec: OpSpec, wrongs: FracWrong[], n: ChoiceCount, lea
   const { a, b, op, ...base } = spec
   const value = apply(a, b, op)
   if (rng.next() < 0.5) return { ...base, speak: speakMath(base.prompt), answer: { kind: 'fraction', value }, fracOperands: { a, b, op } }
-  return fracChoiceMade(base, rng, value, leadFirst(rng, lead, wrongs.filter(usable), n), n)
+  return { ...fracChoiceMade(base, rng, value, leadFirst(rng, lead, wrongs.filter(usable), n), n), fracOperands: { a, b, op } }
 }
 
 /** "1. Start: …" then one line per step; each step must keep the value of the line before it. */

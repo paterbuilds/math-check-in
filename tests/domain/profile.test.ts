@@ -3,7 +3,7 @@ import { SKILLS, STRANDS, buildGraph } from '../../src/domain/skillmap'
 import { skillUnit } from '../../src/domain/engine/engine'
 import { applyRecheck, needsMoreEvidence, strandLevel, struggleBoundary, zones } from '../../src/domain/profile/derive'
 import { factGrid } from '../../src/domain/profile/facts'
-import { errorMix, ladderSummary, stepSkippingFlag } from '../../src/domain/profile/ladders'
+import { errorMix, ladderSummary, stepSkippingFlag, unsimplifiedCount } from '../../src/domain/profile/ladders'
 import type { Zone } from '../../src/domain/profile/derive'
 import type { SkillStatus } from '../../src/domain/model/bkt'
 import type { ErrorType, Response } from '../../src/domain/types'
@@ -190,5 +190,17 @@ describe('applyRecheck', () => {
     expect(applyRecheck('notYet', 'mastered')).toEqual({ status: 'mastered', slipped: false })
     expect(applyRecheck('mastered', 'mastered')).toEqual({ status: 'mastered', slipped: false })
     expect(applyRecheck('unsure', 'notYet')).toEqual({ status: 'notYet', slipped: false })
+  })
+})
+
+describe('unsimplifiedCount', () => {
+  test('counts only correct noted answers of that skill', () => {
+    const noted = (o: Parameters<typeof resp>[0], note?: 'unsimplified'): Response => ({ ...resp(o), ...(note ? { note } : {}) })
+    const rs = [
+      noted({ skillId: 'frac-simplify' }, 'unsimplified'), noted({ skillId: 'frac-simplify' }, 'unsimplified'),
+      noted({ skillId: 'frac-simplify' }), noted({ skillId: 'frac-simplify', correct: false }, 'unsimplified'),
+      noted({ skillId: 'frac-add-sub-like' }, 'unsimplified'),
+    ]
+    expect(unsimplifiedCount(rs, 'frac-simplify')).toBe(2)
   })
 })
