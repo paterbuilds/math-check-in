@@ -3,7 +3,7 @@ import type { Item, Response } from '../../src/domain/types'
 
 let n = 0
 export const dbName = () => `t-${++n}-${Math.random()}`
-export const item = { id: 'i1', skillId: 's', prompt: 'p', speak: 'p', format: 'typed', answer: { kind: 'number', value: 4 } } as unknown as Item
+export const item = { id: 'i1', skillId: 's', templateId: 't', seed: 1, prompt: 'p', speak: 'p', format: 'typed', answer: { kind: 'number', value: 4 } } as unknown as Item
 export const mkProfile = (over: Partial<Profile> = {}): Profile => ({
   schema: 1, studentId: 'stu1', name: 'Sam', createdAt: 1000, pinHash: 'x:y',
   settings: { readAloud: 'off', textSize: 'normal', font: 'default', contrast: 'normal', choices: 4, sessionMinutes: 20,

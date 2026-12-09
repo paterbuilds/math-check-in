@@ -78,3 +78,51 @@ describe('export/import', () => {
     expect((await cur.getProfile())!.studentId).toBe('stu1')
   })
 })
+
+describe('deep validation', () => {
+  const base = () => JSON.parse(JSON.stringify({ app: 'ged-math-diagnostic', schema: 1, exportedAt: 1, studentId: 'stu1', profile: mkProfile(), responses: [mkResp('a')] }))
+  const mut = (f: (o: any) => void) => { const o: any = base(); f(o); return JSON.stringify(o) }
+  const cases: [string, string][] = [
+    ['response with only id', mut((o) => { o.responses = [{ id: 'x' }] })],
+    ['response missing correct', mut((o) => { delete o.responses[0].correct })],
+    ['response bad context', mut((o) => { o.responses[0].context = 'nope' })],
+    ['response item without templateId', mut((o) => { delete o.responses[0].item.templateId })],
+    ['response at is string', mut((o) => { o.responses[0].at = 'now' })],
+    ['profile createdAt missing', mut((o) => { delete o.profile.createdAt })],
+    ['profile lastExportAt string', mut((o) => { o.profile.lastExportAt = 'x' })],
+    ['profile pending malformed', mut((o) => { o.profile.pending = { item: 5 } })],
+    ['settings empty object', mut((o) => { o.profile.settings = {} })],
+    ['settings bad choices', mut((o) => { o.profile.settings.choices = 7 })],
+    ['top-level studentId differs from profile', mut((o) => { o.studentId = 'other' })],
+    ['top-level studentId missing', mut((o) => { delete o.studentId })],
+  ]
+  test.each(cases)('%s is refused and data unchanged', async (_n, text) => {
+    const repo = await seeded()
+    const before = await repo.getProfile()
+    expect(await parseImport(blob(text))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+    expect(await repo.getProfile()).toEqual(before)
+    expect(await repo.responses()).toHaveLength(2)
+  })
+
+  test('a complete valid file still passes', async () => {
+    expect((await parseImport(blob(JSON.stringify(base())))).ok).toBe(true)
+  })
+
+  test('malformed salt in an encrypted envelope is not-a-backup, not wrong-password', async () => {
+    const enc = JSON.parse(await (await exportData(await seeded(), 'pw')).text())
+    enc.salt = '!!!not base64!!!'
+    expect(await parseImport(blob(JSON.stringify(enc)), 'pw')).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+  })
+
+  test('encrypted file with invalid inner data is refused like the plain file', async () => {
+    const bad = JSON.parse(mut((o) => { o.responses = [{ id: 'x' }] }))
+    const salt = crypto.getRandomValues(new Uint8Array(16))
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode('pw'), 'PBKDF2', false, ['deriveKey'])
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250_000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt'])
+    const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(bad))))
+    const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u))
+    const file = JSON.stringify({ app: 'ged-math-diagnostic', schema: 1, encrypted: true, salt: b64(salt), iv: b64(iv), data: b64(data) })
+    expect(await parseImport(blob(file), 'pw')).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+  })
+})

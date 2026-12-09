@@ -68,15 +68,51 @@ function checkEnvelope(x: unknown): Env {
   return { body: x }
 }
 
+const str = (v: unknown): boolean => typeof v === 'string'
+const num = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v)
+const bool = (v: unknown): boolean => typeof v === 'boolean'
+const numOrNull = (v: unknown): boolean => v === null || num(v)
+const arr = (v: unknown): boolean => Array.isArray(v)
+
+function validItem(i: unknown): boolean {
+  return isObj(i) && str(i.id) && str(i.skillId) && str(i.templateId) && str(i.format) && isObj(i.answer)
+}
+
+function validResponse(r: unknown): boolean {
+  return (
+    isObj(r) && str(r.id) && str(r.itemId) && validItem(r.item) && (r.given === null || str(r.given)) &&
+    bool(r.idk) && bool(r.correct) && num(r.ms) && num(r.at) && str(r.sessionId) &&
+    (r.context === 'diagnostic' || r.context === 'recheck' || r.context === 'spotCheck')
+  )
+}
+
+function validSettings(s: unknown): boolean {
+  return (
+    isObj(s) && ['off', 'button', 'auto'].includes(s.readAloud as string) &&
+    ['normal', 'large', 'xl'].includes(s.textSize as string) && ['default', 'dyslexia'].includes(s.font as string) &&
+    ['normal', 'high'].includes(s.contrast as string) && [2, 3, 4].includes(s.choices as number) &&
+    num(s.sessionMinutes) && numOrNull(s.breakEveryMinutes) && num(s.fluencyMultiplier) &&
+    bool(s.reducedMotion) && bool(s.speechAvailable)
+  )
+}
+
+function validProfile(p: unknown): boolean {
+  if (!isObj(p)) return false
+  return (
+    p.schema === 1 && str(p.studentId) && str(p.name) && str(p.pinHash) && num(p.createdAt) &&
+    numOrNull(p.lastExportAt) && numOrNull(p.baselineAt) && validSettings(p.settings) &&
+    (p.pending === null || (isObj(p.pending) && validItem(p.pending.item) && str(p.pending.sessionId))) &&
+    arr(p.learningNow) && arr(p.slipped) && arr(p.notes) && arr(p.teacherChecks) && arr(p.queue) && arr(p.flags) &&
+    isObj(p.manualZones)
+  )
+}
+
 function validData(x: Record<string, unknown>): x is Record<string, unknown> & ExportFile {
   const p = x.profile
   return (
-    typeof x.exportedAt === 'number' && Array.isArray(x.responses) &&
-    x.responses.every((r) => isObj(r) && typeof r.id === 'string') &&
-    isObj(p) && p.schema === 1 && typeof p.studentId === 'string' && typeof p.name === 'string' &&
-    isObj(p.settings) && Array.isArray(p.queue) && Array.isArray(p.notes) && Array.isArray(p.flags) &&
-    Array.isArray(p.teacherChecks) && Array.isArray(p.learningNow) && Array.isArray(p.slipped) &&
-    isObj(p.manualZones) && typeof p.pinHash === 'string'
+    num(x.exportedAt) && validProfile(p) && str(x.studentId) &&
+    x.studentId === (p as Record<string, unknown>).studentId &&
+    Array.isArray(x.responses) && x.responses.every(validResponse)
   )
 }
 
@@ -91,10 +127,13 @@ export async function parseImport(file: Blob, password?: string): Promise<Parsed
     const env2 = body
     if (!password) return fail(MSG_NEEDS_PASSWORD)
     if (typeof env2.salt !== 'string' || typeof env2.iv !== 'string' || typeof env2.data !== 'string') return fail(MSG_NOT_BACKUP)
+    let salt: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>, cipher: Uint8Array<ArrayBuffer>
+    try { salt = unb64(env2.salt); iv = unb64(env2.iv); cipher = unb64(env2.data) } catch { return fail(MSG_NOT_BACKUP) }
+    if (salt.length === 0 || iv.length !== 12 || cipher.length < 16) return fail(MSG_NOT_BACKUP)
     let plain: string
     try {
-      const key = await deriveKey(password, unb64(env2.salt))
-      plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env2.iv) }, key, unb64(env2.data)))
+      const key = await deriveKey(password, salt)
+      plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher))
     } catch { return fail(MSG_WRONG_PASSWORD) }
     let inner: unknown
     try { inner = JSON.parse(plain) } catch { return fail(MSG_NOT_BACKUP) }
