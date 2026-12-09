@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { recordResponse, skillStatuses } from '../domain/engine/engine'
+import { SPEECH_FORMATS } from '../domain/engine/analysis'
 import { registerAllTemplates } from '../domain/items'
 import { zones } from '../domain/profile/derive'
 import { SKILLS } from '../domain/skillmap'
@@ -11,7 +12,7 @@ import { Progress } from './student/Progress'
 import { Question } from './student/Question'
 import { SessionEnd } from './student/SessionEnd'
 import { Setup } from './student/Setup'
-import { DEFAULT_SETTINGS, advance, buildResponse, chronological, engineState, newId, responseId, sessionDots, sessionOver } from './student/session'
+import { DEFAULT_SETTINGS, advance, buildResponse, engineState, newId, responseId, sessionDots, sessionOver } from './student/session'
 
 type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'progress' | 'teacher'
 
@@ -55,8 +56,18 @@ export function App({ repo: given }: Props) {
         // Ruling R13: record whether this device can speak, so the engine skips speech formats without voices.
         const avail = await speechAvailable()
         if (p.settings.speechAvailable !== avail) { p = { ...p, settings: { ...p.settings, speechAvailable: avail } }; await r.saveProfile(p) }
-        const rs = chronological(await r.responses())
+        const rs = await r.responses() // in answer order
         setResponses(rs)
+        if (p.pending && !avail && SPEECH_FORMATS.includes(p.pending.item.format)) {
+          // Ruling R25: a speech item saved while voices existed can't be answered now; move on to the next step.
+          const now = Date.now()
+          session.current = { id: newId(), startedAt: now, lastBreakAt: now }
+          p = advance({ ...p, pending: null }, engineState(p, rs, now), session.current.id)
+          await r.saveProfile(p)
+          setProfile(p)
+          setScreen(p.pending ? 'question' : 'home')
+          return
+        }
         if (p.pending) {
           // Resume on exactly the saved question; never regenerate it. The same sitting continues if its last answer
           // is recent; otherwise (e.g. the next day) a new sitting starts on that same question.
@@ -121,10 +132,11 @@ export function App({ repo: given }: Props) {
       const { item, context = 'diagnostic' } = profile.pending
       const at = Date.now()
       const r = buildResponse(item, context, givenAnswer, Math.max(0, at - shownAt.current), at, session.current.id, responseId(responses.length))
-      await repo.addResponse(r) // also clears the stored pending, atomically
+      // Ruling R24: work out the next state first, then save the answer, the queue and the next question in one
+      // transaction. If it fails nothing was saved, so "please answer again" is true and nothing here has changed.
       const state = recordResponse(engineState(profile, responses, at), r)
       const next = advance(profile, state, session.current.id)
-      await repo.saveProfile(next) // the next question is saved before it is shown
+      await repo.commitAnswer(r, next)
       setResponses(state.responses)
       setProfile(next)
       const answered = state.responses.filter(x => x.sessionId === session.current.id).length

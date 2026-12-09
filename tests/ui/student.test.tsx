@@ -11,7 +11,6 @@ import { registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import type { Item, Response } from '../../src/domain/types'
 import { dbName, mkProfile } from '../storage/helpers'
-import { chronological } from '../../src/ui/student/session'
 
 registerAllTemplates()
 
@@ -72,7 +71,7 @@ test('student screen never renders %, "wrong", "incorrect", or a timer', async (
   fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
   await shownItem(repo, item.id)
   check()
-  const rs = chronological(await repo.responses())
+  const rs = await repo.responses()
   expect(rs.map(r => r.correct)).toEqual([true, false, false])
   expect(rs[1].error).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Stop for today' }))
@@ -251,4 +250,44 @@ test('progress shows Can do and Learning now blocks with no percentages', async 
   screen.getByText('Rounding')
   expect(document.body.textContent).not.toMatch(FORBIDDEN)
   expect(document.body.textContent).not.toMatch(/not yet/i)
+})
+
+test('a failed save shows the retry message and retrying records exactly one response (R24)', async () => {
+  const repo = await openDb(dbName())
+  await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false } }))
+  let failNext = true
+  const flaky: Repo = {
+    ...repo,
+    async commitAnswer(r, p) { if (failNext) { failNext = false; throw new Error('disk full') } return repo.commitAnswer(r, p) },
+  }
+  render(<App repo={flaky} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+  const item = await shownItem(repo)
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  await screen.findByText('That answer didn’t save. Please answer again.')
+  expect(await repo.responses()).toHaveLength(0)
+  expect((await repo.getProfile())!.pending!.item.id).toBe(item.id)
+  expect(document.querySelector('[data-item-id]')!.getAttribute('data-item-id')).toBe(item.id)
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  await shownItem(repo, item.id)
+  const rs = await repo.responses()
+  expect(rs).toHaveLength(1)
+  expect(rs[0].itemId).toBe(item.id)
+})
+
+test('a pending speech item is replaced when this device has no voices (R25)', async () => {
+  const repo = await openDb(dbName())
+  const item: Item = {
+    id: 'type-spoken-numbers.spokenToTyped:5', skillId: 'type-spoken-numbers', templateId: 'type-spoken-numbers.spokenToTyped', seed: 5,
+    format: 'spokenToTyped', prompt: 'Type the number you hear.', speak: 'Type the number you hear. four hundred six.',
+    answer: { kind: 'digits', value: '406' },
+  }
+  await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: true }, pending: { item, sessionId: 's1' } }))
+  render(<App repo={repo} />)
+  const next = await shownItem(repo, item.id)
+  expect(next.format).not.toBe('spokenToTyped')
+  expect(next.format).not.toBe('writtenToSpoken')
+  const p = (await repo.getProfile())!
+  expect(p.settings.speechAvailable).toBe(false)
+  expect(await repo.responses()).toHaveLength(0)
 })

@@ -33,6 +33,9 @@ export interface Repo {
   saveProfile(p: Profile): Promise<void>
   /** Saves the response and clears profile.pending in one transaction (both or neither). */
   addResponse(r: Response): Promise<void>
+  /** Ruling R24: saves the response and the whole updated profile (queue, next pending) in one transaction (both or neither). */
+  commitAnswer(r: Response, p: Profile): Promise<void>
+  /** In answer order (see answerOrder). */
   responses(): Promise<Response[]>
   /** Replaces the profile and all responses in one transaction. */
   replaceAll(p: Profile, rs: Response[]): Promise<void>
@@ -72,8 +75,20 @@ export async function openDb(name: string = DB_NAME): Promise<Repo> {
         throw e
       }
     },
+    async commitAnswer(r, p) {
+      const tx = db.transaction(['profile', 'responses'], 'readwrite')
+      try {
+        await tx.objectStore('responses').add(r)
+        await tx.objectStore('profile').put(p, PROFILE_KEY)
+        await tx.done
+      } catch (e) {
+        try { tx.abort() } catch { /* already finished */ }
+        await tx.done.catch(() => {})
+        throw e
+      }
+    },
     async responses() {
-      return (await db.getAll('responses')) as Response[]
+      return ((await db.getAll('responses')) as Response[]).sort(answerOrder)
     },
     async replaceAll(p, rs) {
       const tx = db.transaction(['profile', 'responses'], 'readwrite')
@@ -89,6 +104,18 @@ export async function openDb(name: string = DB_NAME): Promise<Repo> {
       }
     },
   }
+}
+
+const SEQ = /^r(\d{7})-/
+
+/**
+ * Ruling R25: answer order. Ids made by the student screens start with a sequence number (r0000012-…), which wins
+ * when both ids have one, so a clock that moved backwards can't reorder answers. Otherwise by time, then id.
+ */
+export function answerOrder(a: Response, b: Response): number {
+  const sa = SEQ.exec(a.id), sb = SEQ.exec(b.id)
+  if (sa && sb && sa[1] !== sb[1]) return Number(sa[1]) - Number(sb[1])
+  return a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 }
 
 export function needsBackupReminder(p: Profile, now: number): boolean {

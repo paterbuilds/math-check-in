@@ -68,9 +68,5 @@ export function sessionDots(responses: Response[], currentSession: string, finis
 export const newId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${performance.now()}`
 
-/** Response ids sort in answer order: a zero-padded sequence number, then a unique suffix. */
+/** Response ids carry their answer order: a zero-padded sequence number, then a unique suffix (see answerOrder in db.ts). */
 export const responseId = (index: number): string => `r${String(index).padStart(7, '0')}-${newId()}`
-
-/** IndexedDB returns responses in key order; the engine needs them in the order they were given. */
-export const chronological = (rs: Response[]): Response[] =>
-  [...rs].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
