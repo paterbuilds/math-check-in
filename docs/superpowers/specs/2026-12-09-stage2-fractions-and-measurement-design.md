@@ -150,7 +150,7 @@ Today the profile holds one `baselineAt`, set once when the whole diagnostic fir
 
 - Answer-key property tests over ≥ 500 seeds for every template, including value-equality for fractions and that every distractor is wrong.
 - Distractor error tags: each fraction/measurement distractor's tag is checked against the classifier on the equivalent typed answer.
-- Simulated-student engine tests: a student who knows whole numbers but not unlike denominators is placed at `frac-add-sub-unlike`; a fresh student sees no fraction item before `mul-facts` and `div-facts` resolve.
+- Simulated-student engine tests: a student who knows whole numbers but not unlike denominators is placed at `frac-add-sub-unlike`; for a fresh student, no item is served before its skill's other-strand prerequisites are resolved (e.g. no `frac-equivalent` before `mul-facts`, no `frac-meaning` before `div-facts` and `compare-order`).
 - Stage 1 backup fixture round-trip test (§10).
 - Contrast test for the two new strand colours in normal and high-contrast modes.
 - Playwright: answer a fraction item via the fraction pad, a money item, and a time item; reload mid-question → same item.
