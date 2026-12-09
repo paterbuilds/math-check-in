@@ -564,6 +564,21 @@ describe('fraction pad (Review Focus #2)', () => {
     expect(r.note).toBeUndefined()
   })
 
+  test('a "write as an improper fraction" item has no whole-number box (Ruling R12)', async () => {
+    const prompt = 'Write 2 1/4 as an improper fraction.'
+    const improper: Item = { ...plainFrac, id: 'frac-mixed-improper.word:5', skillId: 'frac-mixed-improper', templateId: 'frac-mixed-improper.word',
+      format: 'word', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 0, num: 9, den: 4 }, form: 'improper' } }
+    const repo = await launchWith(improper)
+    expect(screen.queryByRole('button', { name: /^Whole number/ })).toBeNull()
+    passAnswerGuard()
+    keys('9')
+    nextBox()
+    keys('4')
+    fireEvent.click(done())
+    await shownItem(repo, improper.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '9/4', correct: true })
+  })
+
   test('double-tap on Done records one response', async () => {
     const repo = await launchWith(fracItem)
     typeFraction('3/4')

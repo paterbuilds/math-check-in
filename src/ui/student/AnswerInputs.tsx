@@ -31,8 +31,9 @@ export function AnswerInputs({ item, disabled, onAnswer }: Props) {
   }
   if (item.answer.kind === 'fraction') {
     const { value, form } = item.answer
-    // The whole-number box shows when the answer is 1 or more, or a mixed number is asked for.
-    const mixed = form === 'mixed' || value.whole > 0 || value.num >= value.den
+    // The whole-number box shows when the answer is 1 or more, or a mixed number is asked for; never when an
+    // improper fraction is asked for (Ruling R12).
+    const mixed = form !== 'improper' && (form === 'mixed' || value.whole > 0 || value.num >= value.den)
     return <FractionPad key={item.id} mixed={mixed} disabled={disabled} onAnswer={onAnswer} />
   }
   return <NumberPad key={item.id} disabled={disabled} onAnswer={onAnswer} />
