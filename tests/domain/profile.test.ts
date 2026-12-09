@@ -95,8 +95,9 @@ describe('ladderSummary', () => {
     expect(b).toEqual({ solidThrough: null, breaksAt: rungs[0].id, text: `Breaks down at ${l(0)}` })
     expect(ladderSummary(new Map(), 'mul-multidigit')).toEqual({ solidThrough: null, breaksAt: null, text: 'Not enough evidence yet' })
   })
-  test('the literal example label format', () => {
-    expect(rungs.some(r => r.label === '2-digit × 2-digit' || r.label.includes('×'))).toBe(true)
+  test('the exact example text', () => {
+    const u = new Map([U('2x1', 'mastered'), U('2x2', 'mastered'), U('3x2', 'notYet')])
+    expect(ladderSummary(u, 'mul-multidigit').text).toBe('Solid through 2-digit × 2-digit, breaks down at 3-digit × 2-digit')
   })
 })
 
@@ -118,8 +119,12 @@ describe('factGrid', () => {
     expect(factGrid(rs, '×', 1)[k]).toBe('slow')
     expect(factGrid(rs, '×', 2.5)[k]).toBe('fluent')
   })
+  test('a single fast correct attempt is slow, not fluent (R20)', () => {
+    expect(factGrid([resp({ factKey: k, ms: 500 })], '×', 1)[k]).toBe('slow')
+  })
   test('a wrong answer in the last two → notYet; only last 2 count', () => {
     expect(factGrid([resp({ factKey: k, at: 1 }), resp({ factKey: k, correct: false, at: 2 })], '×', 1)[k]).toBe('notYet')
+    expect(factGrid([resp({ factKey: k, correct: false, at: 1 }), resp({ factKey: k, at: 2 })], '×', 1)[k]).toBe('slow') // last right, not two in a row
     expect(factGrid([resp({ factKey: k, correct: false, at: 1 }), resp({ factKey: k, at: 2 }), resp({ factKey: k, at: 3 })], '×', 1)[k]).toBe('fluent')
   })
   test('filters by op, ignores non-fact responses, sorts by time', () => {
@@ -128,7 +133,8 @@ describe('factGrid', () => {
     expect(g[k]).toBe('notYet')
   })
   test('subtraction keys use the plain minus', () => {
-    expect(factGrid([resp({ factKey: '9-4', skillId: 'sub-facts' })], '-', 1)['9-4']).toBe('fluent')
+    const r = () => resp({ factKey: '9-4', skillId: 'sub-facts' })
+    expect(factGrid([r(), r()], '-', 1)['9-4']).toBe('fluent')
   })
 })
 

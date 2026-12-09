@@ -11,8 +11,8 @@ const median = (xs: number[]): number => {
 
 /**
  * Fact grid for one operation, keyed like items/facts.ts `key(a, b, op)` (e.g. '7×8', '9-4').
- * Looks at each fact's last two attempts (by time): any wrong or "I don't know" → notYet; both correct and median ms
- * <= factFluentMs * multiplier → fluent, else slow. A single attempt is judged alone. Only attempted facts appear;
+ * Ruling R20, by time: last attempt wrong or "I don't know" → notYet; at least 2 attempts, the last 2 both correct and their
+ * median ms <= factFluentMs * multiplier → fluent; every other case (incl. a single correct attempt) → slow. Only attempted facts appear;
  * a fact missing from the result is 'untested' (the grid's extent belongs to the UI).
  */
 export function factGrid(responses: Response[], op: Op, multiplier: number): Record<string, FactState> {
@@ -25,8 +25,9 @@ export function factGrid(responses: Response[], op: Op, multiplier: number): Rec
   const out: Record<string, FactState> = {}
   for (const [k, rs] of byFact) {
     const last = rs.sort((a, b) => a.at - b.at).slice(-2)
-    out[k] = !last.every(r => r.correct && !r.idk) ? 'notYet'
-      : median(last.map(r => r.ms)) <= CONFIG.factFluentMs * multiplier ? 'fluent' : 'slow'
+    const ok = (r: Response): boolean => r.correct && !r.idk
+    out[k] = !ok(last[last.length - 1]) ? 'notYet'
+      : last.length === 2 && ok(last[0]) && median(last.map(r => r.ms)) <= CONFIG.factFluentMs * multiplier ? 'fluent' : 'slow'
   }
   return out
 }
