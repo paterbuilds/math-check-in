@@ -1,9 +1,9 @@
 import { SKILLS } from '../skillmap'
 import type { SkillStatus } from '../model/bkt'
 import { skillUnit } from '../engine/engine'
+import { ERROR_TYPES } from '../types'
 import type { ErrorType, Response } from '../types'
 
-const ERROR_TYPES: ErrorType[] = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'unknown']
 const done = (s: SkillStatus | undefined): boolean => s === 'mastered' || s === 'assumed'
 
 /**

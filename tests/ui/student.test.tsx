@@ -508,7 +508,6 @@ describe('fraction pad (Review Focus #2)', () => {
 
   test('Done stays disabled for 3/ and 3/0', async () => {
     const repo = await launchWith(fracItem)
-    expect(screen.queryByRole('button', { name: /^Whole number/ })).toBeNull()
     expect(done().disabled).toBe(true)
     keys('3')
     expect(box('Top number').textContent).toContain('3')
@@ -546,12 +545,26 @@ describe('fraction pad (Review Focus #2)', () => {
     expect(rs[0]).toMatchObject({ itemId: fracItem.id, given: '6/8', correct: true, note: 'unsimplified' })
   })
 
-  test('a mixed answer shows the whole-number box first and submits "1 3/4"', async () => {
-    const prompt = '1 1/4 + 1/2 = ?'
-    const mixed: Item = { ...plainFrac, id: 'frac-add-sub-mixed.symbolic:3', skillId: 'frac-add-sub-mixed', templateId: 'frac-add-sub-mixed.symbolic',
-      format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 1, num: 3, den: 4 } } }
+  test('a proper-fraction answer still shows the whole-number box, so the box gives nothing away (Ruling R13)', async () => {
+    const repo = await launchWith(fracItem)
+    expect(box('Whole number')).toBeTruthy()
+    // The top box is selected first; the whole box stays empty and "3/4" is sent.
+    passAnswerGuard()
+    keys('3')
+    nextBox()
+    keys('4')
+    fireEvent.click(done())
+    await shownItem(repo, fracItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '3/4', correct: true })
+  })
+
+  test('a mixed-form item shows the whole-number box and submits "1 3/4"', async () => {
+    const prompt = 'Write 7/4 as a mixed number.'
+    const mixed: Item = { ...plainFrac, id: 'frac-mixed-improper.word:3', skillId: 'frac-mixed-improper', templateId: 'frac-mixed-improper.word',
+      format: 'word', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 1, num: 3, den: 4 }, form: 'mixed' } }
     const repo = await launchWith(mixed)
     passAnswerGuard()
+    fireEvent.click(box('Whole number'))
     keys('1')
     nextBox()
     keys('3')
@@ -564,7 +577,7 @@ describe('fraction pad (Review Focus #2)', () => {
     expect(r.note).toBeUndefined()
   })
 
-  test('a "write as an improper fraction" item has no whole-number box (Ruling R12)', async () => {
+  test('a "write as an improper fraction" item has no whole-number box (Rulings R12, R13)', async () => {
     const prompt = 'Write 2 1/4 as an improper fraction.'
     const improper: Item = { ...plainFrac, id: 'frac-mixed-improper.word:5', skillId: 'frac-mixed-improper', templateId: 'frac-mixed-improper.word',
       format: 'word', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 0, num: 9, den: 4 }, form: 'improper' } }

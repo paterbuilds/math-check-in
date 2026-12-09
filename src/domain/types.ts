@@ -1,5 +1,9 @@
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
 export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'unknown'
+/** Every ErrorType value, in teacher display order; the check below fails to compile if ErrorType gains a member missing here. */
+export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'unknown'] as const satisfies readonly ErrorType[]
+const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
+void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
 export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement'
 
