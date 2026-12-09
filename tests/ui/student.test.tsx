@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
-import { App } from '../../src/ui/app'
+import { ANSWER_GUARD_MS, App } from '../../src/ui/app'
 import { BLOCK_TEXT, contrastRatio, fadedColor } from '../../src/ui/blocks/Block'
 import { openDb } from '../../src/storage/db'
 import type { Profile, Repo } from '../../src/storage/db'
@@ -11,8 +11,10 @@ import { registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import type { Item, Response } from '../../src/domain/types'
 import { dbName, mkProfile } from '../storage/helpers'
+import { advanceClock, freezeClock, installClock, passAnswerGuard } from './clock'
 
 registerAllTemplates()
+installClock()
 
 const pendingItem = async (repo: Repo): Promise<Item> => (await repo.getProfile())!.pending!.item
 
@@ -39,10 +41,17 @@ async function launch(over: Partial<Profile> = {}, seedResponses: Response[] = [
   return repo
 }
 
+/** Taps "I don't know this yet" after the double-tap guard has passed. */
+function idk(): void {
+  passAnswerGuard()
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+}
+
 const choiceEl = (id: string): HTMLElement => document.querySelector(`[data-choice="${id}"]`) as HTMLElement
 
 /** Answers the current item through the UI, right or wrong. */
 function answer(item: Item, right: boolean): void {
+  passAnswerGuard()
   const a = item.answer
   if (a.kind === 'choice') {
     const id = right ? a.choiceId : item.choices!.find(c => c.id !== a.choiceId)!.id
@@ -68,7 +77,7 @@ test('student screen never renders %, "wrong", "incorrect", or a timer', async (
   answer(item, false)
   item = await shownItem(repo, item.id)
   check()
-  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  idk()
   await shownItem(repo, item.id)
   check()
   const rs = await repo.responses()
@@ -84,18 +93,86 @@ test('double-tap records one response', async () => {
   // Find a choice item quickly by answering "I don't know" until one shows up.
   let item = await pendingItem(repo)
   for (let i = 0; i < 20 && item.answer.kind !== 'choice'; i++) {
-    fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+    idk()
     item = await shownItem(repo, item.id)
   }
   expect(item.answer.kind).toBe('choice')
   const before = (await repo.responses()).length
   const el = choiceEl(item.choices![0].id)
+  passAnswerGuard()
   fireEvent.click(el)
   fireEvent.click(el)
   fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
   await shownItem(repo, item.id)
   await new Promise(r => setTimeout(r, 50))
   expect((await repo.responses()).length).toBe(before + 1)
+})
+
+test('a second tap that lands on the next question within the guard is ignored; a later tap answers (R32)', async () => {
+  expect(ANSWER_GUARD_MS).toBe(400)
+  const repo = await launch()
+  // Find a choice item, so the second tap is a real choice tap on the next question.
+  let item = await pendingItem(repo)
+  for (let i = 0; i < 20 && item.answer.kind !== 'choice'; i++) {
+    idk()
+    item = await shownItem(repo, item.id)
+  }
+  const before = (await repo.responses()).length
+  passAnswerGuard()
+  fireEvent.click(choiceEl(item.choices![0].id))
+  const next = await shownItem(repo, item.id)
+  // The next question is on screen; the student's finger comes down again ~150 ms later.
+  freezeClock()
+  advanceClock(150)
+  const second = next.answer.kind === 'choice' ? choiceEl(next.choices![0].id) : screen.getByRole('button', { name: 'I don’t know this yet' })
+  fireEvent.click(second)
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  await new Promise(r => setTimeout(r, 50))
+  expect((await repo.responses()).length).toBe(before + 1)
+  expect((await repo.getProfile())!.pending!.item.id).toBe(next.id)
+  // After the guard, a tap answers as usual.
+  advanceClock(ANSWER_GUARD_MS)
+  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  await shownItem(repo, next.id)
+  const rs = await repo.responses()
+  expect(rs).toHaveLength(before + 2)
+  expect(rs[rs.length - 1]).toMatchObject({ itemId: next.id, idk: true })
+})
+
+test('the number pad Done is also ignored within the guard (R32)', async () => {
+  const repo = await launch()
+  let item = await pendingItem(repo)
+  for (let i = 0; i < 30 && item.answer.kind === 'choice'; i++) {
+    idk()
+    item = await shownItem(repo, item.id)
+  }
+  expect(item.answer.kind).not.toBe('choice')
+  freezeClock()
+  fireEvent.click(screen.getByRole('button', { name: '1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await new Promise(r => setTimeout(r, 50))
+  const n = (await repo.responses()).length
+  expect((await repo.getProfile())!.pending!.item.id).toBe(item.id)
+  advanceClock(ANSWER_GUARD_MS)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await shownItem(repo, item.id)
+  expect(await repo.responses()).toHaveLength(n + 1)
+})
+
+test('a saved question whose template is now flagged is replaced on load (R33)', async () => {
+  const repo = await openDb(dbName())
+  const item: Item = {
+    id: 'place-value.symbolic:42', skillId: 'place-value', templateId: 'place-value.symbolic', seed: 42, format: 'symbolic',
+    prompt: 'What is the value of the 7 in 4,705?', speak: 'What is the value of the 7 in 4,705?',
+    answer: { kind: 'choice', choiceId: 'v700' }, choices: [{ id: 'v700', label: '700' }, { id: 'v70', label: '70', error: 'placeValue' }],
+  }
+  const flags = [{ templateId: item.templateId, note: 'odd', at: 1, sampleItem: item }]
+  await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, flags, pending: { item, sessionId: 's-old' } }))
+  render(<App repo={repo} />)
+  const next = await shownItem(repo, item.id)
+  expect(next.templateId).not.toBe(item.templateId)
+  expect(screen.queryByText('What is the value of the 7 in 4,705?')).toBeNull()
+  expect(await repo.responses()).toHaveLength(0)
 })
 
 test('when speech unavailable, speaker shows the unavailable message once and no crash', async () => {
@@ -117,7 +194,7 @@ test('when speech unavailable, speaker shows the unavailable message once and no
 test('IDK records idk:true and moves on', async () => {
   const repo = await launch()
   const item = await pendingItem(repo)
-  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  idk()
   const next = await shownItem(repo, item.id)
   const [r] = await repo.responses()
   expect(r).toMatchObject({ idk: true, given: null, correct: false, itemId: item.id, context: 'diagnostic' })
@@ -222,6 +299,7 @@ test('a pending item is shown exactly, never regenerated', async () => {
   render(<App repo={repo} />)
   await screen.findByText('What is the value of the 7 in 4,705?')
   expect(document.querySelectorAll('[data-choice]')).toHaveLength(2)
+  passAnswerGuard()
   fireEvent.click(choiceEl('v70'))
   await shownItem(repo, item.id)
   const [r] = await repo.responses()
@@ -263,12 +341,12 @@ test('a failed save shows the retry message and retrying records exactly one res
   render(<App repo={flaky} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
   const item = await shownItem(repo)
-  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  idk()
   await screen.findByText('That answer didn’t save. Please answer again.')
   expect(await repo.responses()).toHaveLength(0)
   expect((await repo.getProfile())!.pending!.item.id).toBe(item.id)
   expect(document.querySelector('[data-item-id]')!.getAttribute('data-item-id')).toBe(item.id)
-  fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+  idk()
   await shownItem(repo, item.id)
   const rs = await repo.responses()
   expect(rs).toHaveLength(1)

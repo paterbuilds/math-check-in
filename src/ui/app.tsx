@@ -22,8 +22,13 @@ type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'pro
 
 interface Props { repo?: Repo }
 
+/** Ruling R32: answers within this long of a question being shown are ignored (a double-tap's second tap lands on the next question). */
+export const ANSWER_GUARD_MS = 400
+
 const strandOf = (r: Response): StrandId => SKILLS.find(s => s.id === r.item.skillId)?.strand ?? 'numberSense'
 const seenKey = (p: Profile): string => `progress-seen:${p.studentId}`
+/** Ruling R33: the saved question comes from a template the teacher flagged after it was saved. */
+const staleForFlags = (p: Profile): boolean => !!p.pending && p.flags.some(f => f.templateId === p.pending!.item.templateId)
 
 /** Settings → body classes (text-large, text-xl, font-dyslexia, contrast-high, reduced-motion). */
 function applyBodyClasses(p: Profile | null): void {
@@ -65,8 +70,9 @@ export function App({ repo: given }: Props) {
       if (p.settings.speechAvailable !== avail) { p = { ...p, settings: { ...p.settings, speechAvailable: avail } }; await r.saveProfile(p) }
       const rs = await r.responses() // in answer order
       setResponses(rs)
-      if (p.pending && !avail && SPEECH_FORMATS.includes(p.pending.item.format)) {
+      if (p.pending && (staleForFlags(p) || (!avail && SPEECH_FORMATS.includes(p.pending.item.format)))) {
         // Ruling R25: a speech item saved while voices existed can't be answered now; move on to the next step.
+        // Ruling R33: so is a question whose template the teacher has since flagged.
         const now = Date.now()
         session.current = { id: newId(), startedAt: now, lastBreakAt: now }
         p = advance({ ...p, pending: null }, engineState(p, rs, now), session.current.id)
@@ -119,6 +125,19 @@ export function App({ repo: given }: Props) {
     }
   }
 
+  /** Ruling R33: if the teacher flagged the saved question's template, the student gets a fresh question instead. */
+  async function leaveTeacher(): Promise<void> {
+    setTeacherUnlocked(false)
+    if (repo && profile?.pending && staleForFlags(profile)) {
+      const p = advance({ ...profile, pending: null }, engineState(profile, responses, Date.now()), profile.pending.sessionId)
+      try {
+        await repo.saveProfile(p)
+        setProfile(p)
+      } catch { /* the stored question stays; the next load replaces it */ }
+    }
+    setScreen('home')
+  }
+
   useEffect(() => applyBodyClasses(profile), [profile?.settings])
   useEffect(() => { if (screen === 'question') shownAt.current = Date.now() }, [screen, profile?.pending?.item.id])
 
@@ -150,8 +169,10 @@ export function App({ repo: given }: Props) {
   }
 
   async function answer(givenAnswer: string | null): Promise<void> {
-    // Double-tap guard: the ref flips before any await, so a second tap in the same frame is ignored.
+    // Double-tap guard: the ref flips before any await, so a second tap in the same frame is ignored. Ruling R32: a
+    // second tap that lands on the next question (100–300 ms later) is ignored too, by the time since it was shown.
     if (busyRef.current || !repo || !profile?.pending) return
+    if (Date.now() - shownAt.current < ANSWER_GUARD_MS) return
     busyRef.current = true
     setBusy(true)
     setSaveError(false)
@@ -167,6 +188,8 @@ export function App({ repo: given }: Props) {
       const result = recheckResult(before, state, r)
       const next = withBaseline(advance(result ? applyRecheckResult(profile, result, at) : profile, state, session.current.id), state, r)
       await repo.commitAnswer(r, next)
+      // The next question counts as shown from now (the effect below runs only after it renders).
+      shownAt.current = Date.now()
       setResponses(state.responses)
       setProfile(next)
       const answered = state.responses.filter(x => x.sessionId === session.current.id).length
@@ -236,7 +259,7 @@ export function App({ repo: given }: Props) {
     case 'teacher':
       return teacherUnlocked
         ? <TeacherShell repo={repo} profile={profile} responses={responses} onSave={saveTeacherProfile} onImported={reload}
-            onLeave={() => { setTeacherUnlocked(false); setScreen('home') }} />
+            onLeave={() => void leaveTeacher()} />
         : <Pin pinHash={profile.pinHash} onUnlock={() => setTeacherUnlocked(true)} onBack={() => setScreen('home')} />
     default:
       return (

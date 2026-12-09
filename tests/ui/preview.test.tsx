@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../../src/ui/app'
 import { hashPin, openDb } from '../../src/storage/db'
 import type { Profile, Repo } from '../../src/storage/db'
-import { registerAllTemplates } from '../../src/domain/items'
+import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { nextStep } from '../../src/domain/engine/engine'
 import { seedFor, engineState } from '../../src/ui/student/session'
 import { SKILLS } from '../../src/domain/skillmap'
@@ -138,4 +138,33 @@ test('preview and flags are not reachable before the PIN', async () => {
   await screen.findByRole('button', { name: 'Start' })
   expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Flags' })).toBeNull()
+})
+
+test('flagging the saved question in teacher mode replaces it when the teacher leaves (R33)', async () => {
+  const p = mkProfile({ pinHash: await hashPin(PIN), settings })
+  const step = nextStep(engineState(p, [], Date.now()), seedFor(p.studentId))!
+  // The same question the preview shows first for that skill and format (seed 1).
+  const item = generateItem(step.item.skillId, { seed: 1, choices: settings.choices, format: step.item.format, ...(step.item.rungId ? { rungId: step.item.rungId } : {}) })
+  const repo = await openDb(dbName())
+  await repo.replaceAll(mkProfile({ pinHash: await hashPin(PIN), settings, pending: { item, sessionId: 's1', context: 'diagnostic' } }), [])
+  render(<App repo={repo} />)
+  // The app resumes on the saved question; the student stops, and the teacher opens teacher mode.
+  await waitFor(() => expect(shown()).toBe(item.id))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop for today' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Done for today' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Teacher' }))
+  fireEvent.input(await screen.findByLabelText('Teacher PIN'), { target: { value: PIN } })
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+  await screen.findByRole('navigation', { name: 'Teacher' })
+  tab('Preview')
+  previewFirstStepSkill(p)
+  expect(await flagShown('Wrong numbers')).toBe(item.templateId)
+  fireEvent.click(screen.getByRole('button', { name: 'Leave teacher mode' }))
+  await screen.findByRole('button', { name: 'Start' })
+  await waitFor(async () => expect((await repo.getProfile())!.pending!.item.templateId).not.toBe(item.templateId))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+  await waitFor(() => expect(document.querySelector('[data-item-id]')).not.toBeNull())
+  expect(shown()).toBe((await repo.getProfile())!.pending!.item.id)
+  expect(shown()).not.toBe(item.id)
+  expect(await repo.responses()).toEqual([])
 })

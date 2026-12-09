@@ -13,8 +13,10 @@ import type { EngineState } from '../../src/domain/engine/engine'
 import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
 import { teacherView } from '../../src/ui/teacher/view'
 import { dbName, mkProfile } from '../storage/helpers'
+import { installClock, passAnswerGuard } from './clock'
 
 registerAllTemplates()
+installClock()
 
 const PIN = '1234'
 const settings = { ...mkProfile().settings, speechAvailable: false }
@@ -42,6 +44,7 @@ const zoneOf = (skillId: string) => document.querySelector(`[data-skill="${skill
 
 /** Answers the current student item, right or wrong. */
 function answer(item: Item, right: boolean): void {
+  passAnswerGuard()
   const a = item.answer
   if (a.kind === 'choice') {
     const id = right ? a.choiceId : item.choices!.find(c => c.id !== a.choiceId)!.id
@@ -74,7 +77,7 @@ async function playRecheck(repo: Repo, right: boolean): Promise<void> {
     expect(p.pending!.context).toBe('recheck')
     expect(item.skillId).toBe('mul-facts')
     if (right) answer(item, true)
-    else fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' }))
+    else { passAnswerGuard(); fireEvent.click(screen.getByRole('button', { name: 'I don’t know this yet' })) }
     item = await shownItem(repo, item.id)
   }
   expect((await repo.getProfile())!.queue.filter(e => e.kind === 'recheck')).toEqual([])

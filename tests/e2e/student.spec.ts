@@ -17,6 +17,8 @@ async function answerOne(page: Page): Promise<void> {
   const q = question(page)
   await expect(q).toBeVisible()
   const id = await q.getAttribute('data-item-id')
+  // Ruling R32: answers within 400 ms of a question appearing are ignored as double-taps; read first, like a student.
+  await page.waitForTimeout(450)
   const choices = page.locator('[data-choice]')
   if (await choices.count()) await choices.first().click()
   else {
