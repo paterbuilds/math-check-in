@@ -24,7 +24,8 @@ export interface Profile {
   flags: Flag[]
   baselineAt: number | null
   lastExportAt: number | null
-  pending: { item: Item; sessionId: string } | null
+  /** The next question, saved before it is shown. context is the engine's step context (absent = 'diagnostic'). */
+  pending: { item: Item; sessionId: string; context?: Response['context'] } | null
 }
 
 export interface Repo {

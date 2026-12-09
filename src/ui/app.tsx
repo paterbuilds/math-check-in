@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { recordResponse, skillStatuses } from '../domain/engine/engine'
+import { registerAllTemplates } from '../domain/items'
+import { zones } from '../domain/profile/derive'
+import { SKILLS } from '../domain/skillmap'
+import type { Response, StrandId } from '../domain/types'
+import { hashPin, openDb } from '../storage/db'
+import type { Profile, Repo } from '../storage/db'
+import { speak, speechAvailable } from './speech'
+import { Progress } from './student/Progress'
+import { Question } from './student/Question'
+import { SessionEnd } from './student/SessionEnd'
+import { Setup } from './student/Setup'
+import { DEFAULT_SETTINGS, advance, buildResponse, chronological, engineState, newId, responseId, sessionDots, sessionOver } from './student/session'
+
+type Screen = 'loading' | 'setup' | 'home' | 'question' | 'break' | 'end' | 'progress' | 'teacher'
+
+interface Props { repo?: Repo }
+
+const strandOf = (r: Response): StrandId => SKILLS.find(s => s.id === r.item.skillId)?.strand ?? 'numberSense'
+const seenKey = (p: Profile): string => `progress-seen:${p.studentId}`
+
+/** Settings → body classes (text-large, text-xl, font-dyslexia, contrast-high, reduced-motion). */
+function applyBodyClasses(p: Profile | null): void {
+  const s = p?.settings
+  const want: Record<string, boolean> = {
+    'text-large': s?.textSize === 'large', 'text-xl': s?.textSize === 'xl', 'font-dyslexia': s?.font === 'dyslexia',
+    'contrast-high': s?.contrast === 'high', 'reduced-motion': !!s?.reducedMotion,
+  }
+  for (const [c, on] of Object.entries(want)) document.body.classList.toggle(c, on)
+}
+
+export function App({ repo: given }: Props) {
+  const [repo, setRepo] = useState<Repo | null>(null)
+  const [screen, setScreen] = useState<Screen>('loading')
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [responses, setResponses] = useState<Response[]>([])
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [speechOff, setSpeechOff] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [newlyCanDo, setNewlyCanDo] = useState<Set<string>>(new Set())
+  const busyRef = useRef(false)
+  const session = useRef({ id: '', startedAt: 0, lastBreakAt: 0 })
+  const shownAt = useRef(Date.now())
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        registerAllTemplates()
+        const r = given ?? (await openDb())
+        let p = await r.getProfile()
+        setRepo(r)
+        if (!p) { setScreen('setup'); return }
+        // Ruling R13: record whether this device can speak, so the engine skips speech formats without voices.
+        const avail = await speechAvailable()
+        if (p.settings.speechAvailable !== avail) { p = { ...p, settings: { ...p.settings, speechAvailable: avail } }; await r.saveProfile(p) }
+        const rs = chronological(await r.responses())
+        setResponses(rs)
+        if (p.pending) {
+          // Resume on exactly the saved question; never regenerate it. The same sitting continues if its last answer
+          // is recent; otherwise (e.g. the next day) a new sitting starts on that same question.
+          const now = Date.now()
+          const mine = rs.filter(x => x.sessionId === p!.pending!.sessionId).map(x => x.at)
+          if (mine.length && now - Math.max(...mine) < p.settings.sessionMinutes * 60_000) {
+            session.current = { id: p.pending.sessionId, startedAt: Math.min(...mine), lastBreakAt: Math.min(...mine) }
+          } else {
+            session.current = { id: newId(), startedAt: now, lastBreakAt: now }
+            p = { ...p, pending: { ...p.pending, sessionId: session.current.id } }
+            await r.saveProfile(p)
+          }
+          setProfile(p)
+          setScreen('question')
+          return
+        }
+        setProfile(p)
+        setScreen('home')
+      } catch {
+        setLoadError(true)
+      }
+    })()
+  }, [])
+
+  useEffect(() => applyBodyClasses(profile), [profile?.settings])
+  useEffect(() => { if (screen === 'question') shownAt.current = Date.now() }, [screen, profile?.pending?.item.id])
+
+  const thisSession = responses.filter(r => r.sessionId === session.current.id)
+  const tower = thisSession.map(strandOf)
+
+  async function createProfile(name: string, pin: string): Promise<void> {
+    const p: Profile = {
+      schema: 1, studentId: newId(), name, createdAt: Date.now(), pinHash: await hashPin(pin),
+      settings: { ...DEFAULT_SETTINGS, speechAvailable: await speechAvailable() },
+      learningNow: [], manualZones: {}, slipped: [], notes: [], teacherChecks: [], queue: [], flags: [],
+      baselineAt: null, lastExportAt: null, pending: null,
+    }
+    await repo!.saveProfile(p)
+    setProfile(p)
+    setScreen('home')
+  }
+
+  async function startSession(): Promise<void> {
+    if (!repo || !profile || busyRef.current) return
+    const now = Date.now()
+    session.current = { id: newId(), startedAt: now, lastBreakAt: now }
+    const p = profile.pending
+      ? { ...profile, pending: { ...profile.pending, sessionId: session.current.id } }
+      : advance(profile, engineState(profile, responses, now), session.current.id)
+    await repo.saveProfile(p)
+    setProfile(p)
+    setScreen(p.pending ? 'question' : 'end')
+  }
+
+  async function answer(givenAnswer: string | null): Promise<void> {
+    // Double-tap guard: the ref flips before any await, so a second tap in the same frame is ignored.
+    if (busyRef.current || !repo || !profile?.pending) return
+    busyRef.current = true
+    setBusy(true)
+    setSaveError(false)
+    try {
+      const { item, context = 'diagnostic' } = profile.pending
+      const at = Date.now()
+      const r = buildResponse(item, context, givenAnswer, Math.max(0, at - shownAt.current), at, session.current.id, responseId(responses.length))
+      await repo.addResponse(r) // also clears the stored pending, atomically
+      const state = recordResponse(engineState(profile, responses, at), r)
+      const next = advance(profile, state, session.current.id)
+      await repo.saveProfile(next) // the next question is saved before it is shown
+      setResponses(state.responses)
+      setProfile(next)
+      const answered = state.responses.filter(x => x.sessionId === session.current.id).length
+      const breakMs = (next.settings.breakEveryMinutes ?? 0) * 60_000
+      if (!next.pending || sessionOver(answered, session.current.startedAt, at, next.settings)) setScreen('end')
+      else if (breakMs > 0 && at - session.current.lastBreakAt >= breakMs) { session.current.lastBreakAt = at; setScreen('break') }
+    } catch {
+      setSaveError(true)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
+  function progressZones(p: Profile) {
+    const st = skillStatuses(engineState(p, responses, Date.now()))
+    return { st, z: zones(st, p.learningNow, p.manualZones) }
+  }
+
+  /** Skills that reached Can do since the last progress view snap in (none on the very first view). */
+  function openProgress(p: Profile): void {
+    const { z } = progressZones(p)
+    const canDo = Object.keys(z).filter(id => z[id] === 'canDo')
+    let seen: string[] | null = null
+    try { seen = JSON.parse(localStorage.getItem(seenKey(p)) ?? 'null') as string[] | null } catch { /* treat as first view */ }
+    setNewlyCanDo(new Set(seen ? canDo.filter(id => !seen!.includes(id)) : []))
+    try { localStorage.setItem(seenKey(p), JSON.stringify(canDo)) } catch { /* storage unavailable: no animation next time */ }
+    setScreen('progress')
+  }
+
+  async function speakText(text: string): Promise<void> {
+    if ((await speak(text)) === 'unavailable') setSpeechOff(true)
+  }
+
+  if (loadError) return <main class="center"><h1>This app couldn’t open its saved data.</h1><p>Ask your teacher for help.</p></main>
+  if (screen === 'loading' || !repo) return <main class="center" aria-busy="true"><p>Loading…</p></main>
+  if (screen === 'setup' || !profile) return <Setup onSave={createProfile} />
+
+  switch (screen) {
+    case 'question':
+      return profile.pending
+        ? <Question item={profile.pending.item} settings={profile.settings} busy={busy} tower={tower} speechUnavailable={speechOff}
+            saveError={saveError} onSpeak={t => void speakText(t)} onAnswer={g => void answer(g)} onStop={() => setScreen('end')} />
+        : <main class="center"><p>Loading…</p></main>
+    case 'break':
+      return (
+        <main class="center break">
+          <h1>Time for a short break.</h1>
+          <p>Stand up, stretch, or get some water. Come back when you’re ready.</p>
+          <button type="button" class="primary" onClick={() => setScreen('question')}>Keep going</button>
+        </main>
+      )
+    case 'end': {
+      const st = skillStatuses(engineState(profile, responses, Date.now()))
+      return (
+        <SessionEnd tower={tower} mastered={SKILLS.filter(s => st.get(s.id) === 'mastered').map(s => s.id)}
+          dots={sessionDots(responses, session.current.id, !profile.pending)} finished={!profile.pending}
+          reducedMotion={profile.settings.reducedMotion} onDone={() => setScreen('home')} />
+      )
+    }
+    case 'progress': {
+      const { z, st } = progressZones(profile)
+      const canDo = Object.keys(z).filter(id => z[id] === 'canDo')
+      return <Progress zones={z} assumed={new Set(canDo.filter(id => st.get(id) === 'assumed'))} newlyCanDo={newlyCanDo}
+        reducedMotion={profile.settings.reducedMotion} onBack={() => setScreen('home')} />
+    }
+    case 'teacher':
+      return (
+        <main class="center">
+          <h1>Teacher mode</h1>
+          <p>Teacher mode is coming in the next update.</p>
+          <button type="button" class="secondary" onClick={() => setScreen('home')}>Back</button>
+        </main>
+      )
+    default:
+      return (
+        <main class="center home">
+          <h1>Welcome, {profile.name}.</h1>
+          <p>Answer what you can. If you haven’t learned something yet, that’s fine. Tap “I don’t know this yet” and move on.</p>
+          <button type="button" class="primary big" onClick={() => void startSession()}>Start</button>
+          <button type="button" class="secondary" onClick={() => openProgress(profile)}>My progress</button>
+          <button type="button" class="teacher-link" onClick={() => setScreen('teacher')}>Teacher</button>
+        </main>
+      )
+  }
+}

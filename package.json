@@ -11,15 +11,19 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.1",
     "idb": "^8.0.4",
     "preact": "^11.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.6",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
+    "jsdom": "^31.0.1",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
