@@ -142,7 +142,7 @@ const THINGS: { thing: string; right: string; wrongs: string[] }[] = [
 const DIALS: { label: string; story: string; right: string; wrongs: string[]; min: number; max: number; step: number; labelEvery: number; values: [number, number] }[] = [
   { label: 'Bathroom scale', story: 'A man steps on a bathroom scale.', right: 'pounds', wrongs: ['ounces', 'tons', 'feet'], min: 0, max: 300, step: 10, labelEvery: 50, values: [11, 25] },
   { label: 'Kitchen scale', story: 'A bag of flour sits on a kitchen scale.', right: 'grams', wrongs: ['kilograms', 'tons', 'liters'], min: 0, max: 1000, step: 50, labelEvery: 200, values: [2, 18] },
-  { label: 'Speedometer', story: 'A car drives down a city street.', right: 'miles per hour', wrongs: ['feet per hour', 'miles per minute', 'gallons per hour'], min: 0, max: 100, step: 5, labelEvery: 20, values: [5, 14] },
+  { label: 'Speedometer', story: 'A car drives down a city street.', right: 'miles per hour', wrongs: ['feet per hour', 'miles per minute', 'gallons per hour'], min: 0, max: 100, step: 5, labelEvery: 20, values: [5, 9] },
 ]
 
 const unitChoiceId = (u: string): string => `u-${u.replace(/\s+/g, '-')}`
@@ -231,14 +231,18 @@ const customarySpot: ItemTemplate = {
       factors.forEach((f, i) => {
         const k = i + 1
         let shownF = f
+        let times = down
         let result = down ? at * f : at / f
         if (k === bad) {
-          if (rng.next() < 0.7) shownF = rng.pick(f === 60 ? [100] : WRONG_FACTORS[f])
-          result = down ? at * shownF : at / shownF
-          if (shownF === f) result += rng.pick(down ? [f, -f] : [1, -1])
+          // A wrong factor (half the time), × and ÷ swapped (a quarter), or a times/divide slip (a quarter).
+          const kind = rng.next()
+          if (kind < 0.5) shownF = rng.pick(f === 60 ? [100] : WRONG_FACTORS[f])
+          else if (kind < 0.75) times = !down
+          result = times ? at * shownF : at / shownF
+          if (kind >= 0.75) result += rng.pick(down ? [f, -f] : [1, -1])
         }
         if (!Number.isInteger(result) || result <= 0) ok = false
-        lines.push(`${k}. ${qty(W(at), names(units[i]))} = ${formatNumber(at)} ${down ? '×' : '÷'} ${shownF} ${names(units[k])[1]} = ${qty(W(result), names(units[k]))}`)
+        lines.push(`${k}. ${qty(W(at), names(units[i]))} = ${formatNumber(at)} ${times ? '×' : '÷'} ${shownF} ${names(units[k])[1]} = ${qty(W(result), names(units[k]))}`)
         at = result
       })
       if (!ok) continue
@@ -275,7 +279,12 @@ const metricSymbolic: ItemTemplate = {
     if (rng.next() < 0.6) return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'number', value: answer } }
     // Off by a power of ten (placeValue); the conversion done the wrong way round, when that is a whole number.
     const inverted = invertedConversion(W(amount), c.factor, toSmall)
-    const wrongs: Wrong[] = [...powerOfTenOff(answer), ...(isWhole(inverted.value) ? [{ value: inverted.value.whole, error: inverted.error }] : [])]
+    // Ruling R16: when the reversed conversion and a power-of-ten slip give the same number (mm ↔ cm), it is tagged unitConversion.
+    const invertedWhole = isWhole(inverted.value) ? inverted.value.whole : null
+    const wrongs: Wrong[] = [
+      ...(invertedWhole !== null ? [{ value: invertedWhole, error: inverted.error }] : []),
+      ...powerOfTenOff(answer).filter(w => w.value !== invertedWhole),
+    ]
     return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices) }
   },
   solve: item => {

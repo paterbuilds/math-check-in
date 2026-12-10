@@ -7,7 +7,7 @@ import { speakMath } from '../../../src/domain/speakMath'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import type { ItemTemplate } from '../../../src/domain/items/generator'
 import { registerAllTemplates, registerMeasurement } from '../../../src/domain/items'
-import { CUSTOMARY, customaryWrongs, hundredMinutes, invertedConversion, powerOfTenOff, wrongFactor } from '../../../src/domain/items/units'
+import { CUSTOMARY, METRIC, customaryWrongs, hundredMinutes, invertedConversion, powerOfTenOff, wrongFactor } from '../../../src/domain/items/units'
 import type { Frac, Item } from '../../../src/domain/types'
 
 registerAllTemplates()
@@ -296,6 +296,56 @@ describe('units questions', () => {
       const lastUnit = /([a-z]+)$/.exec(lines[lines.length - 1])![1]
       expect(CUSTOMARY.some(c => [c.small, c.big].some(n => n.includes(asked) && n.includes(lastUnit))), it.prompt).toBe(true)
     }
+  })
+})
+
+describe('fix round 1', () => {
+  test('Ruling R16: a wrong metric choice equal to the reversed conversion is tagged unitConversion', () => {
+    const t = templatesFor('units-metric').find(x => x.format === 'symbolic')!
+    let seen = 0
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      if (!it.choices) continue
+      const m = /^Change ([\d,]+) ([a-z]+) to ([a-z]+)\.$/.exec(it.prompt)!
+      const amount = Number(m[1].replace(/,/g, ''))
+      const c = METRIC.find(x => (x.big.includes(m[2]) && x.small.includes(m[3])) || (x.small.includes(m[2]) && x.big.includes(m[3])))!
+      const toSmall = c.big.includes(m[2])
+      const reversed = toSmall ? amount / c.factor : amount * c.factor
+      const hit = it.choices.find(x => Number(x.label.replace(/,/g, '')) === reversed)
+      if (hit) { seen++; expect(hit.error, it.prompt).toBe('unitConversion') }
+    }
+    expect(seen).toBeGreaterThan(20)
+  })
+  test('whole-number choice labels of 1,000 or more have thousands commas', () => {
+    let big = 0
+    for (const t of allTemplates) for (let seed = 1; seed <= 300; seed++) for (const c of build(t, seed).choices ?? []) {
+      const m = /^[\d,]+$/.exec(c.label)
+      if (!m) continue
+      const n = Number(c.label.replace(/,/g, ''))
+      if (n >= 1000) { big++; expect(c.label, t.id).toMatch(/^\d{1,3}(,\d{3})+$/) }
+    }
+    expect(big).toBeGreaterThan(20)
+  })
+  test('the city-street speedometer reads 45 or less', () => {
+    const t = templatesFor('units-choose').find(x => x.format === 'visual')!
+    for (let seed = 1; seed <= 300; seed++) {
+      const v = build(t, seed).visual
+      if (v?.kind === 'gauge' && v.label === 'Speedometer') expect(v.value).toBeLessThanOrEqual(45)
+    }
+  })
+  test('a customary worked conversion sometimes swaps × and ÷, and that line is the mistake', () => {
+    const t = templatesFor('units-customary').find(x => x.format === 'spotMistake')!
+    let swaps = 0
+    for (let seed = 1; seed <= 300; seed++) {
+      const it = build(t, seed)
+      if (it.visual?.kind !== 'worked' || it.answer.kind !== 'choice') throw new Error('expected worked lines')
+      for (const line of it.visual.lines) {
+        const m = /^(\d+)\. [\d,]+ ([a-z]+) = [\d,]+ ([×÷]) \d+ [a-z]+ = [\d,]+ ([a-z]+)$/.exec(line)!
+        const toSmall = CUSTOMARY.some(c => c.big.includes(m[2]) && c.small.includes(m[4]))
+        if ((m[3] === '×') !== toSmall) { swaps++; expect(`line${m[1]}`, it.visual.lines.join(' | ')).toBe(it.answer.choiceId) }
+      }
+    }
+    expect(swaps).toBeGreaterThan(10)
   })
 })
 

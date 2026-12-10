@@ -33,8 +33,6 @@ const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u =>
 const skillOf = (id: string) => SKILLS.find(s => s.id === id)!
 const isFraction = (i: Item): boolean => skillOf(i.skillId).strand === 'fractions'
 const STAGE1_UNITS = ALL_UNITS.filter(u => ['numberSense', 'wholeOps'].includes(skillOf(u.split('#')[0]).strand))
-/** Measurement skills built on frac-meaning: a student who masters them gets frac-meaning assumed, not asked. */
-const ABOVE_FRAC_MEANING = ['read-ruler', 'read-scale-gauge']
 const FRACTION_UNITS = ALL_UNITS.filter(u => skillOf(u.split('#')[0]).strand === 'fractions')
 
 type Student = (item: Item, context: Response['context'], at: number) => Response
@@ -298,7 +296,36 @@ const strandFinishedAt = (responses: Response[], i: number, id: string): boolean
   return openUnit(skillOf(id).strand, analyze({ responses: prefix, settings: SETTINGS, flaggedTemplates: [], now: prefix.length ? prefix[i - 1].at : T0 })) === null
 }
 
+/** Fails place-value (so compare-order is never tested) and frac-equivalent. */
+const R8_STUDENT_UNITS = (): Set<string> => allBut('place-value', 'frac-equivalent')
+/** Fails the multiplication and division facts and everything built on them, and every fraction skill but frac-meaning. */
+const mulFactsStudent = (): Set<string> => allBut('mul-facts', 'div-facts', 'order-of-ops',
+  ...ALL_UNITS.filter(u => u.startsWith('mul-multidigit#') || u.startsWith('div-long#')),
+  ...FRACTION_UNITS.filter(u => u !== 'frac-meaning'))
+
 describe('cross-strand gating and fraction spot-checks', () => {
+  const R8_STUDENT = R8_STUDENT_UNITS()
+
+  test('Ruling R15: read-ruler and read-scale-gauge wait while frac-meaning is unresolved and its own other-strand prerequisites are unfinished', () => {
+    for (const id of ['read-ruler', 'read-scale-gauge']) expect(otherStrandPrereqs(id)).toContain('frac-meaning')
+    for (const [knows, seed] of [[R8_STUDENT, 151], [mulFactsStudent(), 121]] as const) {
+      const rs = run(simStudent(knows, 0.05, seed)).state.responses
+      let served = 0
+      rs.forEach((x, i) => {
+        if (x.item.skillId !== 'read-ruler' && x.item.skillId !== 'read-scale-gauge') return
+        served++
+        const before = rs.slice(0, i)
+        if (resolvedIn(before, 'frac-meaning')) return
+        // frac-meaning unresolved: its fractions strand may only count as finished when its own prerequisites are settled.
+        for (const p of otherStrandPrereqs('frac-meaning')) {
+          const ok = resolvedIn(before, p) || strandFinishedAt(rs, i, p)
+          expect([seed, x.item.skillId, i, p, ok]).toEqual([seed, x.item.skillId, i, p, true])
+        }
+      })
+      expect(served, `seed ${seed}`).toBeGreaterThan(0)
+    }
+  })
+
   test('fresh student: no frac-equivalent item before mul-facts is resolved, no frac-meaning item before div-facts and compare-order are resolved', () => {
     expect(otherStrandPrereqs('frac-equivalent')).toEqual(['mul-facts'])
     expect(otherStrandPrereqs('frac-meaning')).toEqual(['compare-order', 'div-facts'])
@@ -327,8 +354,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
   })
 
   test('student failing place-value (compare-order never tested) gets frac-meaning once Number sense is finished (Ruling R8)', () => {
-    // Not the instrument skills either: mastering read-ruler or read-scale-gauge would make frac-meaning assumed, so it would never be asked.
-    const r = run(simStudent(allBut('place-value', 'frac-equivalent', ...ABOVE_FRAC_MEANING), 0.05, 151))
+    const r = run(simStudent(R8_STUDENT, 0.05, 151))
     expect(r.finished).toBe(true)
     const rs = r.state.responses
     const st = statuses(r.state)
@@ -351,10 +377,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
   })
 
   test('student failing mul-facts still reaches fractions once mul-facts is resolved notYet, starting at frac-equivalent and stepping down', () => {
-    const knows = allBut('mul-facts', 'div-facts', 'order-of-ops',
-      ...ALL_UNITS.filter(u => u.startsWith('mul-multidigit#') || u.startsWith('div-long#')),
-      ...FRACTION_UNITS.filter(u => u !== 'frac-meaning'), ...ABOVE_FRAC_MEANING)
-    const r = run(simStudent(knows, 0.05, 121))
+    const r = run(simStudent(mulFactsStudent(), 0.05, 121))
     const rs = r.state.responses
     const st = statuses(r.state)
     expect(st.get('mul-facts')?.status).toBe('notYet')

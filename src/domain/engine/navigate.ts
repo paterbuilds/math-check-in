@@ -40,8 +40,9 @@ export function skillDone(skillId: string, a: Analysis): boolean {
 /**
  * Spec §7.3 per-skill gating: every measurable prerequisite in another strand is mastered, assumed or done (not yet and
  * capped not sure count), so a skill waits until the skills it builds on elsewhere are known, but is never blocked by weak ones.
- * Ruling R8: a prerequisite also counts as ready when its own strand has no open unit left (that strand's diagnostic is
- * finished, so the prerequisite can never be resolved — e.g. compare-order untested because place-value came out not yet).
+ * Ruling R8: a prerequisite also counts as ready when its own strand is finished (the prerequisite can never be resolved —
+ * e.g. compare-order untested because place-value came out not yet). Ruling R15: finished means no open unit AND no unit
+ * held back by an unready cross-strand prerequisite; a strand that is only waiting (fractions on div-facts) is not finished.
  */
 export function crossStrandReady(skillId: string, a: Analysis): boolean {
   return ready(skillId, a, [])
@@ -72,7 +73,10 @@ function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[
   if (!memo) finishedMemo.set(a, (memo = new Map()))
   const key = `${strand}|${[...stack].sort().join(',')}`
   let done = memo.get(key)
-  if (done === undefined) memo.set(key, (done = openUnitIn(strand, a, stack) === null))
+  if (done === undefined) {
+    const r = walkStrand(strand, a, stack)
+    memo.set(key, (done = r.unit === null && !r.blocked))
+  }
   return done
 }
 
@@ -89,10 +93,20 @@ export function openUnit(strand: StrandId, a: Analysis): Unit | null {
 }
 
 function openUnitIn(strand: StrandId, a: Analysis, stack: readonly StrandId[]): Unit | null {
+  return walkStrand(strand, a, stack).unit
+}
+
+/**
+ * The strand walk. `blocked`: the walk or sweep reached a skill of this strand that it could not enter only because a
+ * cross-strand prerequisite is not ready yet (Ruling R15: such a strand is waiting, not finished).
+ */
+function walkStrand(strand: StrandId, a: Analysis, stack: readonly StrandId[]): { unit: Unit | null; blocked: boolean } {
   const visited = new Set<string>()
+  let blocked = false
   const explore = (id: string, rescue: boolean): Unit | null => {
     const s = GRAPH.get(id)
-    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || !ready(id, a, stack)) return null
+    if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly) return null
+    if (!ready(id, a, stack)) { blocked = true; return null }
     if (a.skipped.has(id) && !rescue) return null
     visited.add(id)
     const nav = navState(id, a)
@@ -107,7 +121,7 @@ function openUnitIn(strand: StrandId, a: Analysis, stack: readonly StrandId[]): 
   }
   for (const entry of STRANDS.find(s => s.id === strand)!.entrySkillIds) {
     const first = explore(entry, false)
-    if (first) return first
+    if (first) return { unit: first, blocked }
   }
   for (const id of GRAPH.topo()) {
     const s = GRAPH.get(id)
@@ -115,10 +129,10 @@ function openUnitIn(strand: StrandId, a: Analysis, stack: readonly StrandId[]): 
     const solidBelow = s.prereqs.every(p => a.skills.get(p) === 'mastered' || a.skills.get(p) === 'assumed')
     if (a.diagTested.has(id) || a.reopened.has(id) || (a.skills.get(id) === 'untested' && solidBelow)) {
       const u = explore(id, false)
-      if (u) return u
+      if (u) return { unit: u, blocked }
     }
   }
-  return null
+  return { unit: null, blocked }
 }
 
 /**

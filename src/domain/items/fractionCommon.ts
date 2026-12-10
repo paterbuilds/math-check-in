@@ -3,12 +3,16 @@ import type { Choice, ErrorType, Frac, Item, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { fracText, fracValueEq, mulF, toImproper, toMixed } from '../fractions'
 import { speakMath } from '../speakMath'
+import { formatNumber } from './distractors'
 import type { ChoiceCount } from './generator'
 import type { Made } from './wholeOpsCommon'
 
 export interface FracWrong { value: Frac; error: ErrorType }
 
 export const fracChoiceId = (f: Frac): string => `f${f.whole}-${f.num}-${f.den}`
+
+/** Choice label: fracText, but a whole number gets thousands commas ("5,184"). */
+export const fracLabel = (f: Frac): string => (f.num === 0 ? formatNumber(f.whole) : fracText(f))
 
 const top = (f: Frac): number => f.whole * f.den + f.num
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
@@ -21,7 +25,7 @@ export function coprimeNum(rng: Rng, d: number): number {
 /**
  * n choices: the correct fraction plus n-1 wrong ones. Wrongs equal in value to the correct one or to each other
  * are dropped; if too few remain, near misses (one more or less on top, same shape) tagged 'unknown' fill the rest.
- * Labels are fracText; order is shuffled.
+ * Labels are fracLabel; order is shuffled.
  */
 export function buildFracChoices(rng: Rng, correct: Frac, wrongs: FracWrong[], n: ChoiceCount): Choice[] {
   const used: Frac[] = [correct]
@@ -44,8 +48,8 @@ export function buildFracChoices(rng: Rng, correct: Frac, wrongs: FracWrong[], n
     }
   }
   const all: Choice[] = [
-    { id: fracChoiceId(correct), label: fracText(correct) },
-    ...picked.map(w => ({ id: fracChoiceId(w.value), label: fracText(w.value), error: w.error })),
+    { id: fracChoiceId(correct), label: fracLabel(correct) },
+    ...picked.map(w => ({ id: fracChoiceId(w.value), label: fracLabel(w.value), error: w.error })),
   ]
   return rng.shuffle(all)
 }
@@ -58,7 +62,7 @@ export function fracChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'>
 
 /** Id of the choice whose label is a fraction equal in value to v. */
 export function choiceWithValue(item: Item, v: Frac): string {
-  const c = item.choices!.find(x => { const p = parseFraction(x.label); return p !== null && fracValueEq(p, v) })
+  const c = item.choices!.find(x => { const p = parseFraction(x.label.replace(/,/g, '')); return p !== null && fracValueEq(p, v) })
   if (!c) throw new Error(`no choice worth ${fracText(v)} in ${item.id}`)
   return c.id
 }
