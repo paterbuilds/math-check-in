@@ -258,7 +258,7 @@ describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
 
   test('Stage 2 fixture: every unit keeps its status except oneMissNotYet units, which become unsure', async () => {
     const { profile, responses } = await imported()
-    const got = Object.fromEntries([...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status]))
+    const got = Object.fromEntries([...statuses(engineState(profile, responses, now))].filter(([k]) => !k.startsWith('dec-')).map(([k, v]) => [k, v.status])) // TEMP until Stage 3 Task 6: Stage 3 skills are absent from the fixture
     const want = { ...expectedStatuses }
     for (const u of oneMissNotYet) {
       expect([u, expectedStatuses[u], missesOf(responses, u)]).toEqual([u, 'notYet', 1])
