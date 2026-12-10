@@ -46,8 +46,14 @@ export type VisualSpec =
   /** mark = tick index from 0. */
   | { kind: 'fractionLine'; max: 1 | 2 | 3; parts: number; mark: number }
   | { kind: 'clock'; hours: number; minutes: number }
+  /** mark = tick index from 0 (0 < mark < units × ticksPerUnit). */
   | { kind: 'ruler'; unit: 'in' | 'cm'; units: number; ticksPerUnit: 2 | 4 | 8 | 10; mark: number }
+  /**
+   * value is on a tick: (value − min) / step is whole. unit '' = an unlabelled dial (units-choose asks for the unit).
+   * unit 'tank' = a gas gauge from 0 (E) to 1 (F) in steps of 1/4 or 1/8 (exact in floating point), labelled E, 1/2, F.
+   */
   | { kind: 'gauge'; label: string; min: number; max: number; step: number; labelEvery: number; value: number; unit: string }
+  /** level = tick index from the bottom (0 < level < cups × ticksPerCup); the water is level / ticksPerCup cups. */
   | { kind: 'measuringCup'; cups: number; ticksPerCup: 2 | 3 | 4; level: number }
   /** Values in cents. */
   | { kind: 'money'; bills: number[]; coins: number[] }

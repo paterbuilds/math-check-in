@@ -1,25 +1,27 @@
 import { describe, expect, test } from 'vitest'
-import { isCorrect, parseMoney, parseTime } from '../../../src/domain/answers'
+import { isCorrect, parseFraction, parseMoney, parseTime } from '../../../src/domain/answers'
+import { fracValueEq } from '../../../src/domain/fractions'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { speakMath } from '../../../src/domain/speakMath'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import type { ItemTemplate } from '../../../src/domain/items/generator'
 import { registerAllTemplates, registerMeasurement } from '../../../src/domain/items'
-import type { Item } from '../../../src/domain/types'
+import { CUSTOMARY, customaryWrongs, hundredMinutes, invertedConversion, powerOfTenOff, wrongFactor } from '../../../src/domain/items/units'
+import type { Frac, Item } from '../../../src/domain/types'
 
 registerAllTemplates()
 
-/** Task 10 covers these four skills' non-word formats; Task 11 adds the units and instrument skills. */
-const TASK10_SKILLS = ['time-read', 'time-elapsed', 'money-count', 'money-change']
-const skills = SKILLS.filter(s => TASK10_SKILLS.includes(s.id))
+/** Tasks 10 and 11 cover every measurement skill's non-word formats (Task 12 adds the word problems). */
+const MEASUREMENT_SKILLS = ['time-read', 'time-elapsed', 'money-count', 'money-change', 'units-choose', 'units-customary', 'units-metric', 'read-ruler', 'read-scale-gauge']
+const skills = SKILLS.filter(s => MEASUREMENT_SKILLS.includes(s.id))
 const allTemplates: ItemTemplate[] = SKILLS.filter(s => s.strand === 'measurement').flatMap(s => templatesFor(s.id))
 const build = (t: ItemTemplate, seed: number): Item => instantiate(t, createRng(seed), seed, ((seed % 3) + 2) as 2 | 3 | 4)
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 
 describe('registration and coverage', () => {
-  test('time and money skills have templates for every declared non-word format, and only declared formats', () => {
-    expect(skills.map(s => s.id)).toEqual(TASK10_SKILLS)
+  test('every measurement skill has templates for every declared non-word format, and only declared formats', () => {
+    expect(skills.map(s => s.id)).toEqual(MEASUREMENT_SKILLS)
     for (const s of skills) {
       for (const fmt of s.formats.filter(x => x !== 'word')) expect(templatesFor(s.id).some(t => t.format === fmt), `${s.id}/${fmt}`).toBe(true)
     }
@@ -68,6 +70,16 @@ describe.each(allTemplates.map(t => [t.id, t] as const))('template %s', (_id, t)
         else expect(a.hours * 60 + a.minutes, where).toBeGreaterThan(0)
         expect(a.minutes, where).toBeLessThanOrEqual(59)
         const wrongItem: Item = { ...it, answer: { ...a, minutes: (a.minutes + 1) % 60 } }
+        expect(isCorrect(wrongItem, t.solve(wrongItem))).toBe(false)
+      } else if (it.answer.kind === 'number') {
+        expect(Number.isInteger(it.answer.value) && it.answer.value > 0, where).toBe(true)
+        const wrongItem: Item = { ...it, answer: { kind: 'number', value: it.answer.value + 1 } }
+        expect(isCorrect(wrongItem, t.solve(wrongItem))).toBe(false)
+      } else if (it.answer.kind === 'fraction') {
+        const v = it.answer.value
+        expect(v.num, where).toBeGreaterThan(0)
+        expect(v.num, where).toBeLessThan(v.den)
+        const wrongItem: Item = { ...it, answer: { kind: 'fraction', value: { ...v, num: v.num + 1 } } }
         expect(isCorrect(wrongItem, t.solve(wrongItem))).toBe(false)
       } else throw new Error(`unexpected answer kind ${it.answer.kind}`)
     }
@@ -198,6 +210,169 @@ describe('money questions', () => {
       expect(`line${lines.indexOf(bad[0]) + 1}`).toBe(it.answer.choiceId)
       // The count ends at the payment.
       expect(at, lines.join(' | ')).toBe(parseMoney(/to the (\$[\d.]+) paid/.exec(it.prompt)![1]))
+    }
+  })
+})
+
+const W = (whole: number): Frac => ({ whole, num: 0, den: 1 })
+/** The value the correct answer stands for: a typed number or fraction, or the correct choice's label. */
+function answerValue(it: Item): Frac {
+  const a = it.answer
+  if (a.kind === 'number') return W(a.value)
+  if (a.kind === 'fraction') return a.value
+  if (a.kind === 'choice') return parseFraction(it.choices!.find(c => c.id === a.choiceId)!.label.replace(/,/g, ''))!
+  throw new Error(`unexpected answer kind ${a.kind}`)
+}
+
+describe('units questions', () => {
+  test('no metric answer is a decimal', () => {
+    for (const t of templatesFor('units-metric')) for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      const where = `${it.id}: ${it.prompt}`
+      expect(it.prompt, where).not.toMatch(/\d\.\d|\//)
+      if (it.answer.kind === 'number') expect(Number.isInteger(it.answer.value), where).toBe(true)
+      else expect(it.answer.kind, where).toBe('choice')
+      for (const c of it.choices ?? []) if (it.visual?.kind !== 'worked') expect(c.label, where).toMatch(/^\d{1,3}(,\d{3})*$/)
+      if (it.visual?.kind === 'worked') for (const l of it.visual.lines) expect(l, where).not.toMatch(/\d\.\d|\//)
+    }
+  })
+  test('customary conversions give whole and fraction answers, both ways', () => {
+    const t = templatesFor('units-customary').find(x => x.format === 'symbolic')!
+    const items = Array.from({ length: 300 }, (_, i) => build(t, i + 1))
+    const values = items.map(answerValue)
+    expect(values.some(v => v.num === 0)).toBe(true)
+    expect(values.some(v => v.num > 0 && v.whole > 0)).toBe(true)
+    expect(values.some(v => v.num > 0 && v.whole === 0)).toBe(true)
+    expect(items.some(i => /^Change 18 inches to feet\.$/.test(i.prompt) || /inches to feet/.test(i.prompt))).toBe(true)
+    expect(items.some(i => /feet to inches/.test(i.prompt))).toBe(true)
+    for (const c of CUSTOMARY) expect(items.some(i => i.prompt.includes(c.big[1]) || i.prompt.includes(c.big[0])), c.big[0]).toBe(true)
+  })
+  test('every unitConversion distractor differs from the correct answer', () => {
+    const conv = (a: Frac, f: number, toSmall: boolean): Frac => {
+      const n = (a.whole * a.den + a.num) * (toSmall ? f : 1), d = a.den * (toSmall ? 1 : f)
+      return { whole: 0, num: n, den: d }
+    }
+    for (const c of CUSTOMARY) for (const toSmall of [true, false]) for (let n = 1; n <= 40; n++) for (const den of [1, ...c.dens]) {
+      const amount: Frac = { whole: 0, num: n, den }
+      const right = conv(amount, c.factor, toSmall)
+      const wrongs = customaryWrongs(amount, c.factor, toSmall)
+      expect(wrongs.length).toBeGreaterThanOrEqual(2)
+      for (const w of wrongs) {
+        expect(w.error).toBe('unitConversion')
+        expect(fracValueEq(w.value, right), `${n}/${den} ${c.small[0]}/${c.big[0]} ${JSON.stringify(w.value)}`).toBe(false)
+      }
+    }
+    // The named slips: 100 minutes in an hour; 12 <-> 10 <-> 16 <-> 8; multiplied instead of divided.
+    expect(fracValueEq(hundredMinutes(W(3), true).value, W(300))).toBe(true)
+    expect(wrongFactor(W(2), 12, true).map(w => w.value.whole).sort()).toEqual([20, 32])
+    expect(wrongFactor(W(3), 16, true).map(w => w.value.whole).sort((a, b) => a - b)).toEqual([24, 30, 36])
+    expect(fracValueEq(invertedConversion(W(18), 12, false).value, W(216))).toBe(true)
+    expect(powerOfTenOff(3000).map(w => w.value).sort((a, b) => a - b)).toEqual([30, 300, 30000, 300000])
+    expect(powerOfTenOff(3000).every(w => w.error === 'placeValue')).toBe(true)
+    // In the generated items: some choices carry the tag, and none of them is the right answer.
+    let tagged = 0
+    for (const t of [...templatesFor('units-customary'), ...templatesFor('units-metric')]) for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      for (const c of it.choices ?? []) if (c.error === 'unitConversion') {
+        tagged++
+        expect(c.id, it.prompt).not.toBe(it.answer.kind === 'choice' ? it.answer.choiceId : '')
+        expect(fracValueEq(parseFraction(c.label.replace(/,/g, ''))!, answerValue(it)), it.prompt).toBe(false)
+      }
+    }
+    expect(tagged).toBeGreaterThan(100)
+  })
+  test('a customary worked conversion carries each line on from the one before, ending in the asked unit', () => {
+    const t = templatesFor('units-customary').find(x => x.format === 'spotMistake')!
+    for (let seed = 1; seed <= 300; seed++) {
+      const it = build(t, seed)
+      if (it.visual?.kind !== 'worked') throw new Error('expected worked lines')
+      const lines = it.visual.lines
+      expect(lines.length).toBeGreaterThanOrEqual(2)
+      for (let i = 1; i < lines.length; i++) {
+        const prevEnd = /= ([\d,]+) [a-z]+$/.exec(lines[i - 1])![1]
+        expect(lines[i], lines.join(' | ')).toMatch(new RegExp(`^\\d+\\. ${prevEnd} `))
+      }
+      const asked = /change [^ ]+ [a-z]+ to ([a-z]+)\./.exec(it.prompt)![1]
+      const lastUnit = /([a-z]+)$/.exec(lines[lines.length - 1])![1]
+      expect(CUSTOMARY.some(c => [c.small, c.big].some(n => n.includes(asked) && n.includes(lastUnit))), it.prompt).toBe(true)
+    }
+  })
+})
+
+describe('instrument questions', () => {
+  test('ruler mark is inside the drawn ruler and the answer equals mark / ticksPerUnit', () => {
+    const t = templatesFor('read-ruler').find(x => x.format === 'visual')!
+    const units = new Set<string>()
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      const v = it.visual
+      if (v?.kind !== 'ruler') throw new Error('expected a ruler')
+      units.add(v.unit)
+      expect(v.mark, it.id).toBeGreaterThan(0)
+      expect(v.mark, it.id).toBeLessThan(v.units * v.ticksPerUnit)
+      expect(v.unit === 'in' ? [2, 4, 8] : [10]).toContain(v.ticksPerUnit)
+      const expected: Frac = v.unit === 'cm' && /millimeters/.test(it.prompt) ? W(v.mark) : { whole: 0, num: v.mark, den: v.ticksPerUnit }
+      expect(fracValueEq(answerValue(it), expected), `${it.prompt} ${JSON.stringify(v)}`).toBe(true)
+      if (v.unit === 'cm') expect(it.answer.kind).toBe('number')
+    }
+    expect([...units].sort()).toEqual(['cm', 'in'])
+  })
+  test('inch readings are simplified fractions or mixed numbers; an unsimplified entry is accepted', () => {
+    const t = templatesFor('read-ruler').find(x => x.format === 'visual')!
+    let checked = 0
+    for (let seed = 1; seed <= 300; seed++) {
+      const it = build(t, seed)
+      if (it.answer.kind !== 'fraction' || it.visual?.kind !== 'ruler') continue
+      const v = it.answer.value
+      expect(v.num).toBeLessThan(v.den)
+      const g = (a: number, b: number): number => (b === 0 ? a : g(b, a % b))
+      expect(g(v.num, v.den)).toBe(1)
+      const raw = `${v.whole > 0 ? `${v.whole} ` : ''}${v.num * 2}/${v.den * 2}`
+      expect(isCorrect(it, raw), raw).toBe(true)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(50)
+  })
+  test('gauge value lies on a tick between min and max', () => {
+    let gauges = 0, cups = 0
+    for (const t of allTemplates) for (let seed = 1; seed <= 500; seed++) {
+      const v = build(t, seed).visual
+      if (v?.kind === 'gauge') {
+        gauges++
+        expect(v.value, JSON.stringify(v)).toBeGreaterThan(v.min)
+        expect(v.value, JSON.stringify(v)).toBeLessThan(v.max)
+        expect(Number.isInteger((v.value - v.min) / v.step), JSON.stringify(v)).toBe(true)
+        expect(Number.isInteger(v.labelEvery / v.step), JSON.stringify(v)).toBe(true)
+        expect(Number.isInteger((v.max - v.min) / v.step), JSON.stringify(v)).toBe(true)
+      } else if (v?.kind === 'measuringCup') {
+        cups++
+        expect(v.level).toBeGreaterThan(0)
+        expect(v.level).toBeLessThan(v.cups * v.ticksPerCup)
+      }
+    }
+    expect(gauges).toBeGreaterThan(100)
+    expect(cups).toBeGreaterThan(50)
+  })
+  test('thermometers and gram scales read whole units; gas gauges and measuring cups read fractions', () => {
+    const t = templatesFor('read-scale-gauge').find(x => x.format === 'visual')!
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 500; seed++) {
+      const it = build(t, seed)
+      const v = it.visual!
+      const value = answerValue(it)
+      const kind = v.kind === 'gauge' ? v.label : v.kind
+      seen.add(kind)
+      if (kind === 'Thermometer' || kind === 'Kitchen scale') expect(value.num, it.prompt).toBe(0)
+      else expect(value.num, `${kind} ${JSON.stringify(v)}`).toBeGreaterThan(0)
+    }
+    expect([...seen].sort()).toEqual(['Gas gauge', 'Kitchen scale', 'Thermometer', 'measuringCup'])
+  })
+  test('unit-choice dials leave the unit off the picture', () => {
+    const t = templatesFor('units-choose').find(x => x.format === 'visual')!
+    for (let seed = 1; seed <= 100; seed++) {
+      const v = build(t, seed).visual
+      expect(v?.kind).toBe('gauge')
+      if (v?.kind === 'gauge') expect(v.unit).toBe('')
     }
   })
 })
