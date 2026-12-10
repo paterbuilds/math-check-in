@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
 import type { Item } from '../../domain/types'
 import { FractionPad } from './FractionPad'
+import { MoneyPad } from './MoneyPad'
+import { TimeEntry } from './TimeEntry'
 import { WorkedLines } from './Visual'
 
 interface Props { item: Item; disabled: boolean; onAnswer: (given: string) => void }
@@ -9,7 +11,7 @@ interface Props { item: Item; disabled: boolean; onAnswer: (given: string) => vo
 export const picksLines = (item: Item): boolean =>
   item.visual?.kind === 'worked' && (item.choices ?? []).every(c => c.id.startsWith('line'))
 
-/** Big choice buttons, tappable worked lines, the fraction pad, or a typed answer with an on-screen number pad. */
+/** Big choice buttons, tappable worked lines, the fraction, money or time pad, or a typed answer with an on-screen number pad. */
 export function AnswerInputs({ item, disabled, onAnswer }: Props) {
   if (item.answer.kind === 'choice') {
     const choices = item.choices ?? []
@@ -34,6 +36,8 @@ export function AnswerInputs({ item, disabled, onAnswer }: Props) {
     // answer's size), except when an improper fraction is asked for.
     return <FractionPad key={item.id} mixed={item.answer.form !== 'improper'} disabled={disabled} onAnswer={onAnswer} />
   }
+  if (item.answer.kind === 'money') return <MoneyPad key={item.id} disabled={disabled} onAnswer={onAnswer} />
+  if (item.answer.kind === 'time') return <TimeEntry key={item.id} mode={item.answer.mode} disabled={disabled} onAnswer={onAnswer} />
   return <NumberPad key={item.id} disabled={disabled} onAnswer={onAnswer} />
 }
 

@@ -113,3 +113,66 @@ test('a fraction item is answered on the fraction pad, and a reload mid-question
   expect(await countResponses(page)).toBe(2)
   expect(await lastResponse(page)).toMatchObject({ itemId: item.id, given: '1 3/4', correct: true })
 })
+
+test('a money item and a time item are answered on their pads, and a reload mid-question keeps the item', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const money = {
+    id: 'money-change.visual:9', skillId: 'money-change', templateId: 'money-change.visual', seed: 9, format: 'visual',
+    prompt: 'A lunch costs $7.50. You pay with the money shown. How much change should you get?',
+    speak: 'A lunch costs seven dollars and fifty cents. You pay with the money shown. How much change should you get?',
+    answer: { kind: 'money', cents: 1250 }, visual: { kind: 'money', bills: [2000], coins: [] }, operands: { a: 2000, b: 750, op: '-' },
+  }
+  await setPending(page, money)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', money.id)
+  await expect(page.locator('svg.money')).toBeVisible()
+
+  // Half-typed, then the page reloads: the same question comes back, with nothing recorded.
+  await page.waitForTimeout(450)
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', money.id)
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  for (const k of ['1', '2', 'Decimal point', '5']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-money-entry]')).toHaveText('$12.5')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', money.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: money.id, given: '12.50', correct: true })
+
+  const time = {
+    id: 'time-read.visual:4', skillId: 'time-read', templateId: 'time-read.visual', seed: 4, format: 'visual',
+    prompt: 'What time does the clock show?', speak: 'What time does the clock show?',
+    answer: { kind: 'time', hours: 2, minutes: 45, mode: 'clock' }, visual: { kind: 'clock', hours: 2, minutes: 45 },
+  }
+  await setPending(page, time)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', time.id)
+  await expect(page.locator('svg.clock')).toBeVisible()
+  await page.waitForTimeout(450)
+  await page.getByRole('button', { name: '2', exact: true }).click()
+  await page.getByRole('button', { name: 'Next box' }).click()
+  await page.getByRole('button', { name: '4', exact: true }).click()
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', time.id)
+  expect(await countResponses(page)).toBe(2)
+
+  await page.waitForTimeout(450)
+  await page.getByRole('button', { name: '2', exact: true }).click()
+  await page.getByRole('button', { name: 'Next box' }).click()
+  await page.getByRole('button', { name: '4', exact: true }).click()
+  await page.getByRole('button', { name: '5', exact: true }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', time.id)
+  expect(await countResponses(page)).toBe(3)
+  expect(await lastResponse(page)).toMatchObject({ itemId: time.id, given: '2:45', correct: true })
+})

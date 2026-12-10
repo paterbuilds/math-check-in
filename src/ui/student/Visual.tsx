@@ -1,7 +1,11 @@
 import type { VisualSpec } from '../../domain/types'
 import { formatNumber } from '../../domain/items/distractors'
 
-/** Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, or fraction pictures. */
+/**
+ * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
+ * or measurement pictures (clock, ruler, gauge, measuring cup, money). Every SVG draws in currentColor, and its
+ * aria-label says what the picture is, never the reading.
+ */
 export function Visual({ v }: { v: VisualSpec }) {
   switch (v.kind) {
     case 'baseTen':
@@ -53,6 +57,16 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <FractionCircles parts={v.parts} shaded={v.shaded} count={v.circles ?? 1} />
     case 'fractionLine':
       return <FractionLine max={v.max} parts={v.parts} mark={v.mark} />
+    case 'clock':
+      return <ClockFace hours={v.hours} minutes={v.minutes} />
+    case 'ruler':
+      return <Ruler {...v} />
+    case 'gauge':
+      return <Gauge {...v} />
+    case 'measuringCup':
+      return <MeasuringCup {...v} />
+    case 'money':
+      return <MoneyPicture bills={v.bills} coins={v.coins} />
   }
 }
 
@@ -123,6 +137,177 @@ function FractionLine({ max, parts, mark }: { max: number; parts: number; mark: 
         <text key={n} x={x(n * parts)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{n}</text>
       ))}
       <path d={`M ${x(mark)} 50 l -10 -22 h 20 z`} fill="currentColor" />
+    </svg>
+  )
+}
+
+// ---------- Measurement pictures ----------
+
+/** Water stays light in every mode, so the marks under it can still be counted. */
+const WATER_OPACITY = 0.22
+const SHADE = { class: 'shade', fill: 'currentColor', 'fill-opacity': SHADE_OPACITY }
+const round2 = (n: number): string => n.toFixed(2)
+
+/** An analog clock: minute marks, the numbers 1–12, an hour hand and a longer, thinner minute hand. */
+function ClockFace({ hours, minutes }: { hours: number; minutes: number }) {
+  const at = (deg: number, r: number): [string, string] => {
+    const a = (deg * Math.PI) / 180
+    return [round2(100 + r * Math.sin(a)), round2(100 - r * Math.cos(a))]
+  }
+  return (
+    <svg class="visual clock" viewBox="0 0 200 200" role="img" aria-label="A clock face with an hour hand and a minute hand">
+      <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" stroke-width="4" />
+      {Array.from({ length: 60 }, (_, i) => {
+        const five = i % 5 === 0
+        const [x1, y1] = at(i * 6, five ? 82 : 87)
+        const [x2, y2] = at(i * 6, 92)
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" stroke-width={five ? 3 : 1.5} />
+      })}
+      {Array.from({ length: 12 }, (_, i) => {
+        const [x, y] = at((i + 1) * 30, 68)
+        return <text key={i} x={x} y={Number(y) + 7} text-anchor="middle" font-size="20" fill="currentColor">{i + 1}</text>
+      })}
+      <line data-hand="hour" x1="100" y1="100" x2="100" y2="54" stroke="currentColor" stroke-width="8" stroke-linecap="round"
+        transform={`rotate(${(hours % 12) * 30 + minutes / 2} 100 100)`} />
+      <line data-hand="minute" x1="100" y1="100" x2="100" y2="22" stroke="currentColor" stroke-width="4" stroke-linecap="round"
+        transform={`rotate(${minutes * 6} 100 100)`} />
+      <circle cx="100" cy="100" r="7" fill="currentColor" />
+    </svg>
+  )
+}
+
+/**
+ * A ruler from 0 to `units`, whole units numbered. Inch marks get shorter from halves to eighths; centimeter rulers
+ * have a longer mark every 5 mm. An object lies from 0 to tick `mark`, with an arrow at its end.
+ */
+function Ruler({ unit, units, ticksPerUnit, mark }: { unit: 'in' | 'cm'; units: number; ticksPerUnit: number; mark: number }) {
+  const steps = units * ticksPerUnit
+  const x = (i: number): number => 30 + (i / steps) * 860
+  const tickLength = (i: number): number => {
+    if (i % ticksPerUnit === 0) return 40
+    if (unit === 'cm') return i % 5 === 0 ? 28 : 16
+    if ((i * 2) % ticksPerUnit === 0) return 30
+    return (i * 4) % ticksPerUnit === 0 ? 22 : 14
+  }
+  return (
+    <svg class="visual ruler" viewBox="0 0 920 150" role="img"
+      aria-label={`A ruler marked in ${unit === 'in' ? 'inches' : 'centimeters'}, with an object along it and an arrow`}>
+      <rect x="30" y="8" width={x(mark) - 30} height="22" rx="4" stroke="currentColor" stroke-width="2" {...SHADE} />
+      <path d={`M ${x(mark)} 50 l -9 -15 h 18 z`} fill="currentColor" />
+      <rect x="12" y="50" width="896" height="92" rx="4" fill="none" stroke="currentColor" stroke-width="3" />
+      {Array.from({ length: steps + 1 }, (_, i) => (
+        <line key={i} data-tick={i} x1={x(i)} y1="50" x2={x(i)} y2={50 + tickLength(i)} stroke="currentColor" stroke-width={i % ticksPerUnit === 0 ? 3 : 2} />
+      ))}
+      {Array.from({ length: units + 1 }, (_, n) => (
+        <text key={n} x={x(n * ticksPerUnit)} y="114" text-anchor="middle" font-size="20" fill="currentColor">{n}</text>
+      ))}
+      <text x="900" y="136" text-anchor="end" font-size="16" fill="currentColor">{unit === 'in' ? 'inches' : 'cm'}</text>
+    </svg>
+  )
+}
+
+/**
+ * A half-circle dial from `min` (left) to `max` (right): a mark every `step`, longer every `labelEvery` and numbered
+ * there outside the arc (clear of the needle), and a needle at `value`. unit '' = no unit shown; unit 'tank' = a gas
+ * gauge labelled E, 1/2, F (types.ts).
+ */
+function Gauge({ label, min, max, step, labelEvery, value, unit }: { label: string; min: number; max: number; step: number; labelEvery: number; value: number; unit: string }) {
+  const cx = 210
+  const cy = 206
+  const r = 150
+  const point = (v: number, radius: number): [string, string] => {
+    const a = Math.PI * (1 - (v - min) / (max - min))
+    return [round2(cx + radius * Math.cos(a)), round2(cy - radius * Math.sin(a))]
+  }
+  const on = (v: number, every: number): boolean => { const q = (v - min) / every; return Math.abs(q - Math.round(q)) < 1e-9 }
+  const tank = unit === 'tank'
+  const labelText = (v: number): string => (tank ? (v <= min ? 'E' : v >= max ? 'F' : '1/2') : formatNumber(v))
+  const values = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step)
+  const [nx, ny] = point(value, r - 8)
+  return (
+    <svg class="visual gauge" viewBox="0 0 420 290" role="img" aria-label={`${label} with a needle`}>
+      <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="currentColor" stroke-width="3" />
+      {values.map((v, i) => {
+        const length = on(v, labelEvery) ? 24 : on(v, labelEvery / 2) ? 16 : 9
+        const [x1, y1] = point(v, r)
+        const [x2, y2] = point(v, r - length)
+        return <line key={i} data-tick={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" stroke-width={length === 24 ? 3 : 2} />
+      })}
+      {values.filter(v => on(v, labelEvery)).map((v, i) => {
+        const [x, y] = point(v, r + 26)
+        return <text key={i} x={x} y={Number(y) + 7} text-anchor="middle" font-size="19" fill="currentColor">{labelText(v)}</text>
+      })}
+      <line data-needle x1={cx} y1={cy} x2={nx} y2={ny} stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+      <circle cx={cx} cy={cy} r="10" fill="currentColor" />
+      {unit !== '' && !tank && <text x={cx} y="246" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor">{unit}</text>}
+      <text x={cx} y="278" text-anchor="middle" font-size="20" fill="currentColor">{label}</text>
+    </svg>
+  )
+}
+
+/** A measuring cup marked every 1/ticksPerCup cup, whole cups labelled, with water up to mark `level`. */
+function MeasuringCup({ cups, ticksPerCup, level }: { cups: number; ticksPerCup: number; level: number }) {
+  const bottom = 300
+  const perTick = 240 / (cups * ticksPerCup)
+  const y = (i: number): number => bottom - i * perTick
+  return (
+    <svg class="visual measuring-cup" viewBox="0 0 260 316" role="img" aria-label="A measuring cup with water in it">
+      <rect x="92" y={y(level)} width="116" height={level * perTick} class="water" fill="currentColor" fill-opacity={WATER_OPACITY} />
+      <line x1="92" y1={y(level)} x2="208" y2={y(level)} stroke="currentColor" stroke-width="3" />
+      <path d={`M 90 36 L 90 ${bottom + 2} L 210 ${bottom + 2} L 210 36`} fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" />
+      <path d="M 210 84 C 252 84 252 196 210 196" fill="none" stroke="currentColor" stroke-width="4" />
+      {Array.from({ length: cups * ticksPerCup }, (_, k) => {
+        const i = k + 1
+        const whole = i % ticksPerCup === 0
+        return <line key={i} data-tick={i} x1="90" y1={y(i)} x2={whole ? 136 : 116} y2={y(i)} stroke="currentColor" stroke-width={whole ? 3 : 2} />
+      })}
+      {Array.from({ length: cups }, (_, k) => (
+        <text key={k} x="82" y={y((k + 1) * ticksPerCup) + 6} text-anchor="end" font-size="18" fill="currentColor">{k + 1} {k === 0 ? 'cup' : 'cups'}</text>
+      ))}
+    </svg>
+  )
+}
+
+const COIN_RADIUS: Record<number, number> = { 25: 30, 5: 26, 1: 24, 10: 22 }
+const chunk = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n))
+
+/** Bills (labelled "$20") in rows of 4, then coins (labelled "25¢", sized like real coins) in rows of 6. Values in cents. */
+function MoneyPicture({ bills, coins }: { bills: number[]; coins: number[] }) {
+  const gap = 14
+  const bw = 150
+  const bh = 72
+  const slot = 2 * 30 + gap
+  const width = Math.max(Math.min(bills.length, 4) * (bw + gap), Math.min(coins.length, 6) * slot) + gap
+  const billRows = chunk(bills, 4)
+  const coinRows = chunk(coins, 6)
+  const coinTop = gap + billRows.length * (bh + gap)
+  const height = coinTop + coinRows.length * (60 + gap)
+  const label = bills.length && coins.length ? 'Bills and coins' : bills.length ? 'Paper bills' : 'Coins'
+  return (
+    <svg class="visual money" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+      {billRows.flatMap((row, ri) => row.map((b, i) => {
+        const x = gap + i * (bw + gap)
+        const y = gap + ri * (bh + gap)
+        return (
+          <g key={`b${ri}-${i}`} data-bill={b}>
+            <rect x={x} y={y} width={bw} height={bh} rx="6" fill="none" stroke="currentColor" stroke-width="3" />
+            <rect x={x + 8} y={y + 8} width={bw - 16} height={bh - 16} rx="4" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <text x={x + bw / 2} y={y + bh / 2 + 9} text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">${b / 100}</text>
+          </g>
+        )
+      }))}
+      {coinRows.flatMap((row, ri) => row.map((c, i) => {
+        const cx = gap + 30 + i * slot
+        const cy = coinTop + 30 + ri * (60 + gap)
+        const r = COIN_RADIUS[c] ?? 26
+        return (
+          <g key={`c${ri}-${i}`} data-coin={c}>
+            <circle cx={cx} cy={cy} r={r} fill="none" stroke="currentColor" stroke-width="3" />
+            <circle cx={cx} cy={cy} r={r - 5} fill="none" stroke="currentColor" stroke-width="1.5" />
+            <text x={cx} y={cy + 6} text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">{c}¢</text>
+          </g>
+        )
+      }))}
     </svg>
   )
 }

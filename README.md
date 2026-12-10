@@ -3,6 +3,26 @@
 A math check-in for adult learners. It runs in Chrome on a Chromebook and works with no internet
 once it is installed. Everything a student does stays on that Chromebook. Nothing is sent anywhere.
 
+## What it checks
+
+Four strands, in this order. The calculator is never offered for these skills.
+
+- **Number sense:** read numbers aloud (a teacher check), write numbers from spoken form, place value, compare and
+  order numbers, rounding, number line.
+- **Whole-number operations:** addition and subtraction facts, multi-digit addition and
+  subtraction, subtracting across zeros, multiplication facts, multi-digit multiplication,
+  division facts, long division, order of operations.
+- **Fractions:** what a fraction means, fraction of an amount, equivalent fractions, simplify
+  fractions, compare fractions, add and subtract with the same denominator, mixed numbers and
+  improper fractions, add and subtract with different denominators, add and subtract mixed
+  numbers, multiply fractions, divide fractions.
+- **Measurement:** tell time, elapsed time, count money, make change, pick a sensible unit,
+  customary conversions, metric conversions, read a ruler, read scales and gauges.
+
+Students type fractions on a fraction pad, money on a pad with a fixed `$` and a decimal point,
+and times in hour and minute boxes (`__ : __` for a clock time, `__ hours __ minutes` for a length
+of time).
+
 ## Install it on a Chromebook
 
 1. Open the link to the app in Chrome while the Chromebook is online.

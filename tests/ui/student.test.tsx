@@ -73,8 +73,16 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     return
   }
-  // The digit pad cannot type money or time yet (Task 13), so press "I don't know this yet" for those (Ruling R7).
-  if (a.kind === 'money' || a.kind === 'time') { idk(); return }
+  if (a.kind === 'money') {
+    typeMoney(right ? answerText(item).replace('$', '') : String((a.cents + 1) / 100))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    return
+  }
+  if (a.kind === 'time') {
+    typeTime(String(a.hours), String(right ? a.minutes : (a.minutes + 1) % 60).padStart(2, '0'))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    return
+  }
   const truth = answerText(item)
   const typed = right ? truth : truth === '1' ? '2' : '1'
   for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
@@ -97,6 +105,17 @@ function typeFraction(text: string): void {
   }
   fireEvent.click(box('Top number')); keys(String(f.num))
   fireEvent.click(box('Bottom number')); keys(String(f.den))
+}
+
+/** Types an amount on the money pad: digits and the decimal point key. */
+function typeMoney(text: string): void {
+  for (const ch of text) fireEvent.click(screen.getByRole('button', { name: ch === '.' ? 'Decimal point' : ch }))
+}
+
+/** Types a time by tapping the hours box, then the minutes box. */
+function typeTime(hours: string, minutes: string): void {
+  fireEvent.click(box('Hours')); keys(hours)
+  fireEvent.click(box('Minutes')); keys(minutes)
 }
 
 const FORBIDDEN = /%|wrong|incorrect|correct|timer|seconds|minutes left|\d+:\d\d/i
@@ -692,5 +711,226 @@ describe('spot-the-mistake worked lines', () => {
     await shownItem(repo)
     expect(document.querySelectorAll('ol.worked button[data-choice]')).toHaveLength(5)
     expect(document.querySelectorAll('ol.worked div.worked-line')).toHaveLength(0)
+  })
+})
+
+describe('money pad and time entry (spec §8.2)', () => {
+  const moneyItem: Item = {
+    id: 'money-change.word:4', skillId: 'money-change', templateId: 'money-change.word', seed: 4, format: 'word',
+    prompt: 'A lunch costs $7.50. You pay with $20.00. How much change should you get?', speak: 'How much change should you get?',
+    answer: { kind: 'money', cents: 1250 },
+  }
+  const clockItem: Item = {
+    id: 'time-read.visual:2', skillId: 'time-read', templateId: 'time-read.visual', seed: 2, format: 'visual',
+    prompt: 'What time does the clock show?', speak: 'What time does the clock show?',
+    answer: { kind: 'time', hours: 2, minutes: 45, mode: 'clock' }, visual: { kind: 'clock', hours: 2, minutes: 45 },
+  }
+  const durationItem: Item = {
+    id: 'time-elapsed.word:6', skillId: 'time-elapsed', templateId: 'time-elapsed.word', seed: 6, format: 'word',
+    prompt: 'A movie starts at 7:15 in the evening and ends at 8:45 in the evening. How long is the movie?', speak: 'How long is the movie?',
+    answer: { kind: 'time', hours: 1, minutes: 30, mode: 'duration' },
+  }
+
+  async function launchWith(item: Item): Promise<Repo> {
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    return repo
+  }
+  const done = (): HTMLButtonElement => screen.getByRole('button', { name: 'Done' }) as HTMLButtonElement
+  const shownMoney = (): string => document.querySelector('[data-money-entry]')!.textContent ?? ''
+
+  test('money pad has a fixed $ and submits the canonical amount', async () => {
+    const repo = await launchWith(moneyItem)
+    expect(shownMoney()).toBe('$')
+    expect(done().disabled).toBe(true)
+    passAnswerGuard()
+    typeMoney('12.5')
+    expect(shownMoney()).toBe('$12.5')
+    fireEvent.click(done())
+    await shownItem(repo, moneyItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '12.50', correct: true })
+  })
+
+  test('money pad refuses a third decimal digit and a second point', async () => {
+    const repo = await launchWith(moneyItem)
+    typeMoney('12.50')
+    expect(shownMoney()).toBe('$12.50')
+    typeMoney('5')
+    expect(shownMoney()).toBe('$12.50')
+    typeMoney('.')
+    expect(shownMoney()).toBe('$12.50')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    typeMoney('.')
+    expect(shownMoney()).toBe('$12.')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    typeMoney('.75')
+    expect(shownMoney()).toBe('$.75')
+    expect(done().disabled).toBe(false)
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, moneyItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0.75', correct: false })
+  })
+
+  test('money pad: a lone point cannot be sent', async () => {
+    await launchWith(moneyItem)
+    typeMoney('.')
+    expect(done().disabled).toBe(true)
+  })
+
+  test('time entry keeps Done disabled for 12:60', async () => {
+    const repo = await launchWith(clockItem)
+    expect(done().disabled).toBe(true)
+    typeTime('12', '60')
+    expect(box('Hours').textContent).toContain('12')
+    expect(box('Minutes').textContent).toContain('60')
+    expect(done().disabled).toBe(true)
+    passAnswerGuard()
+    fireEvent.click(done())
+    // 13:00 and 0:30 are not clock times either; a half-filled entry cannot be sent.
+    const clear = (): void => { for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' })) }
+    fireEvent.click(box('Hours')); clear(); keys('13')
+    fireEvent.click(box('Minutes')); clear(); keys('00')
+    expect(done().disabled).toBe(true)
+    fireEvent.click(box('Hours')); clear(); keys('0')
+    fireEvent.click(box('Minutes')); clear(); keys('30')
+    expect(done().disabled).toBe(true)
+    fireEvent.click(box('Hours')); clear()
+    expect(done().disabled).toBe(true)
+    await new Promise(r => setTimeout(r, 50))
+    expect(await repo.responses()).toHaveLength(0)
+    keys('2')
+    fireEvent.click(box('Minutes')); clear(); keys('45')
+    expect(done().disabled).toBe(false)
+  })
+
+  test('clock mode: "Next box" moves from hours to minutes and "2:45" is sent', async () => {
+    const repo = await launchWith(clockItem)
+    expect(box('Hours').getAttribute('aria-pressed')).toBe('true')
+    passAnswerGuard()
+    keys('2')
+    fireEvent.click(screen.getByRole('button', { name: 'Next box' }))
+    keys('45')
+    fireEvent.click(done())
+    await shownItem(repo, clockItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '2:45', correct: true })
+  })
+
+  test('duration mode shows hours and minutes boxes and sends "1h 30m"', async () => {
+    const repo = await launchWith(durationItem)
+    expect(document.querySelector('.time-entry')!.textContent).toMatch(/hours.*minutes/)
+    expect(done().disabled).toBe(true)
+    typeTime('1', '75')
+    expect(done().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    keys('30')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, durationItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '1h 30m', correct: true })
+  })
+
+  test('duration mode: a blank box counts as 0 once the other box is filled', async () => {
+    const repo = await launchWith({ ...durationItem, answer: { kind: 'time', hours: 0, minutes: 45, mode: 'duration' } })
+    fireEvent.click(box('Minutes')); keys('45')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, durationItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0h 45m', correct: true })
+  })
+
+  for (const [name, item, type] of [
+    ['money pad', moneyItem, () => typeMoney('12.50')],
+    ['clock entry', clockItem, () => typeTime('2', '45')],
+    ['duration entry', durationItem, () => typeTime('1', '30')],
+  ] as const) {
+    test(`double-tap on Done records one response (${name})`, async () => {
+      const repo = await launchWith(item)
+      type()
+      passAnswerGuard()
+      fireEvent.click(done())
+      fireEvent.click(done())
+      await shownItem(repo, item.id)
+      await new Promise(r => setTimeout(r, 50))
+      const rs = await repo.responses()
+      expect(rs).toHaveLength(1)
+      expect(rs[0].correct).toBe(true)
+    })
+  }
+
+  test('every new picture renders in high-contrast mode with no hard-coded colours', () => {
+    document.body.classList.add('contrast-high')
+    try {
+      const pictures: [string, Item['visual']][] = [
+        ['clock', { kind: 'clock', hours: 2, minutes: 45 }],
+        ['inch ruler', { kind: 'ruler', unit: 'in', units: 6, ticksPerUnit: 8, mark: 21 }],
+        ['cm ruler', { kind: 'ruler', unit: 'cm', units: 12, ticksPerUnit: 10, mark: 57 }],
+        ['thermometer', { kind: 'gauge', label: 'Thermometer', min: 20, max: 80, step: 2, labelEvery: 10, value: 46, unit: '°F' }],
+        ['gas gauge', { kind: 'gauge', label: 'Gas gauge', min: 0, max: 1, step: 1 / 8, labelEvery: 1 / 2, value: 3 / 8, unit: 'tank' }],
+        ['unlabelled dial', { kind: 'gauge', label: 'Bathroom scale', min: 0, max: 300, step: 10, labelEvery: 50, value: 170, unit: '' }],
+        ['measuring cup', { kind: 'measuringCup', cups: 3, ticksPerCup: 4, level: 9 }],
+        ['money', { kind: 'money', bills: [2000, 500, 100], coins: [25, 10, 5, 1] }],
+      ]
+      for (const [name, v] of pictures) {
+        const { container, unmount } = render(<Visual v={v!} />)
+        const svg = container.querySelector('svg')
+        expect(svg, name).not.toBeNull()
+        expect(svg!.getAttribute('role'), name).toBe('img')
+        const label = svg!.getAttribute('aria-label') ?? ''
+        expect(label.length, name).toBeGreaterThan(0)
+        // The label never gives the reading away: no numbers, no time, no amount.
+        expect(label, name).not.toMatch(/\d|half|quarter|full|empty/i)
+        expect(svg!.outerHTML, name).not.toMatch(/(fill|stroke)="#/)
+        expect(svg!.outerHTML, name).not.toMatch(/style="[^"]*(#|rgb)/)
+        for (const el of svg!.querySelectorAll('*')) {
+          for (const attr of ['fill', 'stroke']) {
+            const val = el.getAttribute(attr)
+            if (val !== null) expect(['currentColor', 'none'], `${name} ${el.tagName} ${attr}`).toContain(val)
+          }
+        }
+        unmount()
+      }
+    } finally {
+      document.body.classList.remove('contrast-high')
+    }
+  })
+
+  test('pictures draw what the item says', () => {
+    const { container } = render(<div>
+      <Visual v={{ kind: 'ruler', unit: 'in', units: 6, ticksPerUnit: 8, mark: 21 }} />
+      <Visual v={{ kind: 'ruler', unit: 'cm', units: 12, ticksPerUnit: 10, mark: 57 }} />
+      <Visual v={{ kind: 'gauge', label: 'Gas gauge', min: 0, max: 1, step: 1 / 8, labelEvery: 1 / 2, value: 3 / 8, unit: 'tank' }} />
+      <Visual v={{ kind: 'gauge', label: 'Bathroom scale', min: 0, max: 300, step: 10, labelEvery: 50, value: 170, unit: '' }} />
+      <Visual v={{ kind: 'gauge', label: 'Thermometer', min: 20, max: 80, step: 2, labelEvery: 10, value: 46, unit: '°F' }} />
+      <Visual v={{ kind: 'measuringCup', cups: 3, ticksPerCup: 4, level: 9 }} />
+      <Visual v={{ kind: 'money', bills: [2000, 500, 100], coins: [25, 10, 5, 1] }} />
+      <Visual v={{ kind: 'clock', hours: 2, minutes: 45 }} />
+    </div>)
+    const [inch, cm, gas, bath, thermo, cup, money, clock] = [...container.querySelectorAll('svg')]
+    const texts = (svg: Element): string[] => [...svg.querySelectorAll('text')].map(t => t.textContent ?? '')
+    expect(inch.querySelectorAll('[data-tick]')).toHaveLength(49)
+    expect(texts(inch)).toEqual(['0', '1', '2', '3', '4', '5', '6', 'inches'])
+    expect(cm.querySelectorAll('[data-tick]')).toHaveLength(121)
+    expect(texts(cm)).toContain('cm')
+    expect(gas.querySelectorAll('[data-tick]')).toHaveLength(9)
+    expect(texts(gas)).toEqual(expect.arrayContaining(['E', '1/2', 'F']))
+    expect(texts(gas).join(' ')).not.toMatch(/tank/)
+    // An unlabelled dial shows its numbers but no unit (units-choose asks for the unit).
+    expect(texts(bath)).toEqual(expect.arrayContaining(['0', '50', '300']))
+    expect(texts(bath).join(' ')).not.toMatch(/pound|lb|kg|gram/i)
+    expect(texts(thermo)).toEqual(expect.arrayContaining(['°F', '20', '80']))
+    expect(cup.querySelectorAll('[data-tick]')).toHaveLength(12)
+    expect(texts(cup).join(' ')).not.toMatch(/\//)
+    expect(money.querySelectorAll('[data-bill]')).toHaveLength(3)
+    expect(money.querySelectorAll('[data-coin]')).toHaveLength(4)
+    expect(texts(money)).toEqual(expect.arrayContaining(['$20', '$5', '$1', '25¢', '10¢', '5¢', '1¢']))
+    expect(clock.querySelector('[data-hand="minute"]')!.getAttribute('transform')).toBe('rotate(270 100 100)')
+    expect(clock.querySelector('[data-hand="hour"]')!.getAttribute('transform')).toBe('rotate(82.5 100 100)')
   })
 })
