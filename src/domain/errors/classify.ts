@@ -1,6 +1,7 @@
-import { isCorrect, normalizeNumber, parseFraction } from '../answers'
+import { isCorrect, normalizeNumber, parseFraction, parseMoney, parseTime } from '../answers'
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
+import { customaryWrongs, powerOfTenOff } from '../items/units'
 import type { ErrorType, Frac, Item, Op } from '../types'
 
 const compute = (a: number, b: number, op: Op): number | null => {
@@ -131,16 +132,98 @@ function classifyFraction(item: Item, given: string): ErrorType {
   return 'unknown'
 }
 
+
+// ---------- measurement: money, time, unit conversion ----------
+
+/** Money: decimal point misplaced (x10, x100, /10, /100), the price given back, then the change-making regrouping slips. */
+function classifyMoney(item: Item, given: string): ErrorType {
+  const answer = item.answer
+  if (answer.kind !== 'money') return 'unknown'
+  const g = parseMoney(given)
+  if (g === null) return 'lostTrack'
+  const right = answer.cents
+  const is = (v: number | null): boolean => v !== null && v !== right && v === g
+  if (is(right * 10) || is(right * 100) || is(right % 10 === 0 ? right / 10 : null) || is(right % 100 === 0 ? right / 100 : null)) return 'placeValue'
+  const ops = item.operands
+  if (ops?.op === '-') {
+    // Making change: operands are { paid, price }.
+    if (is(ops.b)) return 'concept'
+    if (is(right + 100) || is(noCarry(ops.a, ops.b, '-'))) return 'regrouping'
+  }
+  return 'unknown'
+}
+
+/** A clock or duration as typed, read loosely so that 60 or more minutes is still seen ("7:95", "1h 65m", "1 h 75 min"). */
+const LOOSE_TIME = { clock: /^(\d{1,2}):(\d{2,3})$/, duration: /^(\d{1,3})\s*h(?:ours?|rs?)?\s*(\d{1,3})\s*m(?:in(?:utes?)?)?$/i }
+
+/** Minutes as the hour-and-minute digits a base-100 slip works on: 7:45 -> 745, 1 h 30 min -> 130. */
+const hhmm = (t: number): number => 100 * Math.floor(t / 60) + (t % 60)
+/** Hours wrapped onto a 12-hour clock face (13 -> 1, 0 -> 12). */
+const faceHour = (h: number): number => ((((h - 1) % 12) + 12) % 12) + 1
+
+/**
+ * Time: minutes of 60 or more (checked before parsing) or the hour work done in base 100 -> unitConversion; the duration
+ * taken the wrong way (subtracted instead of added, or added instead of subtracted) -> concept. Operands are
+ * { start, duration, '+' } or { end, duration, '-' } for clock answers and { end, start, '-' } for durations (minutes).
+ */
+function classifyTime(item: Item, given: string): ErrorType {
+  const answer = item.answer
+  if (answer.kind !== 'time') return 'unknown'
+  const loose = LOOSE_TIME[answer.mode].exec(given.trim())
+  if (loose && Number(loose[2]) >= 60) return 'unitConversion'
+  const t = parseTime(given, answer.mode)
+  if (!t) return 'lostTrack'
+  if (t.hours === answer.hours && t.minutes === answer.minutes) return 'unknown'
+  const ops = item.operands
+  if (!ops) return 'unknown'
+  if (answer.mode === 'duration') {
+    return 100 * t.hours + t.minutes === hhmm(ops.a) - hhmm(ops.b) ? 'unitConversion' : 'unknown'
+  }
+  const face = ((ops.a % 720) + 720) % 720
+  const start = 100 * (Math.floor(face / 60) || 12) + (face % 60)
+  let r = start + (ops.op === '+' ? hhmm(ops.b) : -hhmm(ops.b))
+  if (r < 100) r += 1200
+  if (t.hours === faceHour(Math.floor(r / 100)) && t.minutes === r % 100) return 'unitConversion'
+  const wrongWay = (((ops.op === '+' ? ops.a - ops.b : ops.a + ops.b) % 720) + 720) % 720
+  if ((t.hours % 12) * 60 + t.minutes === wrongWay) return 'concept'
+  return 'unknown'
+}
+
+const CONVERSION_SKILLS = new Set(['units-customary', 'units-metric'])
+
+/**
+ * Unit conversions (fracOperands { amount, factor, '×' to the small unit or '÷' to the big one }): a unitConversion
+ * builder's value -> unitConversion (checked first, Ruling R16); off by a power of ten -> placeValue. Null: not decided here.
+ */
+function classifyConversion(item: Item, given: string): ErrorType | null {
+  const ops = item.fracOperands
+  const answer = item.answer
+  if (!ops || !CONVERSION_SKILLS.has(item.skillId) || (answer.kind !== 'number' && answer.kind !== 'fraction')) return null
+  const g = parseFraction(given.replace(/,/g, ''))
+  if (!g) return null
+  const right: Frac = answer.kind === 'number' ? W(answer.value) : answer.value
+  if (fracValueEq(g, right)) return null
+  const factor = ops.b.whole
+  const toSmall = ops.op === '×'
+  if (customaryWrongs(ops.a, factor, toSmall).some(w => fracValueEq(w.value, g))) return 'unitConversion'
+  if (right.num === 0 && g.num === 0 && powerOfTenOff(right.whole).some(w => w.value === g.whole)) return 'placeValue'
+  return null
+}
+
 /**
  * What kind of slip a wrong typed answer looks like. Choice items return the chosen choice's error tag.
+ * Money, time and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
  * Typed items with operands are checked in order: regrouping, placeValue, fact, concept, lostTrack, else unknown.
  */
 export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
+  if (answer.kind === 'money') return classifyMoney(item, given)
+  if (answer.kind === 'time') return classifyTime(item, given)
+  const conversion = classifyConversion(item, given)
+  if (conversion) return conversion
 
   if (answer.kind === 'fraction') return classifyFraction(item, given)
-  if (answer.kind !== 'number' && answer.kind !== 'digits') return 'unknown' // fraction, money and time errors are classified separately
   const correctStr = answer.kind === 'number' ? String(answer.value) : answer.value
   const correct = Number(correctStr)
   const cleaned = given.replace(/[,\s]/g, '')

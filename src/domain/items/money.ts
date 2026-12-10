@@ -95,6 +95,25 @@ const countSymbolic: ItemTemplate = {
 
 const CHANGE = 'money-change'
 
+/** Operands of a change question, in cents, for classifying typed slips: paid − price. */
+export const changeOperands = (paid: number, price: number) => ({ a: paid, b: price, op: '-' }) as const
+
+/**
+ * Wrong change: the decimal point moved (×10, placeValue), the price given back (concept), a dollar not taken when
+ * borrowing for the cents and each column taken smaller from larger (regrouping). Listed in the order the classifier
+ * checks them; a value already listed is dropped, so each choice's tag is the one its typed text classifies to.
+ */
+export function changeWrongs(paid: number, price: number, withPlaceValue = false): Wrong[] {
+  const change = paid - price
+  const all: Wrong[] = [
+    ...(withPlaceValue ? [{ value: change * 10, error: 'placeValue' as const }] : []),
+    { value: price, error: 'concept' },
+    { value: change + 100, error: 'regrouping' },
+    { value: noCarry(paid, price, '-'), error: 'regrouping' },
+  ]
+  return all.filter((w, i) => all.findIndex(x => x.value === w.value) === i)
+}
+
 /** A price below what was paid, with cents (so the change needs regrouping), at least a quarter of the payment. */
 const priceBelow = (rng: Rng, paid: number): number => {
   for (;;) {
@@ -118,16 +137,13 @@ const changeVisual: ItemTemplate = {
     const price = priceBelow(rng, paid)
     const what = rng.pick(['A lunch', 'A tank of gas', 'A bag of groceries', 'A work shirt', 'A phone charger'])
     const prompt = `${what} costs ${moneyText(price)}. You pay with the money shown. How much change should you get?`
-    const base = { skillId: CHANGE, format: 'visual' as const, prompt, speak: speakMath(prompt), visual: { kind: 'money' as const, bills: paymentBills(paid), coins: [] } }
+    const base = {
+      skillId: CHANGE, format: 'visual' as const, prompt, speak: speakMath(prompt),
+      visual: { kind: 'money' as const, bills: paymentBills(paid), coins: [] }, operands: changeOperands(paid, price),
+    }
     const change = paid - price
     if (rng.next() < 0.6) return { ...base, answer: moneyAnswer(change) }
-    // A dollar not taken when borrowing for the cents; each column taken smaller from larger; the price given back.
-    const wrongs: Wrong[] = [
-      { value: change + 100, error: 'regrouping' },
-      { value: noCarry(paid, price, '-'), error: 'regrouping' },
-      { value: price, error: 'concept' },
-    ]
-    return { ...base, answer: { kind: 'choice', choiceId: choiceIdFor(change) }, choices: buildChoices(rng, change, wrongs, choices, moneyText) }
+    return { ...base, answer: { kind: 'choice', choiceId: choiceIdFor(change) }, choices: buildChoices(rng, change, changeWrongs(paid, price), choices, moneyText) }
   },
   solve: item => {
     if (item.visual?.kind !== 'money') throw new Error('no money picture')

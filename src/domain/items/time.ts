@@ -15,7 +15,7 @@ interface TimeWrong { c: Clock; error: ErrorType }
 /** Minutes past 12 on a clock face: 12:05 -> 5, 1:30 -> 90. */
 const faceMin = ({ h, m }: Clock): number => (h % 12) * 60 + m
 /** The clock face for a number of minutes (any minute of the day, or past 12): 810 -> 1:30. */
-const clockAt = (t: number): Clock => { const x = ((t % 720) + 720) % 720; return { h: Math.floor(x / 60) || 12, m: x % 60 } }
+export const clockAt = (t: number): Clock => { const x = ((t % 720) + 720) % 720; return { h: Math.floor(x / 60) || 12, m: x % 60 } }
 const nextHour = (h: number): number => (h % 12) + 1
 const prevHour = (h: number): number => ((h + 10) % 12) + 1
 
@@ -36,7 +36,7 @@ function partOfDay(t: number): string {
   return t < 18 * 60 ? 'in the afternoon' : 'in the evening'
 }
 /** "9:45 in the morning", "12:00 noon". */
-const dayTimeText = (t: number): string => `${clockText(clockAt(t))} ${partOfDay(t)}`
+export const dayTimeText = (t: number): string => `${clockText(clockAt(t))} ${partOfDay(t)}`
 
 /** "quarter to 4", "half past 3", "20 minutes past 7", "5 o'clock". */
 export function timeWords({ h, m }: Clock): string {
@@ -203,12 +203,12 @@ const elapsedVisual: ItemTemplate = {
     if (kind === 'length') {
       // The clock alone cannot say morning or afternoon, so the text names it.
       const prompt = `A bus leaves ${start < 720 ? 'in the morning' : 'in the afternoon'} at the time on the clock. It arrives at ${dayTimeText(start + d)}. How long is the trip?`
-      return { ...base, prompt, speak: speakMath(prompt), answer: durationAnswer(d) }
+      return { ...base, prompt, speak: speakMath(prompt), answer: durationAnswer(d), operands: { a: start + d, b: start, op: '-' } }
     }
     const prompt = kind === 'shift'
       ? `The clock shows when a work shift starts. The shift lasts ${durationText(d)}. What time does it end?`
       : `The clock shows when a bus leaves. The ride takes ${durationText(d)}. What time does the bus arrive?`
-    return { ...base, prompt, speak: speakMath(prompt), answer: clockAnswer(clockAt(start + d)) }
+    return { ...base, prompt, speak: speakMath(prompt), answer: clockAnswer(clockAt(start + d)), operands: { a: start, b: d, op: '+' } }
   },
   solve: solveElapsed,
 }
@@ -223,7 +223,9 @@ const elapsedSymbolic: ItemTemplate = {
       : kind === 'before' ? `What time was it ${durationText(d)} before ${clockText(clockAt(end))}?`
       : `How much time passes from ${dayTimeText(start)} to ${dayTimeText(end)}?`
     const answer = kind === 'between' ? durationAnswer(d) : clockAnswer(clockAt(kind === 'after' ? end : start))
-    return { skillId: ELAPSED, format: 'symbolic', prompt, speak: speakMath(prompt), answer }
+    // Operands (minutes) for classifying typed slips: { start, duration, '+' }, { end, duration, '-' } or { end, start, '-' }.
+    const operands = kind === 'after' ? { a: start, b: d, op: '+' as const } : kind === 'before' ? { a: end, b: d, op: '-' as const } : { a: end, b: start, op: '-' as const }
+    return { skillId: ELAPSED, format: 'symbolic', prompt, speak: speakMath(prompt), answer, operands }
   },
   solve: solveElapsed,
 }

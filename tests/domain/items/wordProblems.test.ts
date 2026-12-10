@@ -6,11 +6,12 @@ import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import { registerAllTemplates } from '../../../src/domain/items'
 import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords'
+import { MEASUREMENT_WORD_TEMPLATES } from '../../../src/domain/items/measurementWords'
 import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
 import type { Item } from '../../../src/domain/types'
 
 registerAllTemplates()
-const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES]
+const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES]
 const MEASURABLE = SKILLS.filter(s => !s.teacherCheckOnly && s.formats.includes('word') && WORD_TEMPLATES.some(t => t.skillId === s.id))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
 const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
@@ -18,8 +19,9 @@ const words = (s: string): number => s.trim().split(/\s+/).length
 
 describe('word problem coverage', () => {
   test('each measurable skill with word templates has >= 3 distinct word stories', () => {
-    expect(MEASURABLE.length).toBe(26)
+    expect(MEASURABLE.length).toBe(35)
     expect(MEASURABLE.filter(s => s.strand === 'fractions')).toHaveLength(11)
+    expect(MEASURABLE.filter(s => s.strand === 'measurement')).toHaveLength(9)
     for (const s of MEASURABLE) {
       const own = WORD_TEMPLATES.filter(t => t.skillId === s.id)
       const stories = new Set(own.map(t => (t.rungId ? t.id.slice(0, -(t.rungId.length + 1)) : t.id)))
@@ -105,4 +107,29 @@ test('a count never sits next to a fraction unless it is an intended mixed numbe
       expect([...mixed].sort(), `${it.id}: ${it.prompt}`).toEqual([...intended].sort())
     }
   }
+})
+
+describe('measurement word problems', () => {
+  test('speech has no digits, no picture is needed, and only money uses decimals', () => {
+    for (const t of MEASUREMENT_WORD_TEMPLATES) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const it = build(t, seed)
+        expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/\d/)
+        expect(it.visual, it.id).toBeUndefined()
+        if (!it.skillId.startsWith('money-')) expect(answerText(it), it.id).not.toMatch(/\d\.\d/)
+        expect(it.prompt.replace(/\$\d[\d,]*\.\d{2}/g, ''), `${it.id}: ${it.prompt}`).not.toMatch(/\d\.\d/)
+      }
+    }
+  })
+  test('a count never sits next to a fraction unless it is the amount being converted', () => {
+    for (const t of MEASUREMENT_WORD_TEMPLATES) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const it = build(t, seed)
+        const mixed = it.prompt.match(/\d+ \d+\/\d+/g) ?? []
+        const a = it.fracOperands?.a
+        const intended = a && a.whole > 0 && a.num > 0 ? [fracText(a)] : []
+        expect(mixed, `${it.id}: ${it.prompt}`).toEqual(intended)
+      }
+    }
+  })
 })

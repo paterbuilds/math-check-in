@@ -4,6 +4,7 @@ import { FRACTION_OP_TEMPLATES } from './fractionOps'
 import { FRACTION_WORD_TEMPLATES } from './fractionWords'
 import { registerTemplates } from './generator'
 import { INSTRUMENT_TEMPLATES } from './instruments'
+import { MEASUREMENT_WORD_TEMPLATES } from './measurementWords'
 import { MONEY_TEMPLATES } from './money'
 import { registerMultidigit } from './multidigit'
 import { registerNumberSense } from './numberSense'
@@ -35,6 +36,7 @@ export function registerMeasurement(): void {
   registerTemplates(MONEY_TEMPLATES)
   registerTemplates(UNIT_TEMPLATES)
   registerTemplates(INSTRUMENT_TEMPLATES)
+  registerTemplates(MEASUREMENT_WORD_TEMPLATES)
 }
 
 /** Registers every template set. Later tasks append their register function here. Idempotent. */

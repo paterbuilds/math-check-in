@@ -69,9 +69,12 @@ export interface Item {
   answer: Answer
   choices?: Choice[]
   visual?: VisualSpec
-  /** Single-operation computation items: the two operands and the operation (used to classify typed errors). */
+  /**
+   * Single-operation computation items: the two operands and the operation (used to classify typed errors). Also making
+   * change (paid − price, in cents) and elapsed time (start + duration, end − duration or end − start, in minutes).
+   */
   operands?: { a: number; b: number; op: Op }
-  /** Single-operation fraction items: the two operands and the operation (used to classify typed errors). */
+  /** Single-operation fraction items (used to classify typed errors). Also unit conversions: amount × or ÷ the factor. */
   fracOperands?: { a: Frac; b: Frac; op: Op }
   seed: number
   templateId: string

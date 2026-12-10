@@ -16,6 +16,8 @@ registerAllTemplates()
 const MEASUREMENT_SKILLS = ['time-read', 'time-elapsed', 'money-count', 'money-change', 'units-choose', 'units-customary', 'units-metric', 'read-ruler', 'read-scale-gauge']
 const skills = SKILLS.filter(s => MEASUREMENT_SKILLS.includes(s.id))
 const allTemplates: ItemTemplate[] = SKILLS.filter(s => s.strand === 'measurement').flatMap(s => templatesFor(s.id))
+/** The picture and symbol formats (word stories have their own suite in wordProblems.test.ts). */
+const nonWord = (skillId: string): ItemTemplate[] => templatesFor(skillId).filter(t => t.format !== 'word')
 const build = (t: ItemTemplate, seed: number): Item => instantiate(t, createRng(seed), seed, ((seed % 3) + 2) as 2 | 3 | 4)
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 
@@ -139,7 +141,7 @@ describe('time questions', () => {
   }
 
   test('elapsed items include crossing noon or midnight within 200 seeds', () => {
-    for (const t of templatesFor('time-elapsed')) {
+    for (const t of nonWord('time-elapsed')) {
       const spans = Array.from({ length: 200 }, (_, i) => interval(build(t, i + 1)))
       // Past 12 the clock face starts again, so the end reads earlier than the start.
       expect(spans.some(([a, b]) => b < a), t.id).toBe(true)
@@ -148,7 +150,7 @@ describe('time questions', () => {
     }
   })
   test('elapsed answers come as clock times and as durations', () => {
-    for (const t of templatesFor('time-elapsed')) {
+    for (const t of nonWord('time-elapsed')) {
       const modes = new Set(Array.from({ length: 100 }, (_, i) => build(t, i + 1).answer).map(a => (a.kind === 'time' ? a.mode : a.kind)))
       expect([...modes].sort(), t.id).toEqual(['clock', 'duration'])
     }
@@ -174,7 +176,7 @@ describe('money questions', () => {
     }
   })
   test('change is made from $5, $10, $20, $50 or $100', () => {
-    for (const t of templatesFor('money-change')) for (let seed = 1; seed <= 300; seed++) {
+    for (const t of nonWord('money-change')) for (let seed = 1; seed <= 300; seed++) {
       const it = build(t, seed)
       const paid = it.visual?.kind === 'money' ? sum(it.visual.bills) + sum(it.visual.coins)
         : parseMoney(/to the (\$[\d.]+) paid/.exec(it.prompt)![1])!

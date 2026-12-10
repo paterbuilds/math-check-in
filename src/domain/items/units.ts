@@ -78,9 +78,27 @@ export function powerOfTenOff(correct: number): Wrong[] {
   return out
 }
 
+/** A conversion as fraction operands, for classifying typed slips: amount × factor (to the small unit) or amount ÷ factor. */
+export const conversionOperands = (amount: Frac, factor: number, toSmall: boolean): { a: Frac; b: Frac; op: '×' | '÷' } =>
+  ({ a: amount, b: W(factor), op: toSmall ? '×' : '÷' })
+
 /** Every unit-conversion distractor for a customary conversion. */
 export const customaryWrongs = (amount: Frac, factor: number, toSmall: boolean): FracWrong[] =>
   [invertedConversion(amount, factor, toSmall), ...wrongFactor(amount, factor, toSmall), ...(factor === 60 ? [hundredMinutes(amount, toSmall)] : [])]
+
+/**
+ * Metric distractors for a whole amount: off by a power of ten (placeValue); the conversion done the wrong way round,
+ * when that is a whole number. Ruling R16: when the two give the same number (mm ↔ cm), it is tagged unitConversion.
+ */
+export function metricWrongs(amount: number, factor: number, toSmall: boolean): Wrong[] {
+  const inverted = invertedConversion(W(amount), factor, toSmall)
+  const invertedWhole = isWhole(inverted.value) ? inverted.value.whole : null
+  const answer = toSmall ? amount * factor : amount / factor
+  return [
+    ...(invertedWhole !== null ? [{ value: invertedWhole, error: inverted.error }] : []),
+    ...powerOfTenOff(answer).filter(w => w.value !== invertedWhole),
+  ]
+}
 
 // ---------- reading conversions back (solve) ----------
 
@@ -199,7 +217,7 @@ const customarySymbolic: ItemTemplate = {
     const small = W(top(q) * c.factor / q.den)
     const [from, to, amount, answer] = toSmall ? [c.big, c.small, q, small] : [c.small, c.big, small, q]
     const prompt = `Change ${qty(amount, from)} to ${to[1]}.`
-    const base = { skillId: CUST, format: 'symbolic' as const, prompt }
+    const base = { skillId: CUST, format: 'symbolic' as const, prompt, fracOperands: conversionOperands(amount, c.factor, toSmall) }
     if (rng.next() < 0.6) {
       return { ...base, speak: speakMath(prompt), answer: isWhole(answer) ? { kind: 'number', value: answer.whole } : { kind: 'fraction', value: answer } }
     }
@@ -276,16 +294,9 @@ const metricSymbolic: ItemTemplate = {
     const q = rng.next() < 0.7 ? rng.int(1, 9) : rng.int(10, 40)
     const [from, to, amount, answer] = toSmall ? [c.big, c.small, q, q * c.factor] : [c.small, c.big, q * c.factor, q]
     const prompt = `Change ${qty(W(amount), from)} to ${to[1]}.`
-    if (rng.next() < 0.6) return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'number', value: answer } }
-    // Off by a power of ten (placeValue); the conversion done the wrong way round, when that is a whole number.
-    const inverted = invertedConversion(W(amount), c.factor, toSmall)
-    // Ruling R16: when the reversed conversion and a power-of-ten slip give the same number (mm ↔ cm), it is tagged unitConversion.
-    const invertedWhole = isWhole(inverted.value) ? inverted.value.whole : null
-    const wrongs: Wrong[] = [
-      ...(invertedWhole !== null ? [{ value: invertedWhole, error: inverted.error }] : []),
-      ...powerOfTenOff(answer).filter(w => w.value !== invertedWhole),
-    ]
-    return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices) }
+    const fracOperands = conversionOperands(W(amount), c.factor, toSmall)
+    if (rng.next() < 0.6) return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'number', value: answer }, fracOperands }
+    return { skillId: MET, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, metricWrongs(amount, c.factor, toSmall), choices), fracOperands }
   },
   solve: item => {
     const v = solveChange(METRIC, item)

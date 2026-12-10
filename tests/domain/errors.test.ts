@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { classifyError } from '../../src/domain/errors/classify'
 import { apply } from '../../src/domain/items/facts'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
-import { parseFraction } from '../../src/domain/answers'
+import { parseFraction, parseMoney } from '../../src/domain/answers'
 import { addF, divF, mulF, subF } from '../../src/domain/fractions'
 import type { Frac, Item, Op } from '../../src/domain/types'
 
@@ -117,6 +117,154 @@ describe('classifyError: fractions', () => {
       }
     }
     expect(checked).toBeGreaterThan(100)
+    expect(unmatched).toEqual([])
+  })
+})
+
+describe('classifyError: money, time and unit conversion', () => {
+  const base = { id: 'm', format: 'symbolic' as const, prompt: '', speak: '', seed: 1, templateId: 'm' }
+  const change = (paid: number, price: number): Item =>
+    ({ ...base, skillId: 'money-change', answer: { kind: 'money', cents: paid - price }, operands: { a: paid, b: price, op: '-' } })
+  const clock = (start: number, d: number, op: '+' | '-'): Item => {
+    const t = (((op === '+' ? start + d : start - d) % 720) + 720) % 720
+    return { ...base, skillId: 'time-elapsed', answer: { kind: 'time', hours: Math.floor(t / 60) || 12, minutes: t % 60, mode: 'clock' }, operands: { a: start, b: d, op } }
+  }
+  const elapsed = (start: number, end: number): Item =>
+    ({ ...base, skillId: 'time-elapsed', answer: { kind: 'time', hours: Math.floor((end - start) / 60), minutes: (end - start) % 60, mode: 'duration' }, operands: { a: end, b: start, op: '-' } })
+  const W = (n: number): Frac => ({ whole: n, num: 0, den: 1 })
+  const convert = (skillId: string, amount: number, factor: number, toSmall: boolean): Item => ({
+    ...base, skillId,
+    answer: toSmall ? { kind: 'number', value: amount * factor } : { kind: 'fraction', value: divF(W(amount), W(factor)) },
+    fracOperands: { a: W(amount), b: W(factor), op: toSmall ? '×' : '÷' },
+  })
+  const hm = (h: number, m: number): number => 60 * h + m
+
+  test('elapsed 7:45 to 9:10 worked as 910 - 745 is unitConversion', () => expect(classifyError(elapsed(hm(7, 45), hm(9, 10)), '1h 65m')).toBe('unitConversion'))
+  test('7:45 + 50 min typed 7:95 is unitConversion (minutes >= 60 checked before parsing)', () => expect(classifyError(clock(hm(7, 45), 50, '+'), '7:95')).toBe('unitConversion'))
+  test('a duration with 60 or more minutes is unitConversion', () => {
+    expect(classifyError(elapsed(hm(7, 45), hm(9, 10)), '1 h 75 min')).toBe('unitConversion')
+    expect(classifyError(clock(hm(7, 45), 50, '+'), '12:60')).toBe('unitConversion')
+  })
+  test('base-100 hour arithmetic that leaves valid-looking minutes is unitConversion', () => {
+    expect(classifyError(elapsed(hm(7, 50), hm(9, 5)), '1h 55m')).toBe('unitConversion') // 905 - 750 = 155
+    expect(classifyError(clock(hm(7, 55), 50, '+'), '8:05')).toBe('unitConversion') // 755 + 50 = 805
+    expect(classifyError(clock(hm(9, 5), 50, '-'), '8:55')).toBe('unitConversion') // 905 - 50 = 855
+  })
+  test('the duration taken the wrong way (subtracted instead of added, or added instead of subtracted) is concept', () => {
+    expect(classifyError(clock(hm(7, 45), hm(2, 30), '+'), '5:15')).toBe('concept')
+    expect(classifyError(clock(hm(8, 15), 50, '-'), '9:05')).toBe('concept')
+  })
+  test('time: unparsable is lostTrack, anything else unknown', () => {
+    expect(classifyError(clock(hm(7, 45), 50, '+'), 'half past')).toBe('lostTrack')
+    expect(classifyError(clock(hm(7, 45), 50, '+'), '')).toBe('lostTrack')
+    expect(classifyError(clock(hm(7, 45), 50, '+'), '8:40')).toBe('unknown')
+  })
+
+  test('change $20 - $13.45 typed $0.655 is not parseable: lostTrack', () => expect(classifyError(change(2000, 1345), '$0.655')).toBe('lostTrack'))
+  test('change $20 - $13.45 typed 65.5 is placeValue', () => expect(classifyError(change(2000, 1345), '65.5')).toBe('placeValue'))
+  test('$1.5 for $0.15 is placeValue', () => expect(classifyError(change(500, 485), '1.5')).toBe('placeValue'))
+  test('the price instead of the change is concept', () => expect(classifyError(change(2000, 1345), '13.45')).toBe('concept'))
+  test('a dollar not taken when borrowing is regrouping', () => expect(classifyError(change(2000, 1345), '7.55')).toBe('regrouping'))
+  test('money: anything else is unknown', () => expect(classifyError(change(2000, 1345), '6.50')).toBe('unknown'))
+
+  test('convert 3 ft to in typed 30 is unitConversion', () => expect(classifyError(convert('units-customary', 3, 12, true), '30')).toBe('unitConversion'))
+  test('convert 2 hours with 100 minutes in an hour is unitConversion', () => expect(classifyError(convert('units-customary', 2, 60, true), '200')).toBe('unitConversion'))
+  test('convert 18 inches to feet multiplied instead of divided is unitConversion', () => expect(classifyError(convert('units-customary', 18, 12, false), '216')).toBe('unitConversion'))
+  test('metric off by a power of ten is placeValue; reversed conversion wins (R16)', () => {
+    expect(classifyError(convert('units-metric', 4, 1000, true), '400')).toBe('placeValue')
+    expect(classifyError(convert('units-metric', 4, 1000, true), '40,000')).toBe('placeValue')
+    expect(classifyError(convert('units-metric', 30, 10, false), '300')).toBe('unitConversion')
+  })
+
+  registerAllTemplates()
+  const MEASURE_CHOICE_SKILLS = ['money-change', 'units-customary', 'units-metric']
+
+  /** The item with its choice answer replaced by the typed answer of the right kind. */
+  function typedVersion(item: Item): Item {
+    const label = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    if (item.skillId === 'money-change') return { ...item, answer: { kind: 'money', cents: parseMoney(label)! }, choices: undefined }
+    const v = parseFraction(label.replace(/,/g, ''))!
+    return { ...item, answer: v.num === 0 ? { kind: 'number', value: v.whole } : { kind: 'fraction', value: v }, choices: undefined }
+  }
+
+  test('every tagged measurement distractor, typed as text, classifies to its own tag', () => {
+    const unmatched: string[] = []
+    let checked = 0
+    for (const skillId of MEASURE_CHOICE_SKILLS) {
+      for (const format of ['symbolic', 'visual', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { continue }
+          if (item.answer.kind !== 'choice' || item.format === 'spotMistake') continue
+          const typedItem = typedVersion(item)
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            checked++
+            const got = classifyError(typedItem, c.label)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${c.label}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(300)
+    expect(unmatched).toEqual([])
+  })
+
+  test('typed time and change items carry operands that give the answer', () => {
+    let seen = 0
+    for (const skillId of ['time-elapsed', 'money-change']) {
+      for (const format of ['symbolic', 'visual', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 3, format }) } catch { continue }
+          const a = item.answer
+          if (a.kind !== 'time' && a.kind !== 'money') continue
+          seen++
+          expect(item.operands, item.id).toBeDefined()
+          const { a: x, b: y, op } = item.operands!
+          const r = op === '+' ? x + y : x - y
+          if (a.kind === 'money') expect(r, item.id).toBe(a.cents)
+          else if (a.mode === 'duration') expect(r, item.id).toBe(60 * a.hours + a.minutes)
+          else expect((((r % 720) + 720) % 720), item.id).toBe((a.hours % 12) * 60 + a.minutes)
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(500)
+  })
+
+  test('every typed time item: base-100 hour work is unitConversion, the duration taken the wrong way is concept', () => {
+    const unmatched: string[] = []
+    const hhmm = (t: number): number => 100 * Math.floor(t / 60) + (t % 60)
+    for (const format of ['symbolic', 'visual', 'word'] as const) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const item = generateItem('time-elapsed', { seed, choices: 3, format })
+        const a = item.answer
+        if (a.kind !== 'time' || !item.operands) continue
+        const { a: x, b: y, op } = item.operands
+        const right = a.mode === 'duration' ? 60 * a.hours + a.minutes : (a.hours % 12) * 60 + a.minutes
+        if (a.mode === 'duration') {
+          const r = hhmm(x) - hhmm(y)
+          if (r !== hhmm(right)) {
+            const got = classifyError(item, `${Math.floor(r / 100)}h ${r % 100}m`)
+            if (got !== 'unitConversion') unmatched.push(`${item.prompt}: ${r} ${got}`)
+          }
+          continue
+        }
+        const face = ((x % 720) + 720) % 720
+        let r = hhmm(face < 60 ? face + 720 : face) + (op === '+' ? hhmm(y) : -hhmm(y))
+        if (r < 100) r += 1200
+        const h = ((Math.floor(r / 100) - 1) % 12) + 1
+        if (h * 60 + (r % 100) !== right && (h % 12) * 60 + (r % 100) !== right) {
+          const got = classifyError(item, `${h}:${String(r % 100).padStart(2, '0')}`)
+          if (got !== 'unitConversion') unmatched.push(`${item.prompt}: base-100 ${h}:${r % 100} ${got}`)
+        }
+        const w = ((((op === '+' ? x - y : x + y) % 720) + 720) % 720)
+        if (w !== right) {
+          const got = classifyError(item, `${Math.floor(w / 60) || 12}:${String(w % 60).padStart(2, '0')}`)
+          if (got !== 'concept') unmatched.push(`${item.prompt}: wrong way ${got}`)
+        }
+      }
+    }
     expect(unmatched).toEqual([])
   })
 })
