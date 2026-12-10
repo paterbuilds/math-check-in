@@ -43,12 +43,7 @@ export function skillDone(skillId: string, a: Analysis): boolean {
  * Ruling R8: a prerequisite also counts as ready when its own strand is finished (the prerequisite can never be resolved —
  * e.g. compare-order untested because place-value came out not yet). Ruling R15: finished means no open unit AND no unit
  * held back by an unready cross-strand prerequisite; a strand that is only waiting (fractions on div-facts) is not finished.
- */
-export function crossStrandReady(skillId: string, a: Analysis): boolean {
-  return ready(skillId, a, [])
-}
-
-/**
+ *
  * `stack`: strands whose open state is being worked out further up the call chain. A strand already on it counts as not
  * finished, so a cycle between strands can only make a skill wait (never loop). Strand prerequisites run from later strands
  * to earlier ones, so in practice no cycle arises and the answer is exact.
@@ -86,14 +81,10 @@ function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[
  * except on a step down from a skill reopened by a failed spot-check (Ruling R17), so the struggle boundary is found.
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
  * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
- * already started there. Neither the walk nor the sweep enters a skill that is not crossStrandReady.
+ * already started there. Neither the walk nor the sweep enters a skill whose cross-strand prerequisites are not ready.
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
-  return openUnitIn(strand, a, [])
-}
-
-function openUnitIn(strand: StrandId, a: Analysis, stack: readonly StrandId[]): Unit | null {
-  return walkStrand(strand, a, stack).unit
+  return walkStrand(strand, a, []).unit
 }
 
 /**

@@ -205,40 +205,45 @@ const gaugeVisual: ItemTemplate = {
   },
 }
 
+const marks = (n: number): string => (n === 1 ? 'mark' : 'marks')
+
 const gaugeSymbolic: ItemTemplate = {
   id: `${GAUGE}.symbolic`, skillId: GAUGE, format: 'symbolic',
   make(rng) {
     const kind = rng.pick(['thermometer', 'scale', 'gas', 'cup'] as const)
     const base = { skillId: GAUGE, format: 'symbolic' as const }
     if (kind === 'thermometer' || kind === 'scale') {
-      const d = wholeDial(rng, kind)
+      // Re-drawn until the reading is between labels: "0 marks above the 40-degree label" is no question.
+      let d: ReturnType<typeof wholeDial>
+      do d = wholeDial(rng, kind)
+      while ((d.value - d.min) % d.labelEvery === 0)
       const below = d.min + Math.floor((d.value - d.min) / d.labelEvery) * d.labelEvery
       const j = (d.value - below) / d.step
       const prompt = kind === 'thermometer'
-        ? `A thermometer is marked every ${d.step} ${d.step === 1 ? 'degree' : 'degrees'}. The red line ends ${j} marks above the ${below}-degree label. What temperature does it show, in degrees?`
-        : `A kitchen scale is marked every ${d.step} grams. The needle is ${j} marks past the ${below}-gram label. How many grams does it show?`
+        ? `A thermometer is marked every ${d.step} ${d.step === 1 ? 'degree' : 'degrees'}. The red line ends ${j} ${marks(j)} above the ${below}-degree label. What temperature does it show, in degrees?`
+        : `A kitchen scale is marked every ${d.step} grams. The needle is ${j} ${marks(j)} past the ${below}-gram label. How many grams does it show?`
       return typedReading({ ...base, prompt }, W(d.value))
     }
     if (kind === 'gas') {
       const parts = rng.pick([4, 8])
       const k = rng.int(1, parts - 1)
-      const prompt = `A gas gauge has ${parts} equal parts from E, for empty, to F, for full. The needle is ${k} marks above E. What fraction of a tank is left?`
+      const prompt = `A gas gauge has ${parts} equal parts from E, for empty, to F, for full. The needle is ${k} ${marks(k)} above E. What fraction of a tank is left?`
       return typedReading({ ...base, prompt }, ratio(k, parts))
     }
     const tpc = rng.pick([2, 3, 4])
     let j: number
     do j = rng.int(1, 3 * tpc - 1)
     while (j % tpc === 0)
-    const prompt = `A measuring cup is marked every 1/${tpc} cup. The water is ${j} marks above the bottom. How many cups of water is that?`
+    const prompt = `A measuring cup is marked every 1/${tpc} cup. The water is ${j} ${marks(j)} above the bottom. How many cups of water is that?`
     return typedReading({ ...base, prompt }, ratio(j, tpc))
   },
   solve: item => {
     const p = item.prompt
-    let m = /marked every (\d+) (?:degree|degrees|grams)\. .* (\d+) marks (?:above|past) the (\d+)-/.exec(p)
+    let m = /marked every (\d+) (?:degree|degrees|grams)\. .* (\d+) marks? (?:above|past) the (\d+)-/.exec(p)
     if (m) return String(Number(m[3]) + Number(m[1]) * Number(m[2]))
-    m = /has (\d+) equal parts .* needle is (\d+) marks/.exec(p)
+    m = /has (\d+) equal parts .* needle is (\d+) marks?/.exec(p)
     if (m) return fracText(ratio(Number(m[2]), Number(m[1])))
-    m = /marked every 1\/(\d+) cup\. The water is (\d+) marks/.exec(p)
+    m = /marked every 1\/(\d+) cup\. The water is (\d+) marks?/.exec(p)
     if (m) return fracText(ratio(Number(m[2]), Number(m[1])))
     throw new Error(`cannot read "${p}"`)
   },

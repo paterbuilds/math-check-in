@@ -1,5 +1,5 @@
-import { answerText, parseFraction } from '../../src/domain/answers'
 // @vitest-environment jsdom
+import { answerText, parseFraction } from '../../src/domain/answers'
 import 'fake-indexeddb/auto'
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { ANSWER_GUARD_MS, App } from '../../src/ui/app'
@@ -596,6 +596,23 @@ describe('fraction pad (Review Focus #2)', () => {
     const [r] = await repo.responses()
     expect(r).toMatchObject({ given: '1 3/4', correct: true })
     expect(r.note).toBeUndefined()
+  })
+
+  test('a mixed-form item starts on the whole-number box (Ruling R20)', async () => {
+    const prompt = 'Write 7/4 as a mixed number.'
+    const mixed: Item = { ...plainFrac, id: 'frac-mixed-improper.word:4', skillId: 'frac-mixed-improper', templateId: 'frac-mixed-improper.word',
+      format: 'word', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: { whole: 1, num: 3, den: 4 }, form: 'mixed' } }
+    await launchWith(mixed)
+    expect(box('Whole number').getAttribute('aria-pressed')).toBe('true')
+    expect(box('Top number').getAttribute('aria-pressed')).toBe('false')
+    keys('1')
+    expect(box('Whole number').textContent).toContain('1')
+  })
+
+  test('a proper-fraction item starts on the top box (Ruling R20)', async () => {
+    await launchWith(fracItem)
+    expect(box('Top number').getAttribute('aria-pressed')).toBe('true')
+    expect(box('Whole number').getAttribute('aria-pressed')).toBe('false')
   })
 
   test('a "write as an improper fraction" item has no whole-number box (Rulings R12, R13)', async () => {

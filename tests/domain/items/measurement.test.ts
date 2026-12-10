@@ -428,3 +428,33 @@ describe('instrument questions', () => {
     }
   })
 })
+
+describe('student-facing wording and realism (final review)', () => {
+  const scanned: ItemTemplate[] = SKILLS.filter(s => s.strand === 'fractions' || s.strand === 'measurement').flatMap(s => templatesFor(s.id))
+  test('every fraction and measurement template x 400 seeds: singular marks, no 0 marks, real-world amounts and prices', () => {
+    let cups = 0, shelf = 0
+    for (const t of scanned) {
+      for (let seed = 1; seed <= 400; seed++) {
+        const it = build(t, seed)
+        const text = [it.prompt, ...(it.visual && 'lines' in it.visual ? it.visual.lines : [])].join('\n')
+        expect(text, it.id).not.toMatch(/\b1 marks\b/)
+        expect(text, it.id).not.toMatch(/\b0 marks\b/)
+        if (/medicine cup/i.test(it.prompt)) {
+          cups++
+          const m = /marked every (\d+) .* (\d+) marks? above the (\d+)-milliliter/.exec(it.prompt)!
+          expect(Number(m[3]) + Number(m[1]) * Number(m[2]), it.prompt).toBeLessThanOrEqual(30)
+        }
+        if (t.id === 'money-count.story.groceries' || t.id === 'money-change.story.store') {
+          const prices = [...it.prompt.matchAll(/ for \$\d+\.(\d\d)/g)].map(m => m[1])
+          expect(prices.length, it.prompt).toBeGreaterThan(0)
+          for (const c of prices) { shelf++; expect(c, it.prompt).toMatch(/[59]$/) }
+        }
+        if (/screw ends/.test(it.prompt)) expect(Number(/the (\d+)-centimeter/.exec(it.prompt)![1]), it.prompt).toBeLessThanOrEqual(6)
+        if (/lumber|board/.test(it.prompt)) expect(it.prompt, it.id).not.toMatch(/\byards?\b/)
+        if (/IV bag/.test(it.prompt)) expect(it.prompt, it.id).toMatch(/\b(1 liter|1,000 milliliters)\b/)
+      }
+    }
+    expect(cups).toBeGreaterThan(50)
+    expect(shelf).toBeGreaterThan(200)
+  })
+})

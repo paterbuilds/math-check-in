@@ -1,5 +1,5 @@
-import { answerText } from '../../src/domain/answers'
 // @vitest-environment jsdom
+import { answerText } from '../../src/domain/answers'
 import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { App } from '../../src/ui/app'

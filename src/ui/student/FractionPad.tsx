@@ -20,16 +20,17 @@ export function fractionEntry(b: Boxes): string | null {
   return f.whole > 0 ? `${f.whole} ${f.num}/${f.den}` : `${f.num}/${f.den}`
 }
 
-interface Props { mixed: boolean; disabled: boolean; onAnswer: (given: string) => void }
+interface Props { mixed: boolean; startWhole: boolean; disabled: boolean; onAnswer: (given: string) => void }
 
 /**
- * A whole-number box (only when `mixed`), a top box over a bottom box, filled from big digit keys. The top box is
- * selected first: the whole box is optional, so it is reached by tapping it or by "Next box" after the bottom box.
+ * A whole-number box (only when `mixed`), a top box over a bottom box, filled from big digit keys. Ruling R20: the whole
+ * box is selected first when `startWhole` (a mixed number is asked for, so its whole part is typed first); otherwise the
+ * top box is, and the optional whole box is reached by tapping it or by "Next box" after the bottom box.
  */
-export function FractionPad({ mixed, disabled, onAnswer }: Props) {
+export function FractionPad({ mixed, startWhole, disabled, onAnswer }: Props) {
   const order: Box[] = mixed ? ['whole', 'num', 'den'] : ['num', 'den']
   const [boxes, setBoxes] = useState<Boxes>({ whole: '', num: '', den: '' })
-  const [at, setAt] = useState<Box>('num')
+  const [at, setAt] = useState<Box>(mixed && startWhole ? 'whole' : 'num')
   const entry = fractionEntry(boxes)
 
   const type = (d: string): void => setBoxes(b => (b[at].length >= MAX_DIGITS ? b : { ...b, [at]: b[at] + d }))

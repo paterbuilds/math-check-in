@@ -33,8 +33,9 @@ export function AnswerInputs({ item, disabled, onAnswer }: Props) {
   }
   if (item.answer.kind === 'fraction') {
     // Ruling R13: always offer the whole-number box (showing it only for answers of 1 or more would give away the
-    // answer's size), except when an improper fraction is asked for.
-    return <FractionPad key={item.id} mixed={item.answer.form !== 'improper'} disabled={disabled} onAnswer={onAnswer} />
+    // answer's size), except when an improper fraction is asked for. Ruling R20: a mixed number asked for starts on the whole box.
+    const { form } = item.answer
+    return <FractionPad key={item.id} mixed={form !== 'improper'} startWhole={form === 'mixed'} disabled={disabled} onAnswer={onAnswer} />
   }
   if (item.answer.kind === 'money') return <MoneyPad key={item.id} disabled={disabled} onAnswer={onAnswer} />
   if (item.answer.kind === 'time') return <TimeEntry key={item.id} mode={item.answer.mode} disabled={disabled} onAnswer={onAnswer} />

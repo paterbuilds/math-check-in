@@ -13,8 +13,8 @@ import type { Made } from './wholeOpsCommon'
 
 /**
  * Adult-context story problems for the nine measurement skills: shift and bus times, tips and groceries, change at a
- * store, the gas station and the pharmacy, recipes in cups and ounces, lumber in feet and inches, shipping weights,
- * medicine in milliliters, gas. Every template is format 'word' with id `${skillId}.story.<name>` and needs no picture.
+ * store, the gas station and the pharmacy, recipes in cups and ounces, lumber in feet and inches, fabric in feet and
+ * yards, shipping weights, medicine in milliliters, gas. Every template is format 'word' with id `${skillId}.story.<name>` and needs no picture.
  * Typed time, change and conversion items carry operands for the error classifier. Each solve() re-reads the prompt.
  */
 
@@ -135,8 +135,16 @@ const countTips = story(COUNT, 'tips', rng => {
 const GROCERIES: [string, number, number][] = [
   ['bread', 249, 449], ['milk', 289, 499], ['eggs', 299, 649], ['coffee', 699, 1299], ['chicken', 599, 1499], ['rice', 199, 599],
 ]
+/** A shelf price from lo to hi cents that ends in 5 or 9 cents, as store prices do ($4.49, $12.95). */
+function shelfPrice(rng: Rng, lo: number, hi: number): number {
+  let price: number
+  do price = 10 * rng.int(Math.floor(lo / 10), Math.floor(hi / 10)) + rng.pick([5, 9])
+  while (price < lo || price > hi)
+  return price
+}
+
 const countGroceries = story(COUNT, 'groceries', rng => {
-  const picked = rng.shuffle(GROCERIES).slice(0, rng.int(2, 3)).map(([what, lo, hi]) => ({ what, cents: rng.int(lo, hi) }))
+  const picked = rng.shuffle(GROCERIES).slice(0, rng.int(2, 3)).map(([what, lo, hi]) => ({ what, cents: shelfPrice(rng, lo, hi) }))
   const list = picked.map(p => `${p.what} for ${moneyText(p.cents)}`)
   const prompt = `At the grocery store you buy ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}. What is the total?`
   return word(COUNT, prompt, money(sumOf(picked.map(p => p.cents))))
@@ -151,11 +159,17 @@ const countBusCard = story(COUNT, 'busCard', rng => {
 
 const CHANGE = 'money-change'
 
-/** A price between lo and hi cents, never a whole dollar, and the bill paid with: the smallest that covers it, sometimes the next. */
-function priceAndBill(rng: Rng, lo: number, hi: number): { price: number; paid: number } {
+/**
+ * A price between lo and hi cents, never a whole dollar (a shelf price ending in 5 or 9 cents when `shelf`), and the
+ * bill paid with: the smallest that covers it, sometimes the next. Gas and pharmacy totals keep any cents.
+ */
+function priceAndBill(rng: Rng, lo: number, hi: number, shelf = false): { price: number; paid: number } {
   let price: number
-  do price = rng.int(lo, hi)
-  while (price % 100 === 0)
+  if (shelf) price = shelfPrice(rng, lo, hi)
+  else {
+    do price = rng.int(lo, hi)
+    while (price % 100 === 0)
+  }
   const i = PAID_WITH.findIndex(b => b > price)
   const paid = PAID_WITH[Math.min(PAID_WITH.length - 1, i + (rng.next() < 0.3 ? 1 : 0))]
   return { price, paid }
@@ -180,7 +194,7 @@ const solveChange = (item: Item): string => {
 const STORE: [string, number, number][] = [['a pair of work boots', 3999, 8999], ['a work shirt', 1299, 2999], ['a phone charger', 899, 2499], ['a set of wrenches', 1899, 4499]]
 const changeStore = story(CHANGE, 'store', (rng, { choices }) => {
   const [what, lo, hi] = rng.pick(STORE)
-  const { price, paid } = priceAndBill(rng, lo, hi)
+  const { price, paid } = priceAndBill(rng, lo, hi, true)
   return changeItem(rng, `You buy ${what} for ${moneyText(price)} and pay with ${moneyText(paid)}. How much change should you get?`, price, paid, choices)
 }, solveChange)
 
@@ -297,8 +311,12 @@ const custRecipe = customaryStory('recipe', [
 
 const custLumber = customaryStory('lumber', [
   { c: convFor(CUSTOMARY, 'inch', 'foot'), lo: 2, hi: 12 },
-  { c: convFor(CUSTOMARY, 'foot', 'yard'), lo: 2, hi: 9 },
 ], (from, to) => `A piece of lumber is ${from} long. How long is it in ${to}?`)
+
+// Fabric is sold by the yard (lumber is not), so feet and yards live here.
+const custFabric = customaryStory('fabric', [
+  { c: convFor(CUSTOMARY, 'foot', 'yard'), lo: 2, hi: 9 },
+], (from, to) => `At the fabric store, you have ${from} of cloth cut for curtains. How many ${to} is that?`)
 
 const custShipping = customaryStory('shipping', [
   { c: convFor(CUSTOMARY, 'ounce', 'pound'), lo: 1, hi: 9 },
@@ -308,8 +326,9 @@ const custGas = customaryStory('gas', [
   { c: convFor(CUSTOMARY, 'quart', 'gallon'), lo: 1, hi: 5 },
 ], (from, to) => `A gas can for a lawn mower holds ${from}. How many ${to} is that?`)
 
+// A jug rather than an IV bag: IV bags hold at most 1 liter, while clinic jugs of 1 to 3 liters are common.
 const metMedicine = metricStory('medicine', [{ c: convFor(METRIC, 'milliliter', 'liter'), lo: 1, hi: 3 }],
-  (from, to) => `An IV bag at a clinic holds ${from} of saline. How many ${to} is that?`)
+  (from, to) => `A clinic buys rubbing alcohol in a jug that holds ${from}. How many ${to} is that?`)
 
 const metShipping = metricStory('shipping', [{ c: convFor(METRIC, 'gram', 'kilogram'), lo: 2, hi: 20 }],
   (from, to) => `A box of tools weighs ${from}. What is its weight in ${to}?`)
@@ -353,10 +372,10 @@ function solveInches(item: Item): string {
 }
 
 const rulerScrew = story(RULER, 'screw', rng => {
-  const k = rng.int(1, 9), w = rng.int(1, 15)
-  const prompt = `A ruler is marked in millimeters. A screw ends ${k} marks past the ${w}-centimeter line. How long is the screw, in millimeters?`
+  const k = rng.int(1, 9), w = rng.int(1, 6)
+  const prompt = `A ruler is marked in millimeters. A screw ends ${k} ${marks(k)} past the ${w}-centimeter line. How long is the screw, in millimeters?`
   return word(RULER, prompt, { kind: 'number', value: 10 * w + k })
-}, item => { const [, k, w] = /(\d+) marks past the (\d+)-centimeter/.exec(item.prompt)!; return String(10 * Number(w) + Number(k)) })
+}, item => { const [, k, w] = /(\d+) marks? past the (\d+)-centimeter/.exec(item.prompt)!; return String(10 * Number(w) + Number(k)) })
 
 // ---------- read-scale-gauge ----------
 
@@ -375,7 +394,7 @@ const solveDial = (item: Item): string => {
 }
 
 const gaugeMedicine = story(GAUGE, 'medicine', rng => {
-  const step = rng.pick([1, 2]), j = rng.int(1, 10 / step - 1), base = 10 * rng.int(1, 3)
+  const step = rng.pick([1, 2]), j = rng.int(1, 10 / step - 1), base = 10 * rng.int(1, 2) // at most 29 mL: medicine cups hold 30
   const prompt = `A medicine cup is marked every ${step} ${step === 1 ? 'milliliter' : 'milliliters'}, with a number every 10. The syrup is ${j} ${marks(j)} above the ${base}-milliliter line. How many milliliters is that?`
   return word(GAUGE, prompt, { kind: 'number', value: base + step * j })
 }, solveDial)
@@ -392,7 +411,7 @@ export const MEASUREMENT_WORD_TEMPLATES: ItemTemplate[] = [
   countTips, countGroceries, countBusCard,
   changeStore, changeGas, changePharmacy,
   chooseLumber, chooseShipping, chooseMedicine, chooseGas,
-  custRecipe, custLumber, custShipping, custGas,
+  custRecipe, custLumber, custFabric, custShipping, custGas,
   metMedicine, metShipping, metLumber, metRoute,
   rulerPipe, rulerTrim, rulerScrew,
   gaugeGas, gaugeMedicine, gaugeShipping,

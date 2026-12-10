@@ -1,6 +1,6 @@
 // @ts-nocheck -- one-off generator; node types are not installed
-import { writeFileSync } from 'node:fs'
-import { test } from 'vitest'
+import { existsSync, writeFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
 import { createRng } from '../../src/domain/rng'
 import { SKILLS } from '../../src/domain/skillmap'
 import { enqueueSpotChecks, nextStep, recordResponse, skillUnit, statuses } from '../../src/domain/engine/engine'
@@ -13,8 +13,26 @@ import { mkProfile } from '../storage/helpers'
 
 /**
  * One-off generator: writes tests/fixtures/stage1-backup.json from the UNCHANGED Stage 1 code.
- * Does nothing unless MAKE_FIXTURE=1. The fixture is never regenerated after Stage 2 work starts.
+ * Does nothing unless MAKE_FIXTURE=1. The fixture is never regenerated after Stage 2 work starts: writeOnce refuses to
+ * overwrite it, so the generator throws while the file exists.
  */
+const FIXTURE = new URL('./stage1-backup.json', import.meta.url)
+
+const refuse = (url: URL): never => {
+  throw new Error(`${url.pathname} already exists: the Stage 1 fixture is never regenerated (it must come from the unchanged Stage 1 code)`)
+}
+
+/** Writes the file only if it does not exist yet; otherwise throws and leaves it untouched. */
+function writeOnce(url: URL, text: string): void {
+  if (existsSync(url)) refuse(url)
+  try {
+    writeFileSync(url, text, { flag: 'wx' })
+  } catch (e) {
+    if (e.code === 'EEXIST') refuse(url)
+    throw e
+  }
+}
+
 const NOW = Date.UTC(2026, 11, 8, 15)
 
 const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
@@ -23,6 +41,7 @@ const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
 const KNOWS = new Set(ALL_UNITS.filter(u => !u.startsWith('div-long') && !/^mul-multidigit#(3x2|3x3|4x3|5x4)$/.test(u)))
 
 test.skipIf(!process.env.MAKE_FIXTURE)('writes tests/fixtures/stage1-backup.json', () => {
+  if (existsSync(FIXTURE)) refuse(FIXTURE) // before any work is done
   const rng = createRng(1)
   let n = 0
   const answer = (item: Item, context: Response['context'], at: number): Response => {
@@ -64,5 +83,11 @@ test.skipIf(!process.env.MAKE_FIXTURE)('writes tests/fixtures/stage1-backup.json
     expectedBaselinePct[k] = pctOf(baselineEvidence(profile, responses, k))
   }
   const backup: ExportFile = { app: 'ged-math-diagnostic', schema: 1, exportedAt: now, studentId: profile.studentId, profile, responses }
-  writeFileSync(new URL('./stage1-backup.json', import.meta.url), JSON.stringify({ backup, expectedStatuses, expectedBaselinePct, now }, null, 1) + '\n')
+  writeOnce(FIXTURE, JSON.stringify({ backup, expectedStatuses, expectedBaselinePct, now }, null, 1) + '\n')
+})
+
+test('refuses to overwrite an existing stage1-backup.json', () => {
+  // Checked first, so a missing fixture fails here instead of being written by the guard under test.
+  expect(existsSync(FIXTURE)).toBe(true)
+  expect(() => writeOnce(FIXTURE, '{}\n')).toThrow(/already exists.*never regenerated/)
 })
