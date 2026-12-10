@@ -50,14 +50,36 @@ export function skillDone(skillId: string, a: Analysis): boolean {
  */
 function ready(skillId: string, a: Analysis, stack: readonly StrandId[]): boolean {
   const s = GRAPH.get(skillId)
-  return s.prereqs.every(id => {
+  // Ruling S7: the cross-strand prerequisites of every same-strand skill below this one count too, because mastering
+  // this skill makes those skills (and, through them, their other-strand prerequisites) assumed.
+  const cross = sameStrandClosure(skillId).flatMap(id => GRAPH.get(id).prereqs.filter(p => GRAPH.get(p).strand !== s.strand))
+  return [...new Set(cross)].every(id => {
     const p = GRAPH.get(id)
-    if (p.strand === s.strand || p.teacherCheckOnly) return true
+    if (p.teacherCheckOnly) return true
     const st = a.skills.get(id)
     if (st === 'mastered' || st === 'assumed' || skillDone(id, a)) return true
     // A strand-level prerequisite cycle would deadlock here (each strand waits on the other); tests/domain/skillmap.test.ts keeps them acyclic.
     return !stack.includes(p.strand) && strandFinished(p.strand, a, [...stack, s.strand])
   })
+}
+
+const closureMemo = new Map<string, string[]>()
+
+/** The skill and every skill of its strand below it through same-strand prerequisites (the graph is fixed, so memoised). */
+function sameStrandClosure(skillId: string): string[] {
+  let out = closureMemo.get(skillId)
+  if (!out) {
+    const strand = GRAPH.get(skillId).strand
+    const seen = new Set<string>([skillId])
+    const todo = [skillId]
+    while (todo.length) {
+      for (const p of GRAPH.get(todo.pop()!).prereqs) {
+        if (!seen.has(p) && GRAPH.get(p).strand === strand) { seen.add(p); todo.push(p) }
+      }
+    }
+    closureMemo.set(skillId, (out = [...seen]))
+  }
+  return out
 }
 
 /** Per-analysis memo of strand-finished answers, keyed by strand and the (sorted) stack it was worked out under. Pure: an Analysis is never mutated. */

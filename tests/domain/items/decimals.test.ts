@@ -289,6 +289,13 @@ describe('dec-frac-convert', () => {
     for (const i of thirds) {
       expect(i.answer.kind).toBe('choice')
       expect(i.choices!.every(c => /^about \d/.test(c.label))).toBe(true)
+      // "about" only on genuine approximations: each choice is some n/3 or n/6 that does not end, rounded to 2 places.
+      for (const c of i.choices!) {
+        const v = parseDecimal(c.label.replace(/^about /, ''))!
+        const approx = [3, 6].some(den => Array.from({ length: 12 }, (_, k) => k + 1).some(n =>
+          (n * 100) % den !== 0 && Math.round((n * 100) / den) === v.units * 10 ** (2 - v.places) && v.places === 2))
+        expect([c.label, approx]).toEqual([c.label, true])
+      }
       expect(i.choices!.find(c => i.answer.kind === 'choice' && c.id === i.answer.choiceId)!.label).toMatch(/^about 0\.(33|67)$/)
     }
   })

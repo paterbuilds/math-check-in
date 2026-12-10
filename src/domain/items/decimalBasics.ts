@@ -393,9 +393,13 @@ const convertVisual: ItemTemplate = {
   },
 }
 
+/**
+ * Thirds are offered only as rounded choices, so every choice is a genuine approximation ("about"): the other third,
+ * a nearby sixth (1/6, 5/6) and the whole added (1 1/3, 1 2/3), all values that never end, rounded to 2 places.
+ */
 const THIRDS: Record<1 | 2, { right: Dec; wrongs: DecWrong[] }> = {
-  1: { right: dec(33, 2), wrongs: [{ value: dec(13, 2), error: 'wholeNumberThinking' }, { value: dec(3, 0), error: 'concept' }, { value: dec(67, 2), error: 'concept' }] },
-  2: { right: dec(67, 2), wrongs: [{ value: dec(23, 2), error: 'wholeNumberThinking' }, { value: dec(15, 1), error: 'concept' }, { value: dec(33, 2), error: 'concept' }] },
+  1: { right: dec(33, 2), wrongs: [{ value: dec(67, 2), error: 'concept' }, { value: dec(17, 2), error: 'concept' }, { value: dec(133, 2), error: 'concept' }] },
+  2: { right: dec(67, 2), wrongs: [{ value: dec(33, 2), error: 'concept' }, { value: dec(83, 2), error: 'concept' }, { value: dec(167, 2), error: 'concept' }] },
 }
 const about = (x: Dec): string => `about ${decLabel(x)}`
 

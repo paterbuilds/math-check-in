@@ -34,7 +34,6 @@ const skillOf = (id: string) => SKILLS.find(s => s.id === id)!
 const isFraction = (i: Item): boolean => skillOf(i.skillId).strand === 'fractions'
 const STAGE1_UNITS = ALL_UNITS.filter(u => ['numberSense', 'wholeOps'].includes(skillOf(u.split('#')[0]).strand))
 const FRACTION_UNITS = ALL_UNITS.filter(u => skillOf(u.split('#')[0]).strand === 'fractions')
-const DECIMAL_UNITS = ALL_UNITS.filter(u => skillOf(u.split('#')[0]).strand === 'decimals')
 
 type Student = (item: Item, context: Response['context'], at: number) => Response
 
@@ -300,11 +299,9 @@ const strandFinishedAt = (responses: Response[], i: number, id: string): boolean
 /** Fails place-value (so compare-order is never tested) and frac-equivalent. */
 const R8_STUDENT_UNITS = (): Set<string> => allBut('place-value', 'frac-equivalent')
 /** Fails the multiplication and division facts and everything built on them, and every fraction skill but frac-meaning. */
-// No decimals either: a mastered dec-add-sub makes dec-meaning, and through it frac-meaning (a cross-strand prerequisite),
-// assumed before the fraction walk steps down to frac-meaning; this student is about the fraction walk.
 const mulFactsStudent = (): Set<string> => allBut('mul-facts', 'div-facts', 'order-of-ops',
   ...ALL_UNITS.filter(u => u.startsWith('mul-multidigit#') || u.startsWith('div-long#')),
-  ...FRACTION_UNITS.filter(u => u !== 'frac-meaning'), ...DECIMAL_UNITS)
+  ...FRACTION_UNITS.filter(u => u !== 'frac-meaning'))
 
 describe('cross-strand gating and fraction spot-checks', () => {
   const R8_STUDENT = R8_STUDENT_UNITS()
@@ -433,12 +430,14 @@ describe('cross-strand gating and fraction spot-checks', () => {
       return state
     }
     const analysisOf = (st: EngineState) => analyze({ responses: st.responses, settings: SETTINGS, flaggedTemplates: [], now: st.now })
-    // sub-across-zeros mastered (money-change's other-strand prerequisite; the multi-digit skills below it are assumed).
-    const control = analysisOf(answerRechecks([{ kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }]))
+    // sub-across-zeros mastered (money-change's other-strand prerequisite; the multi-digit skills below it are assumed), and
+    // number-line mastered: under Ruling S7 time-elapsed also waits on number-line, the other-strand prerequisite of time-read below it.
+    const NL: QueueEntry = { kind: 'recheck', skillId: 'number-line', remaining: 6 }
+    const control = analysisOf(answerRechecks([NL, { kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }]))
     expect(control.skills.get('sub-across-zeros')).toBe('mastered')
     expect(openUnit('measurement', control)?.skillId).toBe('time-elapsed')
     // Now time-elapsed is mastered too: its walk has nowhere to go up, so the next entry, money-change, is open.
-    const a = analysisOf(answerRechecks([{ kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }, { kind: 'recheck', skillId: 'time-elapsed', remaining: 6 }]))
+    const a = analysisOf(answerRechecks([NL, { kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }, { kind: 'recheck', skillId: 'time-elapsed', remaining: 6 }]))
     expect(a.skills.get('time-elapsed')).toBe('mastered')
     expect(skillDone('time-elapsed', a)).toBe(true)
     expect(openUnit('measurement', a)?.skillId).toBe('money-change')
@@ -530,6 +529,47 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
           seen++
           const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
           // Known (mastered or assumed, e.g. money-count below a mastered money-change) or done: the spec §7.3 gate.
+          for (const g of gates) {
+            const st = an.skills.get(g)
+            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
+          }
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+
+  test('Ruling S7: knows decimals, fails frac-equivalent (fractions slowed by failed multiplication facts): frac-meaning is asked, not assumed via dec-add-sub', () => {
+    // dec-add-sub waits until frac-meaning (a Fractions prerequisite of dec-meaning, below dec-add-sub) is resolved, so
+    // mastering dec-add-sub cannot make frac-meaning assumed before the fraction walk steps down to it.
+    // Without the fraction walk slowed, frac-meaning is reached before the Decimals strand opens anyway; mul-facts failing
+    // keeps Fractions waiting, which is when dec-add-sub used to get ahead (seed 121 is the original mulFactsStudent case).
+    for (const seed of [121, 122, 123, 124, 125]) {
+      const r = run(simStudent(mulFactsStudent(), 0.05, seed))
+      const diagFm = r.state.responses.filter(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning').length
+      expect([seed, diagFm > 0]).toEqual([seed, true])
+      expect([seed, skillStatuses(r.diagnosticState).get('frac-meaning')]).not.toEqual([seed, 'assumed'])
+      const firstDecAddSub = r.state.responses.findIndex(x => x.item.skillId === 'dec-add-sub')
+      const lastDiagFm = r.state.responses.map(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning').lastIndexOf(true)
+      expect([seed, firstDecAddSub > lastDiagFm]).toEqual([seed, true])
+    }
+  })
+
+  test('gating, weak student: no dec-add-sub item before sub-multidigit and money-count are resolved', () => {
+    const gates = ['sub-multidigit', 'money-count']
+    const knows = allBut('money-count', ...ALL_UNITS.filter(u => u.startsWith('sub-multidigit')))
+    let seen = 0
+    for (let seed = 31; seed <= 34; seed++) {
+      const student = simStudent(knows, 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 400; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (step.item.skillId === 'dec-add-sub') {
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
           for (const g of gates) {
             const st = an.skills.get(g)
             expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
