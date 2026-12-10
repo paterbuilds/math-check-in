@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd } from '../math'
 import type { Choice, ErrorType, Frac, Item, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { fracText, fracValueEq, mulF, toImproper, toMixed } from '../fractions'
@@ -15,7 +16,6 @@ export const fracChoiceId = (f: Frac): string => `f${f.whole}-${f.num}-${f.den}`
 export const fracLabel = (f: Frac): string => (f.num === 0 ? formatNumber(f.whole) : fracText(f))
 
 const top = (f: Frac): number => f.whole * f.den + f.num
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 
 /** A numerator 1..d-1 with no common factor with d. */
 export function coprimeNum(rng: Rng, d: number): number {

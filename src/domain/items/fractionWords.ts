@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd } from '../math'
 import type { Answer, Frac, Item, Op } from '../types'
 import { addF, divF, fracText, mulF, subF } from '../fractions'
 import { speakMath } from '../speakMath'
@@ -13,7 +14,6 @@ import type { Made } from './wholeOpsCommon'
  * Wording rule: a whole count and a fraction are never adjacent in the text ("3 1/2" reads as a mixed number).
  */
 
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const M = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
 const W = (n: number): Frac => ({ whole: n, num: 0, den: 1 })

@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd, sum } from '../math'
 import type { Answer, Choice, Frac, Item } from '../types'
 import { parseFraction, parseMoney } from '../answers'
 import { divF, fracText, mulF } from '../fractions'
@@ -20,7 +21,6 @@ import type { Made } from './wholeOpsCommon'
 
 const W = (n: number): Frac => ({ whole: n, num: 0, den: 1 })
 const top = (f: Frac): number => f.whole * f.den + f.num
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 
 function story(skillId: string, name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate {
   return { id: `${skillId}.story.${name}`, skillId, format: 'word', make, solve }
@@ -113,7 +113,6 @@ const elapsedDelivery = story(ELAPSED, 'delivery', rng => {
 const COUNT = 'money-count'
 /** Every "$12.35" in a text, in cents. */
 const amountsIn = (text: string): number[] => (text.match(/\$\d[\d,]*\.\d{2}/g) ?? []).map(s => parseMoney(s)!)
-const sumOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 const money = (cents: number): Answer => ({ kind: 'money', cents })
 
 const TIP_NAMES: [number, string, string][] = [
@@ -128,9 +127,9 @@ const countTips = story(COUNT, 'tips', rng => {
     if (parts.length < 3 || parts.every(p => p.v >= 100) || parts.every(p => p.v < 100)) continue
     const list = parts.map(p => `${p.k} ${p.name}`)
     const prompt = `After a shift, your tips are ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}. How much money is that in all?`
-    return word(COUNT, prompt, money(sumOf(parts.map(p => p.v * p.k))))
+    return word(COUNT, prompt, money(sum(parts.map(p => p.v * p.k))))
   }
-}, item => moneyText(sumOf([...item.prompt.matchAll(/(\d+) ((?:ten|five|one)-dollar bills?|quarters?|dimes?|nickels?)/g)].map(m => Number(m[1]) * TIP_VALUE[m[2]]))))
+}, item => moneyText(sum([...item.prompt.matchAll(/(\d+) ((?:ten|five|one)-dollar bills?|quarters?|dimes?|nickels?)/g)].map(m => Number(m[1]) * TIP_VALUE[m[2]]))))
 
 const GROCERIES: [string, number, number][] = [
   ['bread', 249, 449], ['milk', 289, 499], ['eggs', 299, 649], ['coffee', 699, 1299], ['chicken', 599, 1499], ['rice', 199, 599],
@@ -147,13 +146,13 @@ const countGroceries = story(COUNT, 'groceries', rng => {
   const picked = rng.shuffle(GROCERIES).slice(0, rng.int(2, 3)).map(([what, lo, hi]) => ({ what, cents: shelfPrice(rng, lo, hi) }))
   const list = picked.map(p => `${p.what} for ${moneyText(p.cents)}`)
   const prompt = `At the grocery store you buy ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}. What is the total?`
-  return word(COUNT, prompt, money(sumOf(picked.map(p => p.cents))))
-}, item => moneyText(sumOf(amountsIn(item.prompt))))
+  return word(COUNT, prompt, money(sum(picked.map(p => p.cents))))
+}, item => moneyText(sum(amountsIn(item.prompt))))
 
 const countBusCard = story(COUNT, 'busCard', rng => {
   const left = rng.int(5, 995), added = rng.pick([500, 1000, 1250, 2000, 2500, 4000])
   return word(COUNT, `Your bus card has ${moneyText(left)} left on it. You add ${moneyText(added)}. How much is on the card now?`, money(left + added))
-}, item => moneyText(sumOf(amountsIn(item.prompt))))
+}, item => moneyText(sum(amountsIn(item.prompt))))
 
 // ---------- money-change ----------
 
