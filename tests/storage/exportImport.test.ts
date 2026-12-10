@@ -5,6 +5,13 @@ import { applyImport, exportData, MSG_NEWER, MSG_NOT_BACKUP, MSG_WRONG_PASSWORD,
 import { dbName, mkProfile, mkResp } from './helpers'
 import type { ExportFile } from '../../src/storage/exportImport'
 import fixture from '../fixtures/stage1-backup.json'
+import fixture2 from '../fixtures/stage2-backup.json'
+import { nextStep, recordResponse, skillUnit, statuses } from '../../src/domain/engine/engine'
+import type { EngineState } from '../../src/domain/engine/engine'
+import { registerAllTemplates } from '../../src/domain/items'
+import { engineState, seedFor } from '../../src/ui/student/session'
+import { baselineEvidence, pctOf } from '../../src/ui/teacher/view'
+import type { Response } from '../../src/domain/types'
 
 async function seeded() {
   const repo = await openDb(dbName())
@@ -230,5 +237,64 @@ describe('Stage 1 backup compatibility (spec §10)', () => {
     expect((await parseImport(withResp({ correct: false, error: 'unitConversion' }))).ok).toBe(true)
     expect(await parseImport(withResp({ note: 'messy' }))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
     expect(await parseImport(withResp({ correct: false, error: 'typo' }))).toEqual({ ok: false, reason: MSG_NOT_BACKUP })
+  })
+})
+
+describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
+  registerAllTemplates()
+  const { backup, expectedStatuses, expectedBaselinePct, oneMissNotYet, now } = fixture2 as unknown as {
+    backup: ExportFile; expectedStatuses: Record<string, string>; expectedBaselinePct: Record<string, number | undefined>
+    oneMissNotYet: string[]; now: number
+  }
+  const imported = async () => {
+    const parsed = await parseImport(blob(JSON.stringify(backup)))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    const repo = await openDb(dbName())
+    await applyImport(repo, parsed.data, 'replace')
+    return { profile: (await repo.getProfile())!, responses: await repo.responses() }
+  }
+  const missesOf = (rs: Response[], unit: string): number =>
+    rs.filter(r => skillUnit(r.item.skillId, r.item.rungId) === unit && (r.idk || !r.correct)).length
+
+  test('Stage 2 fixture: every unit keeps its status except oneMissNotYet units, which become unsure', async () => {
+    const { profile, responses } = await imported()
+    const got = Object.fromEntries([...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status]))
+    const want = { ...expectedStatuses }
+    for (const u of oneMissNotYet) {
+      expect([u, expectedStatuses[u], missesOf(responses, u)]).toEqual([u, 'notYet', 1])
+      want[u] = 'unsure'
+    }
+    expect(got).toEqual(want)
+  })
+
+  test('Stage 2 fixture: baseline figures unchanged', async () => {
+    const { profile, responses } = await imported()
+    const got = Object.fromEntries(Object.keys(expectedBaselinePct).map(k => [k, pctOf(baselineEvidence(profile, responses, k))]))
+    expect(got).toEqual(expectedBaselinePct)
+  })
+
+  test.skipIf(oneMissNotYet.length === 0)('Stage 2 fixture: a one-miss unit is offered again by the walk', async () => {
+    // (Skipped only if the fixture had no one-miss "not yet"; it has ["frac-compare"].)
+    const { profile, responses } = await imported()
+    const seed = seedFor(profile.studentId)
+    let state: EngineState = engineState(profile, responses, now)
+    const offered = new Set<string>()
+    for (let i = 0; i < 200 && !oneMissNotYet.every(u => offered.has(u)); i++) {
+      const step = nextStep(state, seed)
+      if (!step) break
+      const unit = skillUnit(step.item.skillId, step.item.rungId)
+      if (step.context === 'diagnostic') offered.add(unit)
+      const at = state.now + 20_000
+      const r: Response = { id: `walk${i}`, itemId: step.item.id, item: step.item, given: 'right', idk: false, correct: true, ms: 4000, at, sessionId: 's2', context: step.context }
+      state = recordResponse({ ...state, now: at }, r)
+    }
+    for (const u of oneMissNotYet) expect([u, offered.has(u)]).toEqual([u, true])
+  })
+
+  test('Stage 2 fixture: pending item shown unchanged after import', async () => {
+    const { profile } = await imported()
+    expect(backup.profile.pending).not.toBeNull()
+    expect(profile.pending).toEqual(backup.profile.pending)
+    expect(profile.queue).toEqual(backup.profile.queue)
   })
 })

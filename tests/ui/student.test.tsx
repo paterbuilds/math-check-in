@@ -20,6 +20,7 @@ import { applyImport, parseImport } from '../../src/storage/exportImport'
 import type { ExportFile } from '../../src/storage/exportImport'
 import { baselineEvidence, pctOf } from '../../src/ui/teacher/view'
 import fixture from '../fixtures/stage1-backup.json'
+import fixture2 from '../fixtures/stage2-backup.json'
 import { dbName, mkProfile } from '../storage/helpers'
 import { advanceClock, freezeClock, installClock, passAnswerGuard } from './clock'
 
@@ -506,6 +507,22 @@ describe('Stage 1 backup after the upgrade (spec §10, Review Focus #1)', () => 
     const p = (await repo.getProfile())!
     expect(skillStatuses(engineState(p, rs, mine.at)).get('place-value')).toBe('mastered')
     expect(p.skillBaselineAt).toEqual({ 'place-value': mine.at })
+  })
+})
+
+describe('Stage 2 backup after the Stage 3 upgrade (Stage 3 §11)', () => {
+  test('Stage 2 fixture: pending item shown unchanged after import', async () => {
+    const { backup } = fixture2 as unknown as { backup: ExportFile }
+    const repo = await openDb(dbName())
+    const parsed = await parseImport(new Blob([JSON.stringify(backup)]))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    await applyImport(repo, parsed.data, 'replace')
+    const saved = backup.profile.pending!.item
+    render(<App repo={repo} />)
+    await screen.findByText(saved.prompt)
+    expect(document.querySelector('[data-item-id]')?.getAttribute('data-item-id')).toBe(saved.id)
+    expect(await pendingItem(repo)).toEqual(saved)
+    expect((await repo.getProfile())!.pending?.context).toBe(backup.profile.pending!.context) // a new session id is expected
   })
 })
 

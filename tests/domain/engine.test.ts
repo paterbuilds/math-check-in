@@ -441,8 +441,8 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(openUnit('measurement', a)?.skillId).toBe('money-change')
   })
 
-  test('frac-equivalent assumed gets a spot-check after the diagnostic', () => {
-    // frac-compare mastered on rechecks (not diagnostic), so frac-equivalent below it is assumed and never walked into.
+  test('frac-meaning assumed gets a spot-check after the diagnostic; frac-equivalent no longer does', () => {
+    // frac-compare mastered on rechecks (not diagnostic), so frac-equivalent and frac-meaning below it are assumed.
     let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'frac-compare', remaining: 6 }] })
     const student = simStudent(new Set(ALL_UNITS), 0, 141)
     for (let i = 0; i < 6; i++) {
@@ -453,11 +453,64 @@ describe('cross-strand gating and fraction spot-checks', () => {
     }
     expect(statuses(state).get('frac-compare')?.status).toBe('mastered')
     expect(skillStatuses(state).get('frac-equivalent')).toBe('assumed')
+    expect(skillStatuses(state).get('frac-meaning')).toBe('assumed')
     const r = run(student, state)
     expect(r.finished).toBe(true)
-    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    const spot = r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')
-    expect(spot.length).toBe(SPOT_CHECK_QUESTIONS)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-equivalent', 'money-change'])
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
+    expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
+    expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count'])
+  })
+})
+
+describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)', () => {
+  const misses = (rs: Response[], unit: string): number => rs.filter(r => unitOf(r.item) === unit && (r.idk || !r.correct)).length
+
+  test('knows-everything, 20 seeds: no notYet with < 2 misses; notYet share of tested units ≤ 2%', () => {
+    let tested = 0
+    let notYet = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+      for (const [u, v] of statuses(r.state)) {
+        if (!v.evidence || v.evidence.n === 0) continue
+        tested++
+        if (v.status !== 'notYet') continue
+        notYet++
+        expect([seed, u, misses(r.state.responses, u) >= CONFIG.notYetMinMisses]).toEqual([seed, u, true])
+        expect(v.evidence.misses).toBe(misses(r.state.responses, u))
+      }
+    }
+    expect(tested).toBeGreaterThan(500)
+    expect(notYet / tested).toBeLessThanOrEqual(0.02)
+  })
+
+  const spotChecks = (r: Run, id: string): number => r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === id).length
+
+  test('knows-everything: frac-meaning and money-count are spot-checked when assumed', () => {
+    // Fresh run: frac-meaning sits below the mastered entry frac-equivalent, so it is assumed and spot-checked. Every
+    // priority skill that ends the diagnostic assumed gets its spot-checks.
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('frac-meaning')).toBe('assumed')
+    for (const id of SPOT_CHECK_PRIORITY) {
+      if (diag.get(id) === 'assumed') expect([id, spotChecks(r, id)]).toEqual([id, SPOT_CHECK_QUESTIONS])
+    }
+    // In a fresh run money-count is reached by the final sweep before money-change opens, so it is tested, not assumed.
+    // With money-change mastered first (on rechecks), money-count below it is assumed and gets its spot-checks.
+    const student = simStudent(new Set(ALL_UNITS), 0, 171)
+    let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'money-change', remaining: 6 }] })
+    for (let i = 0; state.queue.length > 0; i++) {
+      const step = nextStep(state, 700 + i)!
+      expect(step.context).toBe('recheck')
+      const at = state.now + 1000
+      state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+    }
+    expect(skillStatuses(state).get('money-change')).toBe('mastered')
+    expect(skillStatuses(state).get('money-count')).toBe('assumed')
+    const m = run(student, state)
+    expect(m.finished).toBe(true)
+    expect(skillStatuses(m.diagnosticState).get('money-count')).toBe('assumed')
+    expect(m.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'money-count')).toBe(false)
+    expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
   })
 })

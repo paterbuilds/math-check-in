@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest'
+import { describe, test, expect } from 'vitest'
 import fc from 'fast-check'
 import { CONFIG } from '../../src/domain/model/config'
 import { foldEvidence, classify, updateP, guessFor } from '../../src/domain/model/bkt'
@@ -128,4 +128,57 @@ test('out-of-order input gives same result as sorted', () => {
   const a = foldEvidence(0.3, rs, NOW)
   const b = foldEvidence(0.3, [rs[3], rs[1], rs[0], rs[2]], NOW)
   expect(b).toEqual(a)
+})
+
+describe('"not yet" needs two misses (Stage 3 §9)', () => {
+  const three = (correct: boolean) => resp(item('symbolic', 3), correct)
+  const fromPattern = (pattern: string, choices = 3): Response[] =>
+    [...pattern].map((c, i) => ({ ...resp(item('symbolic', choices), c === '+'), at: NOW - (pattern.length - i) * 1000 }))
+
+  test('CONFIG.notYetMinMisses is 2', () => {
+    expect(CONFIG.notYetMinMisses).toBe(2)
+  })
+
+  test.each(['-++', '+-+', '++-'])('one miss then two right on 3-choice items (%s) is not sure yet, not not yet', (pattern) => {
+    const e = foldEvidence(0.3, fromPattern(pattern), NOW)
+    expect(e.misses).toBe(1)
+    expect(classify(e, false)).toBe('unsure')
+  })
+
+  test.each(['-++', '+-+', '++-'])('on 2-choice items, %s meets the old p and count test but is not sure yet (the case this fixes)', (pattern) => {
+    const e = foldEvidence(0.3, fromPattern(pattern, 2), NOW)
+    expect(e.p).toBeLessThanOrEqual(CONFIG.notYetP)
+    expect(e.n).toBeGreaterThanOrEqual(CONFIG.notYetMinQ)
+    expect(classify(e, false)).toBe('unsure')
+  })
+
+  test('three misses is not yet', () => {
+    const e = foldEvidence(0.3, fromPattern('---'), NOW)
+    expect(e.misses).toBe(3)
+    expect(classify(e, false)).toBe('notYet')
+  })
+
+  test('IDK counts as a miss', () => {
+    const one = foldEvidence(0.3, [idkResp(NOW - 3000), three(true), three(true)].map((r, i) => ({ ...r, at: NOW - 3000 + i })), NOW)
+    expect(one.misses).toBe(1)
+    const e = foldEvidence(0.3, [idkResp(NOW - 3000), { ...three(false), at: NOW - 2000 }, { ...three(true), at: NOW - 1000 }], NOW)
+    expect(e.misses).toBe(2)
+    expect(classify(e, false)).toBe('notYet')
+  })
+
+  test('misses counts wrong and IDK only', () => {
+    expect(foldEvidence(0.3, [], NOW).misses).toBe(0)
+    const rs = [typedResp(true), mcResp(false), idkResp(), typedResp(true, 'word'), typedResp(false)]
+    expect(foldEvidence(0.3, rs.map((r, i) => ({ ...r, at: NOW - 5000 + i })), NOW).misses).toBe(3)
+    // Not decay-weighted: a year-old miss still counts as one.
+    expect(foldEvidence(0.3, [typedResp(false, 'symbolic', NOW - 365 * DAY)], NOW).misses).toBe(1)
+  })
+
+  test('classify needs all three: p, question count and misses', () => {
+    const base = { p: 0.1, n: 3, formats: [], lastAt: NOW, misses: 2 }
+    expect(classify(base, false)).toBe('notYet')
+    expect(classify({ ...base, misses: 1 }, false)).toBe('unsure')
+    expect(classify({ ...base, n: 2 }, false)).toBe('unsure')
+    expect(classify({ ...base, p: 0.3 }, false)).toBe('unsure')
+  })
 })
