@@ -783,30 +783,56 @@ describe('money pad and time entry (spec §8.2)', () => {
     expect(done().disabled).toBe(true)
   })
 
-  test('time entry keeps Done disabled for 12:60', async () => {
+  test('12:60 is sent once, recorded not correct, and tagged unitConversion (Ruling R18)', async () => {
     const repo = await launchWith(clockItem)
     expect(done().disabled).toBe(true)
     typeTime('12', '60')
     expect(box('Hours').textContent).toContain('12')
     expect(box('Minutes').textContent).toContain('60')
+    expect(done().disabled).toBe(false)
+    passAnswerGuard()
+    fireEvent.click(done())
+    fireEvent.click(done())
+    await shownItem(repo, clockItem.id)
+    await new Promise(r => setTimeout(r, 50))
+    const rs = await repo.responses()
+    expect(rs).toHaveLength(1)
+    expect(rs[0]).toMatchObject({ given: '12:60', correct: false, error: 'unitConversion' })
+  })
+
+  test('time entry keeps Done disabled for minutes of 100 or more, an hour out of range, and a half-filled entry', async () => {
+    const repo = await launchWith(clockItem)
+    const clear = (): void => { for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' })) }
+    typeTime('2', '100')
+    expect(box('Minutes').textContent).toContain('100')
     expect(done().disabled).toBe(true)
     passAnswerGuard()
     fireEvent.click(done())
-    // 13:00 and 0:30 are not clock times either; a half-filled entry cannot be sent.
-    const clear = (): void => { for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' })) }
+    // 13:00 and 0:30 are not clock times; one minute digit or an empty hours box cannot be sent.
     fireEvent.click(box('Hours')); clear(); keys('13')
     fireEvent.click(box('Minutes')); clear(); keys('00')
     expect(done().disabled).toBe(true)
     fireEvent.click(box('Hours')); clear(); keys('0')
     fireEvent.click(box('Minutes')); clear(); keys('30')
     expect(done().disabled).toBe(true)
+    fireEvent.click(box('Hours')); clear(); keys('2')
+    fireEvent.click(box('Minutes')); clear(); keys('5')
+    expect(done().disabled).toBe(true)
     fireEvent.click(box('Hours')); clear()
+    fireEvent.click(box('Minutes')); keys('5')
     expect(done().disabled).toBe(true)
     await new Promise(r => setTimeout(r, 50))
     expect(await repo.responses()).toHaveLength(0)
-    keys('2')
-    fireEvent.click(box('Minutes')); clear(); keys('45')
+    fireEvent.click(box('Hours')); keys('2')
     expect(done().disabled).toBe(false)
+  })
+
+  test('the empty clock minutes box shows a quiet "00" hint that is not part of the answer', async () => {
+    await launchWith(clockItem)
+    const value = (): HTMLElement => box('Minutes').querySelector('.time-box-value') as HTMLElement
+    expect(value().getAttribute('data-placeholder')).toBe('00')
+    expect(value().textContent).toBe('')
+    expect(box('Hours').querySelector('.time-box-value')!.hasAttribute('data-placeholder')).toBe(false)
   })
 
   test('clock mode: "Next box" moves from hours to minutes and "2:45" is sent', async () => {
@@ -825,15 +851,23 @@ describe('money pad and time entry (spec §8.2)', () => {
     const repo = await launchWith(durationItem)
     expect(document.querySelector('.time-entry')!.textContent).toMatch(/hours.*minutes/)
     expect(done().disabled).toBe(true)
-    typeTime('1', '75')
+    typeTime('1', '100')
     expect(done().disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
     keys('30')
     passAnswerGuard()
     fireEvent.click(done())
     await shownItem(repo, durationItem.id)
     expect((await repo.responses())[0]).toMatchObject({ given: '1h 30m', correct: true })
+  })
+
+  test('duration mode: "1h 65m" is sent as typed and tagged unitConversion (Ruling R18)', async () => {
+    const repo = await launchWith(durationItem)
+    typeTime('1', '65')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, durationItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '1h 65m', correct: false, error: 'unitConversion' })
   })
 
   test('duration mode: a blank box counts as 0 once the other box is filled', async () => {

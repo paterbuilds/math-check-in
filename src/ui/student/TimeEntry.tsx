@@ -1,29 +1,31 @@
 import { useState } from 'preact/hooks'
-import { parseTime } from '../../domain/answers'
 
 type Box = 'hours' | 'minutes'
 type Boxes = Record<Box, string>
 type Mode = 'clock' | 'duration'
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+/** A third minutes digit may be typed, so 100 or more shows on screen (and cannot be sent) instead of being swallowed. */
 const MAX_DIGITS: Record<Mode, Record<Box, number>> = {
-  clock: { hours: 2, minutes: 2 },
-  duration: { hours: 3, minutes: 2 },
+  clock: { hours: 2, minutes: 3 },
+  duration: { hours: 3, minutes: 3 },
 }
 const BOX_LABEL: Record<Box, string> = { hours: 'Hours', minutes: 'Minutes' }
 
 /**
- * The time the boxes spell, in canonical form ("2:45", "1h 30m"), or null while it cannot be sent: a box left empty
- * on a clock, minutes past 59, or a clock hour outside 1–12. A duration may leave one box empty; it counts as 0.
+ * The time the boxes spell ("2:45", "1h 30m"), or null while it cannot be sent: a clock box left empty, clock minutes
+ * not two digits, a clock hour outside 1–12, or minutes of 100 or more. A duration may leave one box empty; it counts
+ * as 0. Ruling R18: minutes 60–99 are sent as typed ("7:95", "1h 65m"), so they are graded wrong and classified
+ * unitConversion instead of making the student change the answer.
  */
 export function timeEntry(b: Boxes, mode: Mode): string | null {
   if (mode === 'clock') {
-    const t = parseTime(`${b.hours}:${b.minutes}`, 'clock')
-    return t && `${t.hours}:${String(t.minutes).padStart(2, '0')}`
+    const hours = Number(b.hours)
+    if (b.hours === '' || hours < 1 || hours > 12 || b.minutes.length !== 2) return null
+    return `${hours}:${b.minutes}`
   }
-  if (b.hours === '' && b.minutes === '') return null
-  const t = parseTime(`${b.hours || '0'}h ${b.minutes || '0'}m`, 'duration')
-  return t && `${t.hours}h ${t.minutes}m`
+  if ((b.hours === '' && b.minutes === '') || b.minutes.length > 2) return null
+  return `${Number(b.hours)}h ${Number(b.minutes)}m`
 }
 
 interface Props { mode: Mode; disabled: boolean; onAnswer: (given: string) => void }
@@ -50,7 +52,7 @@ export function TimeEntry({ mode, disabled, onAnswer }: Props) {
 
   const box = (which: Box) => (
     <button type="button" class={`time-box time-box-${which}`} aria-pressed={at === which} disabled={disabled} onClick={() => setAt(which)}>
-      <span class="sr-only">{BOX_LABEL[which]}</span>{' '}<span class="time-box-value">{boxes[which]}</span>
+      <span class="sr-only">{BOX_LABEL[which]}</span>{' '}<span class="time-box-value" {...(mode === 'clock' && which === 'minutes' ? { 'data-placeholder': '00' } : {})}>{boxes[which]}</span>
     </button>
   )
 
