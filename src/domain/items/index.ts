@@ -1,3 +1,5 @@
+import { DECIMAL_BASIC_TEMPLATES } from './decimalBasics'
+import { DECIMAL_OP_TEMPLATES } from './decimalOps'
 import { registerFacts } from './facts'
 import { FRACTION_BASIC_TEMPLATES } from './fractionBasics'
 import { FRACTION_OP_TEMPLATES } from './fractionOps'
@@ -39,6 +41,12 @@ export function registerMeasurement(): void {
   registerTemplates(MEASUREMENT_WORD_TEMPLATES)
 }
 
+/** Every decimal template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerDecimals(): void {
+  registerTemplates(DECIMAL_BASIC_TEMPLATES)
+  registerTemplates(DECIMAL_OP_TEMPLATES)
+}
+
 /** Registers every template set. Later tasks append their register function here. Idempotent. */
 export function registerAllTemplates(): void {
   registerNumberSense()
@@ -46,4 +54,5 @@ export function registerAllTemplates(): void {
   registerWholeOps()
   registerFractions()
   registerMeasurement()
+  registerDecimals()
 }

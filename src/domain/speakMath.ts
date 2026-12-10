@@ -4,9 +4,9 @@ import { speakText } from './items/wholeOpsCommon'
 
 const IRREGULAR: Record<string, string> = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' }
 
-/** 3 -> "third", 20 -> "twentieth", 21 -> "twenty-first". */
+/** 3 -> "third", 20 -> "twentieth", 21 -> "twenty-first", 100 -> "hundredth" (not "one hundredth"). */
 function ordinal(n: number): string {
-  const words = toWords(n)
+  const words = n === 100 || n === 1000 ? toWords(n).replace(/^one /, '') : toWords(n)
   const m = /^(.*?)([a-z]+)$/.exec(words)!
   const last = m[2]
   const ord = IRREGULAR[last] ?? (last.endsWith('y') ? `${last.slice(0, -1)}ieth` : `${last}th`)

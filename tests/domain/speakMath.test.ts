@@ -20,6 +20,10 @@ test.each([
   [f(0, 45, 60), 'forty-five sixtieths'],
   [f(0, 1, 21), 'one twenty-first'],
   [f(0, 0, 1), 'zero'],
+  [f(0, 21, 100), 'twenty-one hundredths'],
+  [f(0, 1, 100), 'one hundredth'],
+  [f(0, 3, 1000), 'three thousandths'],
+  [f(0, 7, 200), 'seven two hundredths'],
 ])('speakFrac(%o) is "%s"', (fr, words) => {
   expect(speakFrac(fr)).toBe(words)
 })
