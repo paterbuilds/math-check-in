@@ -495,7 +495,6 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     for (const id of SPOT_CHECK_PRIORITY) {
       if (diag.get(id) === 'assumed') expect([id, spotChecks(r, id)]).toEqual([id, SPOT_CHECK_QUESTIONS])
     }
-    // In a fresh run money-count is reached by the final sweep before money-change opens, so it is tested, not assumed.
     // With money-change mastered first (on rechecks), money-count below it is assumed and gets its spot-checks.
     const student = simStudent(new Set(ALL_UNITS), 0, 171)
     let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'money-change', remaining: 6 }] })
@@ -512,5 +511,25 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(skillStatuses(m.diagnosticState).get('money-count')).toBe('assumed')
     expect(m.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'money-count')).toBe(false)
     expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
+    // The final sweep defers a same-strand prerequisite of an entry skill still waiting on cross-strand gating, so
+    // money-change (waiting on sub-across-zeros) is asked first and money-count below it is assumed once it is mastered.
+    let assumed = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+      expect([seed, r.finished]).toEqual([seed, true])
+      const diag = skillStatuses(r.diagnosticState)
+      if (diag.get('money-change') !== 'mastered') continue
+      expect([seed, diag.get('money-count')]).toEqual([seed, 'assumed'])
+      expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'money-count')).toBe(false)
+      expect([seed, spotChecks(r, 'money-count')]).toEqual([seed, SPOT_CHECK_QUESTIONS])
+      assumed++
+    }
+    expect(assumed).toBeGreaterThanOrEqual(18)
+    const r = run(knowsEverything())
+    expect(skillStatuses(r.diagnosticState).get('money-count')).toBe('assumed')
+    expect(spotChecks(r, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
   })
 })

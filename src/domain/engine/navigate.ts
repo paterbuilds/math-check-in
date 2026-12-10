@@ -81,7 +81,9 @@ function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[
  * except on a step down from a skill reopened by a failed spot-check (Ruling R17), so the struggle boundary is found.
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
  * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
- * already started there. Neither the walk nor the sweep enters a skill whose cross-strand prerequisites are not ready.
+ * already started there. Neither the walk nor the sweep enters a skill whose cross-strand prerequisites are not ready,
+ * and the sweep does not start a same-strand prerequisite of an entry skill that is waiting on them (it is left for the
+ * walk down from that entry, so it can be assumed: money-count below money-change).
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
   return walkStrand(strand, a, []).unit
@@ -110,15 +112,20 @@ function walkStrand(strand: StrandId, a: Analysis, stack: readonly StrandId[]): 
     }
     return null
   }
-  for (const entry of STRANDS.find(s => s.id === strand)!.entrySkillIds) {
+  const entries = STRANDS.find(s => s.id === strand)!.entrySkillIds
+  for (const entry of entries) {
     const first = explore(entry, false)
     if (first) return { unit: first, blocked }
   }
+  // Same-strand prerequisites of an entry skill still waiting on cross-strand gating: the sweep leaves them untouched,
+  // so the entry is asked first once it is ready, and they can be assumed below it (money-count below money-change).
+  const waitingBelow = new Set(entries.filter(e => !ready(e, a, stack)).flatMap(e => GRAPH.get(e).prereqs))
   for (const id of GRAPH.topo()) {
     const s = GRAPH.get(id)
     if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) continue
     const solidBelow = s.prereqs.every(p => a.skills.get(p) === 'mastered' || a.skills.get(p) === 'assumed')
-    if (a.diagTested.has(id) || a.reopened.has(id) || (a.skills.get(id) === 'untested' && solidBelow)) {
+    const fresh = a.skills.get(id) === 'untested' && solidBelow && !waitingBelow.has(id)
+    if (a.diagTested.has(id) || a.reopened.has(id) || fresh) {
       const u = explore(id, false)
       if (u) return { unit: u, blocked }
     }
