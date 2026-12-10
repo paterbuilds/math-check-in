@@ -513,9 +513,11 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
   })
 
-  test('gating: no dec-add-sub item is asked before money-count, add-multidigit and sub-multidigit are resolved', () => {
+  // TEMP until Stage 3 Task 6: un-skip once decimal templates exist (until then dec-add-sub is never served, so the guard fails)
+  test.skip('gating: no dec-add-sub item is asked before money-count, add-multidigit and sub-multidigit are resolved', () => {
     const gates = ['money-count', 'add-multidigit', 'sub-multidigit']
     expect(skillOf('dec-add-sub').prereqs).toContain('money-count')
+    let seen = 0
     for (let seed = 1; seed <= 6; seed++) {
       const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
       let state = emptyState()
@@ -523,13 +525,15 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
         const step = nextStep(state, 7 + i)
         if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
         if (step.item.skillId === 'dec-add-sub') {
-          const st = skillStatuses(state)
-          for (const g of gates) expect([seed, g, st.get(g)]).toEqual([seed, g, expect.stringMatching(/^(mastered|assumed|notYet)$/)])
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          for (const g of gates) expect([seed, g, skillDone(g, an)]).toEqual([seed, g, true])
         }
         const at = state.now + 20_000
         state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
       }
     }
+    expect(seen).toBeGreaterThan(0)
   })
 
   test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
