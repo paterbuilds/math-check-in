@@ -879,6 +879,33 @@ describe('money pad and time entry (spec §8.2)', () => {
     expect((await repo.responses())[0]).toMatchObject({ given: '0h 45m', correct: true })
   })
 
+  test('Enter on a focused money pad key is left to the key: nothing is submitted', async () => {
+    const repo = await launchWith(moneyItem)
+    typeMoney('12.5')
+    passAnswerGuard()
+    const zero = screen.getByRole('button', { name: '0' })
+    zero.focus()
+    fireEvent.keyDown(zero, { key: 'Enter' })
+    await new Promise(r => setTimeout(r, 50))
+    expect(await repo.responses()).toHaveLength(0)
+    expect(shownMoney()).toBe('$12.5')
+  })
+
+  test('Enter and Space on a focused time entry key are left to the key: no submit, no box change', async () => {
+    const repo = await launchWith(durationItem)
+    typeTime('1', '3')
+    passAnswerGuard()
+    const zero = screen.getByRole('button', { name: '0' })
+    zero.focus()
+    fireEvent.keyDown(zero, { key: 'Enter' })
+    fireEvent.keyDown(zero, { key: ' ' })
+    fireEvent.keyDown(done(), { key: ' ' })
+    await new Promise(r => setTimeout(r, 50))
+    expect(await repo.responses()).toHaveLength(0)
+    expect(box('Minutes').getAttribute('aria-pressed')).toBe('true')
+    expect(box('Minutes').textContent).toContain('3')
+  })
+
   for (const [name, item, type] of [
     ['money pad', moneyItem, () => typeMoney('12.50')],
     ['clock entry', clockItem, () => typeTime('2', '45')],

@@ -32,7 +32,6 @@ export function MoneyPad({ disabled, onAnswer }: Props) {
     if (disabled) return
     if (/^[\d.]$/.test(e.key)) type(e.key)
     else if (e.key === 'Backspace') erase()
-    else if (e.key === 'Enter') submit()
     else return
     e.preventDefault()
   }
