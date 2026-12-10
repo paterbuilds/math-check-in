@@ -219,6 +219,8 @@ export function classifyError(item: Item, given: string): ErrorType {
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
+  // Decimal and percent slips are classified from Stage 3 Tasks 7 and 11; until then a wrong decimal is unknown.
+  if (answer.kind === 'decimal') return 'unknown'
   const conversion = classifyConversion(item, given)
   if (conversion) return conversion
 

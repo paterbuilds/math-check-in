@@ -1,5 +1,6 @@
-import type { Answer, Frac, Item } from './types'
+import type { Answer, Dec, Frac, Item } from './types'
 import { fracText, fracValueEq, isSimplest } from './fractions'
+import { decEq, decNorm, decText } from './decimals'
 
 /** Parse a typed number: ignores one leading dollar sign, commas, spaces and one trailing period. Returns null if not a whole number. */
 export function normalizeNumber(raw: string): number | null {
@@ -26,6 +27,23 @@ export function parseMoney(raw: string): number | null {
   const m = /^(\d{0,9})(?:\.(\d{0,2}))?$/.exec(s)
   if (!m || (m[1] === '' && !m[2])) return null
   return Number(m[1] || '0') * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+}
+
+
+/**
+ * A typed decimal: digits with at most one point ("0.5", ".5", "5", "5.", "007.5"), commas only in correct thousands
+ * groups ("1,250.75"), at most 6 places, and on percent items an optional trailing "%". No signs, spaces or letters
+ * inside. Normalized (no trailing zeros); null for anything else.
+ */
+export function parseDecimal(raw: string, percent?: boolean): Dec | null {
+  let s = raw.trim()
+  if (percent) s = s.replace(/\s*%$/, '')
+  const m = /^(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d{0,6}))?$/.exec(s)
+  if (!m || (m[1] === undefined && !m[2])) return null
+  const digits = (m[1] ?? '').replace(/,/g, '') + (m[2] ?? '')
+  const units = Number(digits || '0')
+  if (!Number.isSafeInteger(units)) return null
+  return decNorm({ units, places: (m[2] ?? '').length })
 }
 
 /** Clock "h:mm" (1-12, 0-59) or duration "Hh Mm" (minutes 0-59). */
@@ -78,6 +96,11 @@ export function isCorrect(item: Item, given: string): boolean {
       const t = parseTime(given, a.mode)
       return t !== null && t.hours === a.hours && t.minutes === a.minutes
     }
+    case 'decimal': {
+      // Exact value on scaled integers; trailing zeros never matter ("3.50" for 3.5), and no note is recorded.
+      const d = parseDecimal(given, a.percent)
+      return d !== null && decEq(d, { units: a.units, places: a.places })
+    }
   }
 }
 
@@ -104,5 +127,6 @@ export function answerText(item: Item): string {
       return a.mode === 'clock'
         ? `${a.hours}:${String(a.minutes).padStart(2, '0')}`
         : `${plural(a.hours, 'hour')} ${plural(a.minutes, 'minute')}`
+    case 'decimal': return `${decText({ units: a.units, places: a.places })}${a.percent ? '%' : ''}`
   }
 }

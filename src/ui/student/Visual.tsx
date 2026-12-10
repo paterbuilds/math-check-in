@@ -67,6 +67,12 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <MeasuringCup {...v} />
     case 'money':
       return <MoneyPicture bills={v.bills} coins={v.coins} />
+    // Stage 3 pictures: drawn from Task 8 (grid100, decimalLine) and Task 12 (ratioTable, percentBar). Nothing until then.
+    case 'grid100':
+    case 'decimalLine':
+    case 'ratioTable':
+    case 'percentBar':
+      return null
   }
 }
 

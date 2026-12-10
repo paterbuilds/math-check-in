@@ -42,7 +42,7 @@ test('digits answers still keep leading zeros with $ and a trailing period', () 
 })
 
 // ---- Stage 2: fraction, money and time answers ----
-import { answerNote, answerText, parseFraction, parseMoney, parseTime } from '../../src/domain/answers'
+import { answerNote, answerText, parseDecimal, parseFraction, parseMoney, parseTime } from '../../src/domain/answers'
 import type { Answer, Frac } from '../../src/domain/types'
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
@@ -168,4 +168,54 @@ test('Ruling R5: asked form but not in lowest terms is correct with the note', (
   expect(isCorrect(mixed, '2 6/8')).toBe(true)
   expect(answerNote(mixed, '2 6/8')).toBe('unsimplified')
   expect(isCorrect(mixed, '1 7/4')).toBe(false)
+})
+
+// ---- Stage 3: decimal answers ----
+
+const decValue = (x: { units: number; places: number } | null): number | null => (x === null ? null : x.units / 10 ** x.places)
+
+test.each([
+  ['.5', 5 / 10], ['5.', 5], ['0.50', 0.5], ['007.5', 7.5], ['1,250.75', 1250.75], ['0.375', 0.375], ['5', 5],
+  ['1,234,567', 1234567], ['0.000001', 0.000001], [' 2.5 ', 2.5],
+  ['5.5.5', null], ['.', null], ['', null], ['-2.5', null], ['+2.5', null], ['1.2345678', null], ['2,50', null],
+  ['12,34.5', null], [',250', null], ['1,,250', null], ['1.2,5', null], ['2.5a', null], ['$2.50', null], ['12.5%', null],
+  ['1 250', null],
+] as [string, number | null][])('parseDecimal(%j) = %s', (raw, out) => expect(decValue(parseDecimal(raw))).toBe(out))
+
+test.each([['12.5%', 12.5], ['15%', 15], ['12.5', 12.5], [' 0.5 % ', 0.5], ['%', null], ['12.5%%', null], ['%12', null]] as [string, number | null][])
+  ('parseDecimal(%j, percent) = %s', (raw, out) => expect(decValue(parseDecimal(raw, true))).toBe(out))
+
+test('parseDecimal strips trailing zeros', () => {
+  expect(parseDecimal('0.50')).toEqual({ units: 5, places: 1 })
+  expect(parseDecimal('3.000')).toEqual({ units: 3, places: 0 })
+})
+
+test('decimal answers are graded by exact value; trailing zeros never matter', () => {
+  const tenths = { answer: { kind: 'decimal', units: 3, places: 1 } } as Item
+  expect(isCorrect(tenths, '0.30')).toBe(true)
+  expect(isCorrect(tenths, '.3')).toBe(true)
+  expect(isCorrect(tenths, '0.03')).toBe(false)
+  expect(isCorrect(tenths, '3')).toBe(false)
+  expect(isCorrect(tenths, 'abc')).toBe(false)
+  const round = { answer: { kind: 'decimal', units: 35, places: 1 } } as Item
+  expect(isCorrect(round, '3.50')).toBe(true)
+  expect(isCorrect(round, '3.5')).toBe(true)
+  expect(isCorrect(round, '3.46')).toBe(false)
+  expect(answerNote(round, '3.50')).toBeUndefined()
+})
+
+test('percent answers accept the number with or without the % sign; plain decimals do not take %', () => {
+  const pct = { answer: { kind: 'decimal', units: 125, places: 1, percent: true } } as Item
+  expect(isCorrect(pct, '12.5%')).toBe(true)
+  expect(isCorrect(pct, '12.50')).toBe(true)
+  expect(isCorrect(pct, '0.125')).toBe(false)
+  const plain = { answer: { kind: 'decimal', units: 125, places: 1 } } as Item
+  expect(isCorrect(plain, '12.5%')).toBe(false)
+})
+
+test('answerText for decimals and percents', () => {
+  expect(answerText({ answer: { kind: 'decimal', units: 375, places: 3 } } as Item)).toBe('0.375')
+  expect(answerText({ answer: { kind: 'decimal', units: 125, places: 1, percent: true } } as Item)).toBe('12.5%')
+  expect(answerText({ answer: { kind: 'decimal', units: 300, places: 2 } } as Item)).toBe('3')
+  expect(answerText({ answer: { kind: 'decimal', units: 125075, places: 2 } } as Item)).toBe('1250.75')
 })

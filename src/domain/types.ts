@@ -5,10 +5,13 @@ export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'co
 const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
 void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent'
 
 /** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
 export interface Frac { whole: number; num: number; den: number }
+
+/** A decimal: the value is units / 10^places. units is a non-negative safe integer; places is 0–6. */
+export interface Dec { units: number; places: number }
 
 export interface LadderRung { id: string; label: string; digitsA: number; digitsB: number }
 
@@ -34,6 +37,8 @@ export type Answer =
   | { kind: 'fraction'; value: Frac; mustSimplify?: true; form?: 'mixed' | 'improper' }
   | { kind: 'money'; cents: number }
   | { kind: 'time'; hours: number; minutes: number; mode: 'clock' | 'duration' }
+  /** The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%). */
+  | { kind: 'decimal'; units: number; places: number; percent?: true }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -57,6 +62,14 @@ export type VisualSpec =
   | { kind: 'measuringCup'; cups: number; ticksPerCup: 2 | 3 | 4; level: number }
   /** Values in cents. */
   | { kind: 'money'; bills: number[]; coins: number[] }
+  /** A 10×10 grid with `shaded` cells; grids > 1 for values over 1 (shaded counts across all the grids). */
+  | { kind: 'grid100'; shaded: number; grids?: number }
+  /** A number line from min to max in `ticks` equal steps; mark = tick index from 0. */
+  | { kind: 'decimalLine'; min: Dec; max: Dec; ticks: number; mark: number }
+  /** Two labelled rows of numbers; null is the blank cell, shown as ?. */
+  | { kind: 'ratioTable'; rows: [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
+  /** A 0%–100% bar over a 0-to-total bar, in `parts` equal parts with `shaded` of them shaded; money: the total is dollars. */
+  | { kind: 'percentBar'; parts: 2 | 4 | 5 | 10; shaded: number; total: number; money: boolean }
 
 export interface Item {
   id: string
@@ -76,6 +89,8 @@ export interface Item {
   operands?: { a: number; b: number; op: Op }
   /** Single-operation fraction items (used to classify typed errors). Also unit conversions: amount × or ÷ the factor. */
   fracOperands?: { a: Frac; b: Frac; op: Op }
+  /** Single-operation decimal items (used to classify typed errors). */
+  decOperands?: { a: Dec; b: Dec; op: Op }
   seed: number
   templateId: string
 }
