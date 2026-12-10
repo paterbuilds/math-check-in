@@ -90,11 +90,3 @@ export function firstFalseLine(lines: string[]): string {
   }
   throw new Error('no mistake found')
 }
-
-/** Choice list for a spot-the-mistake item: the bad line plus (n-1) others, preferring checkable lines. */
-export function lineChoices(rng: Rng, total: number, bad: number, preferred: number[], n: ChoiceCount): { id: string; label: string; error?: 'unknown' }[] {
-  const pool = rng.shuffle(preferred.filter(i => i !== bad))
-  const rest = rng.shuffle([...Array(total).keys()].map(i => i + 1).filter(i => i !== bad && !pool.includes(i)))
-  const others = [...pool, ...rest].slice(0, n - 1)
-  return [bad, ...others].sort((a, b) => a - b).map(i => ({ id: `line${i}`, label: `Line ${i}`, ...(i === bad ? {} : { error: 'unknown' as const }) }))
-}

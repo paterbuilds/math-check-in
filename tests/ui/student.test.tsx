@@ -273,8 +273,10 @@ test('choices setting 2 renders 2 choices', async () => {
   for (let i = 0; i < 25 && seen < 3; i++) {
     if (item.answer.kind === 'choice') {
       seen++
-      expect(item.choices).toHaveLength(2)
-      expect(document.querySelectorAll('[data-choice]')).toHaveLength(2)
+      // Spot-the-mistake items offer every worked line, whatever the setting.
+      const expected = item.visual?.kind === 'worked' ? item.visual.lines.length : 2
+      expect(item.choices).toHaveLength(expected)
+      expect(document.querySelectorAll('[data-choice]')).toHaveLength(expected)
     }
     answer(item, true)
     item = await shownItem(repo, item.id)
@@ -671,5 +673,24 @@ describe('fraction pad (Review Focus #2)', () => {
         }
       }
     }
+  })
+})
+
+describe('spot-the-mistake worked lines', () => {
+  test('a 5-line item at the 4-choice setting shows five tappable lines and no plain line', async () => {
+    const lines = ['1. 2 in the ten-thousands place = 20,000', '2. 8 in the thousands place = 8,000', '3. 0 in the hundreds place = 0', '4. 0 in the tens place = 0', '5. 9 in the ones place = 90']
+    const item: Item = {
+      id: 'place-value.spotMistake:5', skillId: 'place-value', templateId: 'place-value.spotMistake', seed: 5, format: 'spotMistake',
+      prompt: 'Each line gives the value of one digit in 28,009. One line has a mistake. Which line is it?', speak: 'Which line is it?',
+      answer: { kind: 'choice', choiceId: 'line5' },
+      choices: lines.map((_, i) => ({ id: `line${i + 1}`, label: `Line ${i + 1}`, ...(i === 4 ? {} : { error: 'unknown' as const }) })),
+      visual: { kind: 'worked', lines },
+    }
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, choices: 4, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    expect(document.querySelectorAll('ol.worked button[data-choice]')).toHaveLength(5)
+    expect(document.querySelectorAll('ol.worked div.worked-line')).toHaveLength(0)
   })
 })

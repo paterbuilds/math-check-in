@@ -94,8 +94,8 @@ describe.each(allTemplates.map(t => [t.id, t] as const))('template %s', (_id, t)
       expect(isCorrect(it, t.solve(it)), where).toBe(true)
       if (it.choices) {
         const n = (seed % 3) + 2
-        // frac-compare has three honest answers (R3); a worked item offers at most one choice per line.
-        const expected = t.skillId === 'frac-compare' ? Math.min(n, 3) : it.visual?.kind === 'worked' ? Math.min(n, it.visual.lines.length) : n
+        // frac-compare has three honest answers (R3); a worked item offers every line (user decision 2026-12-09).
+        const expected = t.skillId === 'frac-compare' ? Math.min(n, 3) : it.visual?.kind === 'worked' ? it.visual.lines.length : n
         expect(it.choices, where).toHaveLength(expected)
         expect(new Set(it.choices.map(c => c.id)).size).toBe(expected)
         expect(new Set(it.choices.map(c => c.label)).size).toBe(expected)

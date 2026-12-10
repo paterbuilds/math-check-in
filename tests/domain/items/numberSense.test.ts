@@ -64,7 +64,7 @@ describe.each(allTemplates.map(t => [t.id, t] as const))('template %s', (_id, t)
       expect(it.prompt + it.speak).not.toMatch(/!/)
       expect(isCorrect(it, t.solve(it)), `${it.id}: ${it.prompt}`).toBe(true)
       if (it.choices) {
-        const n = ((seed % 3) + 2)
+        const n = it.visual?.kind === 'worked' && it.format === 'spotMistake' ? it.visual.lines.length : (seed % 3) + 2 // spot-the-mistake offers every line
         expect(it.choices).toHaveLength(n)
         expect(new Set(it.choices.map(c => c.id)).size).toBe(n)
         expect(new Set(it.choices.map(c => c.label)).size, it.prompt).toBe(n)

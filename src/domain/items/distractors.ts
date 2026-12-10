@@ -105,3 +105,11 @@ export function subtractSmallerFromLarger(a: number, b: number): number {
   const len = Math.max(da.length, db.length)
   return fromDigits(Array.from({ length: len }, (_, i) => Math.abs((da[i] ?? 0) - (db[i] ?? 0))))
 }
+
+/**
+ * Choice list for a spot-the-mistake item: every worked line is a choice, whatever the choice-count setting
+ * (user decision 2026-12-09, supersedes Stage 2 Ruling R6), so no line is left as untappable plain text.
+ */
+export function lineChoices(total: number, bad: number): { id: string; label: string; error?: 'unknown' }[] {
+  return Array.from({ length: total }, (_, k) => k + 1).map(i => ({ id: `line${i}`, label: `Line ${i}`, ...(i === bad ? {} : { error: 'unknown' as const }) }))
+}

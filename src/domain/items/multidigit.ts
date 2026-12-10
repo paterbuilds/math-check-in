@@ -1,11 +1,11 @@
 import type { Rng } from '../rng'
 import type { Item, LadderRung } from '../types'
-import { digitsOf, formatNumber as fmt } from './distractors'
+import { digitsOf, formatNumber as fmt, lineChoices } from './distractors'
 import type { Op } from './distractors'
 import { registerTemplates } from './generator'
-import type { ChoiceCount, ItemTemplate } from './generator'
+import type { ItemTemplate } from './generator'
 import { WHOLE_OPS_SKILLS } from '../skillmap/wholeOps'
-import { evalExpr, firstFalseLine, lineChoices, numbersIn, speakLines, speakText, SPOKEN, SYMBOL, typedMade } from './wholeOpsCommon'
+import { evalExpr, firstFalseLine, numbersIn, speakLines, speakText, SPOKEN, SYMBOL, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 type Spec = { skillId: string; op: Op; rungs: LadderRung[] | undefined }
@@ -160,7 +160,7 @@ function worked(op: Op, a: number, b: number, bad: number, delta: number): { lin
 
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1)
 
-function spotMade(rng: Rng, skillId: string, op: Op, o: Operands, choices: ChoiceCount, rungId?: string): Made {
+function spotMade(rng: Rng, skillId: string, op: Op, o: Operands, rungId?: string): Made {
   for (let tries = 0; tries < 200; tries++) {
     const probe = worked(op, o.a, o.b, 0, 0)!
     const bad = rng.int(0, probe.checkable - 1)
@@ -175,7 +175,7 @@ function spotMade(rng: Rng, skillId: string, op: Op, o: Operands, choices: Choic
       skillId, format: 'spotMistake', prompt,
       speak: `${speakText(prompt)} ${speakLines(w.lines)}`,
       answer: { kind: 'choice', choiceId: `line${badLine}` },
-      choices: lineChoices(rng, w.lines.length, badLine, checkableLines, choices),
+      choices: lineChoices(w.lines.length, badLine),
       visual: { kind: 'worked', lines: w.lines },
       ...(rungId ? { rungId } : {}),
     }
@@ -264,9 +264,9 @@ function templatesFor(spec: Spec, rung?: LadderRung): ItemTemplate[] {
     },
     {
       ...base, id: `${skillId}.spotMistake${suffix}`, format: 'spotMistake',
-      make(rng, { choices }) {
+      make(rng) {
         const [A, B] = dims()
-        return spotMade(rng, skillId, op, operands(rng, skillId, A, B, true), choices, rung?.id)
+        return spotMade(rng, skillId, op, operands(rng, skillId, A, B, true), rung?.id)
       },
       solve: solveSpot,
     },

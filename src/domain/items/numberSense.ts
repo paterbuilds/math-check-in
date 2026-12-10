@@ -1,6 +1,6 @@
 import type { Rng } from '../rng'
 import type { Item } from '../types'
-import { buildChoices, choiceIdFor, formatNumber, placeValueWrongs } from './distractors'
+import { buildChoices, choiceIdFor, formatNumber, lineChoices, placeValueWrongs } from './distractors'
 import type { Wrong } from './distractors'
 import { registerTemplates } from './generator'
 import type { ChoiceCount, ItemTemplate } from './generator'
@@ -189,7 +189,7 @@ const pvWord: ItemTemplate = {
 
 const pvSpot: ItemTemplate = {
   id: `${PV}.spotMistake`, skillId: PV, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     const len = rng.int(4, 5)
     const num = zeroyNumber(rng, len)
     const s = String(num)
@@ -197,14 +197,12 @@ const pvSpot: ItemTemplate = {
     const bad = rng.pick(lines.map((l, i) => (l.d !== 0 ? i : -1)).filter(i => i >= 0))
     const otherK = rng.pick([...Array(len).keys()].filter(k => k !== lines[bad].k))
     const text = lines.map((l, i) => `${i + 1}. ${l.d} in the ${PLACES[l.k]} place = ${formatNumber(i === bad ? l.d * 10 ** otherK : l.value)}`)
-    const others = rng.shuffle(lines.map((_, i) => i).filter(i => i !== bad)).slice(0, choices - 1)
-    const idx = [bad, ...others].sort((a, b) => a - b)
     const prompt = `Each line gives the value of one digit in ${formatNumber(num)}. One line has a mistake. Which line is it?`
     return {
       skillId: PV, format: 'spotMistake', prompt,
       speak: `${toSpeech(prompt)} ${speakLines(text)}`,
       answer: { kind: 'choice', choiceId: `line${bad + 1}` },
-      choices: idx.map(i => ({ id: `line${i + 1}`, label: `Line ${i + 1}`, ...(i === bad ? {} : { error: 'unknown' as const }) })),
+      choices: lineChoices(text.length, bad + 1),
       visual: { kind: 'worked', lines: text },
     }
   },
@@ -345,7 +343,7 @@ function roundingTemplate(format: 'symbolic' | 'word'): ItemTemplate {
 
 const rdSpot: ItemTemplate = {
   id: `${RD}.spotMistake`, skillId: RD, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     const { x, p } = roundCase(rng)
     const H = Math.floor(x / p) % 10, R = Math.floor(x / (p / 10)) % 10
     const floor = Math.floor(x / p) * p
@@ -363,13 +361,12 @@ const rdSpot: ItemTemplate = {
       `4. The answer is ${formatNumber(result)}.`,
     ]
     const bad = [0, 2, 3, 4, 1][kind]
-    const others = rng.shuffle([1, 2, 3, 4].filter(i => i !== bad)).slice(0, choices - 1)
     const prompt = `A coworker rounded ${formatNumber(x)} to the nearest ${PNAME[p]}. Each line is one step. Which line has a mistake?`
     return {
       skillId: RD, format: 'spotMistake', prompt,
       speak: `${toSpeech(prompt)} ${speakLines(text)}`,
       answer: { kind: 'choice', choiceId: `line${bad}` },
-      choices: [bad, ...others].sort((a, b) => a - b).map(i => ({ id: `line${i}`, label: `Line ${i}`, ...(i === bad ? {} : { error: 'unknown' as const }) })),
+      choices: lineChoices(text.length, bad),
       visual: { kind: 'worked', lines: text },
     }
   },

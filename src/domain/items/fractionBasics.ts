@@ -3,12 +3,12 @@ import type { Choice, Frac, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { fracText, simplify } from '../fractions'
 import { speakDen, speakFrac, speakMath } from '../speakMath'
-import { choiceIdFor } from './distractors'
+import { choiceIdFor, lineChoices } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import { toWords } from './numberSense'
 import { biggerDenBigger, choiceWithValue, coprimeNum, fracChoiceId, fracChoiceMade, numOnlyScaled, shadedPicture } from './fractionCommon'
 import type { FracWrong } from './fractionCommon'
-import { choiceMade, lineChoices, typedMade } from './wholeOpsCommon'
+import { choiceMade, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const DENS = [2, 3, 4, 5, 6, 8, 10, 12]
@@ -224,7 +224,7 @@ function firstBadDivision(lines: string[]): string {
 
 const simplifySpot: ItemTemplate = {
   id: `${SIMPLIFY}.spotMistake`, skillId: SIMPLIFY, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     for (;;) {
       const ps = [rng.pick([2, 3]), rng.pick([2, 3]), rng.pick([2, 3, 5])]
       const k = ps[0] * ps[1] * ps[2]
@@ -257,7 +257,7 @@ const simplifySpot: ItemTemplate = {
         skillId: SIMPLIFY, format: 'spotMistake', prompt,
         speak: `${speakMath(prompt)} ${spokenLines.join(' ')}`,
         answer: { kind: 'choice', choiceId: `line${bad + 2}` },
-        choices: lineChoices(rng, 4, bad + 2, [2, 3, 4], choices),
+        choices: lineChoices(lines.length, bad + 2),
         visual: { kind: 'worked', lines },
       }
     }

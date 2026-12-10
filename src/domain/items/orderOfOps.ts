@@ -1,9 +1,9 @@
 import type { Rng } from '../rng'
 import type { Item } from '../types'
-import { formatNumber as fmt } from './distractors'
+import { formatNumber as fmt, lineChoices } from './distractors'
 import { registerTemplates } from './generator'
 import type { ItemTemplate } from './generator'
-import { evalExpr, firstFalseLine, lineChoices, speakLines, speakText, typedMade } from './wholeOpsCommon'
+import { evalExpr, firstFalseLine, speakLines, speakText, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const SKILL = 'order-of-ops'
@@ -89,7 +89,7 @@ function symbolicMade(rng: Rng): Made {
   }
 }
 
-function spotMade(rng: Rng, choices: 2 | 3 | 4): Made {
+function spotMade(rng: Rng): Made {
   for (let tries = 0; tries < 5000; tries++) {
     const start = rng.pick(LONG)(rng)
     const badLine = rng.int(0, 3)
@@ -120,7 +120,7 @@ function spotMade(rng: Rng, choices: 2 | 3 | 4): Made {
       skillId: SKILL, format: 'spotMistake', prompt,
       speak: `${speakText(prompt)} ${speakLines(lines)}`,
       answer: { kind: 'choice', choiceId: `line${badLine + 1}` },
-      choices: lineChoices(rng, 4, badLine + 1, [1, 2, 3, 4], choices),
+      choices: lineChoices(lines.length, badLine + 1),
       visual: { kind: 'worked', lines },
     }
   }
@@ -174,7 +174,7 @@ const TEMPLATES: ItemTemplate[] = [
   },
   {
     id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
-    make: (rng, { choices }) => spotMade(rng, choices),
+    make: rng => spotMade(rng),
     solve: item => {
       if (item.visual?.kind !== 'worked') throw new Error('no worked lines')
       return firstFalseLine(item.visual.lines)

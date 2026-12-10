@@ -7,7 +7,8 @@ import type { ChoiceCount, ItemTemplate } from './generator'
 import { toWords } from './numberSense'
 import { addAcross, choiceWithValue, coprimeNum, flipWrong, fracChoiceMade, numOnlyTimesWhole, shadedPicture } from './fractionCommon'
 import type { FracWrong } from './fractionCommon'
-import { SYMBOL, lineChoices } from './wholeOpsCommon'
+import { lineChoices } from './distractors'
+import { SYMBOL } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const DENS = [2, 3, 4, 5, 6, 8, 10, 12]
@@ -109,7 +110,7 @@ function opMade(rng: Rng, spec: OpSpec, wrongs: FracWrong[], n: ChoiceCount, lea
 }
 
 /** "1. Start: …" then one line per step; each step must keep the value of the line before it. */
-function workedMade(rng: Rng, skillId: string, a: Frac, op: Op, b: Frac, steps: [string, string][], bad: number, n: ChoiceCount): Made {
+function workedMade(skillId: string, a: Frac, op: Op, b: Frac, steps: [string, string][], bad: number): Made {
   const start = exprText(a, op, b)
   const lines = [`1. Start: ${start}`, ...steps.map(([label, text], i) => `${i + 2}. ${label}: ${text}`)]
   const prompt = `A coworker worked out ${start} one step at a time. Which line has a mistake?`
@@ -118,7 +119,7 @@ function workedMade(rng: Rng, skillId: string, a: Frac, op: Op, b: Frac, steps: 
     skillId, format: 'spotMistake', prompt,
     speak: `${speakMath(prompt)} ${spoken.join(' ')}`,
     answer: { kind: 'choice', choiceId: `line${bad}` },
-    choices: lineChoices(rng, lines.length, bad, lines.slice(1).map((_, i) => i + 2), n),
+    choices: lineChoices(lines.length, bad),
     visual: { kind: 'worked', lines },
   }
 }
@@ -295,7 +296,7 @@ const unlikeSymbolic: ItemTemplate = {
 
 const unlikeSpot: ItemTemplate = {
   id: `${UNLIKE}.spotMistake`, skillId: UNLIKE, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     for (;;) {
       const { a, b, op } = unlikeOperands(rng)
       const L = lcm(a.den, b.den)
@@ -312,11 +313,11 @@ const unlikeSpot: ItemTemplate = {
       // With nothing to simplify there is no line 4 to get wrong.
       if (bad === 4 && alreadySimplest(combined)) continue
       const final = bad === 4 ? nudge(rng, simplest(combined)) : simplest(combined)
-      return workedMade(rng, UNLIKE, a, op, b, [
+      return workedMade(UNLIKE, a, op, b, [
         [`Rewrite with bottom number ${L}`, exprText(r1, op, r2)],
         [`${op === '+' ? 'Add' : 'Subtract'} the tops`, fracText(combined)],
         ...simplestStep(combined, final),
-      ], bad, choices)
+      ], bad)
     }
   },
   solve: solveWorked,
@@ -380,7 +381,7 @@ const mixedSymbolic: ItemTemplate = {
 
 const mixedSpot: ItemTemplate = {
   id: `${MIXED}.spotMistake`, skillId: MIXED, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     for (;;) {
       // Every item has real rewriting to do: subtraction always regroups, addition always has different bottoms.
       const op = pickAddSub(rng)
@@ -406,11 +407,11 @@ const mixedSpot: ItemTemplate = {
       let final = simplest(combined)
       if (bad === 4) final = op === '+' && combined.num >= L && rng.next() < 0.5 ? simplest(M(combined.whole, combined.num - L, L)) : nudge(rng, final)
       const rewrite = op === '+' ? 'Rewrite' : a.den === b.den ? 'Regroup' : 'Rewrite and regroup'
-      return workedMade(rng, MIXED, a, op, b, [
+      return workedMade(MIXED, a, op, b, [
         [rewrite, exprText(a2, op, b2)],
         [`${op === '+' ? 'Add' : 'Subtract'} wholes and fractions`, fracText(combined)],
         ...simplestStep(combined, final),
-      ], bad, choices)
+      ], bad)
     }
   },
   solve: solveWorked,
@@ -490,7 +491,7 @@ const divideSymbolic: ItemTemplate = {
 
 const divideSpot: ItemTemplate = {
   id: `${DIVIDE}.spotMistake`, skillId: DIVIDE, format: 'spotMistake',
-  make(rng, { choices }) {
+  make(rng) {
     for (;;) {
       const { a, b } = divideOperands(rng, true)
       const bad = rng.int(2, 4)
@@ -504,11 +505,11 @@ const divideSpot: ItemTemplate = {
       if (product.num <= 0) continue
       if (bad === 4 && alreadySimplest(product)) continue
       const final = bad === 4 ? nudge(rng, simplest(product)) : simplest(product)
-      return workedMade(rng, DIVIDE, a, '÷', b, [
+      return workedMade(DIVIDE, a, '÷', b, [
         ['Flip the second fraction and multiply', exprText(x, '×', y)],
         ['Multiply', fracText(product)],
         ...simplestStep(product, final),
-      ], bad, choices)
+      ], bad)
     }
   },
   solve: solveWorked,
