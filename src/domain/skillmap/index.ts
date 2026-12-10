@@ -2,10 +2,11 @@ import type { Skill } from '../types'
 import { NUMBER_SENSE_SKILLS } from './numberSense'
 import { WHOLE_OPS_SKILLS } from './wholeOps'
 import { FRACTION_SKILLS } from './fractions'
+import { MEASUREMENT_SKILLS } from './measurement'
 
 export { buildGraph } from './graph'
 export type { SkillGraph } from './graph'
 export { STRANDS } from './strands'
 export type { Strand } from './strands'
 
-export const SKILLS: Skill[] = [...NUMBER_SENSE_SKILLS, ...WHOLE_OPS_SKILLS, ...FRACTION_SKILLS]
+export const SKILLS: Skill[] = [...NUMBER_SENSE_SKILLS, ...WHOLE_OPS_SKILLS, ...FRACTION_SKILLS, ...MEASUREMENT_SKILLS]

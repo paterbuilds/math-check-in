@@ -45,7 +45,7 @@ describe('skill map', () => {
   })
   test('every strand entry skill exists in its strand', () => {
     const g = buildGraph(SKILLS)
-    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent']])
+    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent'], ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge']])
     for (const st of STRANDS) for (const id of st.entrySkillIds) expect(g.get(id).strand).toBe(st.id)
   })
   test('fractions strand: order 3, colour #1D9E75', () => {
@@ -74,6 +74,50 @@ describe('skill map', () => {
       expect(s.formats, id).toEqual(formats)
       expect(s.calculator, id).toBe(false)
     }
+  })
+  test('measurement strand: order 4, colour #D85A30, one entry skill per cluster', () => {
+    const m = STRANDS.find(s => s.id === 'measurement')!
+    expect(m).toEqual({ id: 'measurement', name: 'Measurement', color: '#D85A30', order: 4, entrySkillIds: ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'] })
+    for (const id of m.entrySkillIds) expect(SKILLS.find(s => s.id === id)?.strand, id).toBe('measurement')
+  })
+  test('measurement skills match spec 7.2: ids, prereqs, formats, no calculator', () => {
+    const table: [string, string[], string[]][] = [
+      ['time-read', ['number-line'], ['visual', 'symbolic', 'word']],
+      ['time-elapsed', ['time-read', 'add-multidigit', 'sub-multidigit'], ['visual', 'symbolic', 'word']],
+      ['money-count', ['add-multidigit', 'place-value'], ['visual', 'symbolic', 'word']],
+      ['money-change', ['money-count', 'sub-across-zeros'], ['visual', 'word', 'spotMistake']],
+      ['units-choose', ['compare-order'], ['visual', 'symbolic', 'word']],
+      ['units-customary', ['units-choose', 'mul-facts', 'div-facts'], ['symbolic', 'word', 'spotMistake']],
+      ['units-metric', ['units-choose', 'place-value'], ['symbolic', 'word', 'spotMistake']],
+      ['read-ruler', ['frac-meaning', 'frac-simplify', 'number-line'], ['visual', 'word', 'spotMistake']],
+      ['read-scale-gauge', ['frac-meaning', 'number-line'], ['visual', 'word', 'symbolic']],
+    ]
+    const ms = SKILLS.filter(s => s.strand === 'measurement')
+    expect(ms.map(s => s.id)).toEqual(table.map(t => t[0]))
+    for (const [id, prereqs, formats] of table) {
+      const s = ms.find(x => x.id === id)!
+      expect(s.prereqs, id).toEqual(prereqs)
+      expect(s.formats, id).toEqual(formats)
+      expect(s.calculator, id).toBe(false)
+      expect(s.ladder, id).toBeUndefined()
+    }
+    // 20 Stage 2 skills in all (spec 7.2).
+    expect(SKILLS.filter(s => s.strand === 'fractions' || s.strand === 'measurement')).toHaveLength(20)
+  })
+  test('strand-level prerequisites stay acyclic (the cross-strand gating guard in navigate.ts would deadlock on a cycle)', () => {
+    const strandOf = new Map(SKILLS.map(s => [s.id, s.strand]))
+    const edges = new Map<string, Set<string>>(STRANDS.map(s => [s.id, new Set<string>()]))
+    for (const s of SKILLS) for (const p of s.prereqs) if (strandOf.get(p) !== s.strand) edges.get(s.strand)!.add(strandOf.get(p)!)
+    expect(edges.get('measurement')).toEqual(new Set(['numberSense', 'wholeOps', 'fractions']))
+    const state = new Map<string, 'visiting' | 'done'>()
+    const visit = (st: string, path: string[]): void => {
+      if (state.get(st) === 'done') return
+      expect(state.get(st), `strand cycle: ${[...path, st].join(' -> ')}`).not.toBe('visiting')
+      state.set(st, 'visiting')
+      for (const next of edges.get(st)!) visit(next, [...path, st])
+      state.set(st, 'done')
+    }
+    for (const st of edges.keys()) visit(st, [])
   })
   test('ancestors of frac-divide include mul-facts and div-facts', () => {
     const a = buildGraph(SKILLS).ancestors('frac-divide')

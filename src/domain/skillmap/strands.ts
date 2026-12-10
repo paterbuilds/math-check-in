@@ -6,4 +6,5 @@ export const STRANDS: Strand[] = [
   { id: 'numberSense', name: 'Number sense', color: '#378ADD', order: 1, entrySkillIds: ['place-value'] },
   { id: 'wholeOps', name: 'Whole-number operations', color: '#7F77DD', order: 2, entrySkillIds: ['mul-facts'] },
   { id: 'fractions', name: 'Fractions', color: '#1D9E75', order: 3, entrySkillIds: ['frac-equivalent'] },
+  { id: 'measurement', name: 'Measurement', color: '#D85A30', order: 4, entrySkillIds: ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'] },
 ]

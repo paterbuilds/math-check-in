@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { CONFIG } from '../../src/domain/model/config'
 import { createRng } from '../../src/domain/rng'
-import { SKILLS } from '../../src/domain/skillmap'
+import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import {
   enqueueSpotChecks, nextItem, nextStep, recordResponse, skillStatuses, skillUnit, SPOT_CHECK_PRIORITY, SPOT_CHECK_QUESTIONS, statuses,
 } from '../../src/domain/engine/engine'
@@ -10,7 +10,7 @@ import type { EngineState, QueueEntry } from '../../src/domain/engine/engine'
 import type { ExportFile } from '../../src/storage/exportImport'
 import type { Item, Response, StudentSettings } from '../../src/domain/types'
 import { analyze } from '../../src/domain/engine/analysis'
-import { openUnit } from '../../src/domain/engine/navigate'
+import { openUnit, skillDone } from '../../src/domain/engine/navigate'
 import fixture from '../fixtures/stage1-backup.json'
 
 const T0 = Date.UTC(2026, 11, 8, 15)
@@ -23,8 +23,12 @@ const SETTINGS: StudentSettings = {
 function emptyState(over: Partial<EngineState> = {}): EngineState {
   return { responses: [], queue: [], flaggedTemplates: [], settings: SETTINGS, now: T0, ...over }
 }
-/** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
+registerAllTemplates()
+/**
+ * Every measurable unit: plain skills by id, ladder skills by rung.
+ * TEMP (Stage 2 Task 10): only skills with templates — the units and instrument skills get theirs in Task 11; then drop the filter.
+ */
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && templatesFor(s.id).length > 0)
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -388,6 +392,32 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(stage1).toEqual(expectedStatuses)
   })
 
+  test('openUnit falls through to a strand’s second entry skill once the first is resolved', () => {
+    expect(STRANDS.find(s => s.id === 'measurement')!.entrySkillIds.slice(0, 2)).toEqual(['time-elapsed', 'money-change'])
+    const student = simStudent(new Set(ALL_UNITS), 0, 161)
+    /** Answers the queued rechecks (all correct), so only those skills have evidence. */
+    const answerRechecks = (queue: QueueEntry[]): EngineState => {
+      let state = emptyState({ queue })
+      for (let i = 0; state.queue.length > 0; i++) {
+        const step = nextStep(state, 600 + i)!
+        expect(step.context).toBe('recheck')
+        const at = state.now + 1000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+      return state
+    }
+    const analysisOf = (st: EngineState) => analyze({ responses: st.responses, settings: SETTINGS, flaggedTemplates: [], now: st.now })
+    // sub-across-zeros mastered (money-change's other-strand prerequisite; the multi-digit skills below it are assumed).
+    const control = analysisOf(answerRechecks([{ kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }]))
+    expect(control.skills.get('sub-across-zeros')).toBe('mastered')
+    expect(openUnit('measurement', control)?.skillId).toBe('time-elapsed')
+    // Now time-elapsed is mastered too: its walk has nowhere to go up, so the next entry, money-change, is open.
+    const a = analysisOf(answerRechecks([{ kind: 'recheck', skillId: 'sub-across-zeros', remaining: 6 }, { kind: 'recheck', skillId: 'time-elapsed', remaining: 6 }]))
+    expect(a.skills.get('time-elapsed')).toBe('mastered')
+    expect(skillDone('time-elapsed', a)).toBe(true)
+    expect(openUnit('measurement', a)?.skillId).toBe('money-change')
+  })
+
   test('frac-equivalent assumed gets a spot-check after the diagnostic', () => {
     // frac-compare mastered on rechecks (not diagnostic), so frac-equivalent below it is assumed and never walked into.
     let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'frac-compare', remaining: 6 }] })
@@ -405,6 +435,6 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-equivalent')).toBe(false)
     const spot = r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')
     expect(spot.length).toBe(SPOT_CHECK_QUESTIONS)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-equivalent'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-equivalent', 'money-change'])
   })
 })

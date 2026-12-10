@@ -59,6 +59,7 @@ function ready(skillId: string, a: Analysis, stack: readonly StrandId[]): boolea
     if (p.strand === s.strand || p.teacherCheckOnly) return true
     const st = a.skills.get(id)
     if (st === 'mastered' || st === 'assumed' || skillDone(id, a)) return true
+    // A strand-level prerequisite cycle would deadlock here (each strand waits on the other); tests/domain/skillmap.test.ts keeps them acyclic.
     return !stack.includes(p.strand) && strandFinished(p.strand, a, [...stack, s.strand])
   })
 }
