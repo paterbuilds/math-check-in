@@ -1,0 +1,219 @@
+import type { Rng } from '../rng'
+import type { Choice, ErrorType, Item, Op } from '../types'
+import { parseSignedDecimal } from '../answers'
+import { decNorm } from '../decimals'
+import { sAdd, sCmp, sDiv, sEq, sLabel, sMoneyLabel, sMul, sNeg, sSub, sText, sdec } from '../signedDec'
+import type { SDec } from '../signedDec'
+import { speakMath } from '../speakMath'
+import { lineChoices } from './distractors'
+import type { ChoiceCount } from './generator'
+import { toWords } from './numberSense'
+import { SYMBOL } from './wholeOpsCommon'
+import type { Made } from './wholeOpsCommon'
+
+export interface SWrong { value: SDec; error: ErrorType }
+
+/**
+ * How a signed value is written and typed: a whole number, a decimal ("−1,250.75"; always typed on the decimal pad, so a
+ * whole answer does not show itself by its pad) or dollars ("−$42.50").
+ */
+export type SKind = 'number' | 'decimal' | 'money'
+
+/** A signed integer or decimal from a JS integer or text: sInt(-5). */
+export const sInt = (n: number | string): SDec => sdec(String(n))
+
+/** Size (absolute value), normalised. */
+export const sAbs = (a: SDec): SDec => ({ neg: false, d: decNorm(a.d) })
+
+const isNeg = (a: SDec): boolean => a.neg && a.d.units !== 0
+const isZero = (a: SDec): boolean => a.d.units === 0
+
+/** Choice id of a signed value, normalised so −0.5 and −0.50 share one id: "sm5-1"; 0 is "sp0-0". */
+export function sChoiceId(v: SDec): string {
+  const n = decNorm(v.d)
+  return `s${isNeg(v) ? 'm' : 'p'}${n.units}-${n.places}`
+}
+
+/** Display label for a signed value of a kind. */
+export const sShow = (v: SDec, kind: SKind = 'number'): string => (kind === 'money' ? sMoneyLabel(v) : sLabel(v))
+
+/** A second operand as written after an operator: a negative goes in brackets, "6 + (−4)", "$20.00 − (−$15.25)". */
+export const sOperand = (v: SDec, kind: SKind = 'number'): string => (isNeg(v) ? `(${sShow(v, kind)})` : sShow(v, kind))
+
+/** "−6 + (−4)", "−$42.50 + $60.00", "4 × (−3)" (always with ×, never juxtaposed: carried rule from Task 3). */
+export const sExpr = (a: SDec, op: Op, b: SDec, kind: SKind = 'number'): string => `${sShow(a, kind)} ${SYMBOL[op]} ${sOperand(b, kind)}`
+
+/** a op b exactly; ÷ to at most 6 places (null when it does not end). */
+export function sCalc(a: SDec, op: Op, b: SDec): SDec | null {
+  switch (op) {
+    case '+': return sAdd(a, b)
+    case '-': return sSub(a, b)
+    case '×': return sMul(a, b)
+    case '÷': return isZero(b) ? null : sDiv(a, b, 6)
+  }
+}
+
+/** Same sign (both non-zero). */
+const sameSign = (a: SDec, b: SDec): boolean => isNeg(a) === isNeg(b)
+
+/**
+ * n choices: the correct value plus n-1 wrong ones. Wrongs equal in value to the answer or to an earlier wrong are dropped
+ * (a value listed twice keeps its first tag, so a choice's tag never depends on the shuffle); if too few remain, near
+ * misses one step away in the answer's last place (at least `minPlaces`: 2 for money), tagged 'unknown', fill the rest.
+ * Order is shuffled.
+ */
+export function buildSignedChoices(rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number', minPlaces = kind === 'money' ? 2 : 0): Choice[] {
+  const used: SDec[] = [correct]
+  const isUsed = (v: SDec): boolean => used.some(u => sEq(u, v))
+  const distinct = wrongs.filter((w, i) => !wrongs.slice(0, i).some(o => sEq(o.value, w.value)))
+  const picked: SWrong[] = []
+  for (const w of rng.shuffle(distinct)) {
+    if (picked.length >= n - 1 || isUsed(w.value)) continue
+    used.push(w.value)
+    picked.push(w)
+  }
+  const unit: SDec = { neg: false, d: { units: 1, places: Math.max(decNorm(correct.d).places, minPlaces) } }
+  for (let k = 1; picked.length < n - 1; k++) {
+    const step = sMul(unit, sInt(k))
+    for (const v of [sAdd(correct, step), sSub(correct, step)]) {
+      if (picked.length >= n - 1 || isUsed(v)) continue
+      used.push(v)
+      picked.push({ value: v, error: 'unknown' })
+    }
+  }
+  const all: Choice[] = [
+    { id: sChoiceId(correct), label: sShow(correct, kind) },
+    ...picked.map(w => ({ id: sChoiceId(w.value), label: sShow(w.value, kind), error: w.error })),
+  ]
+  return rng.shuffle(all)
+}
+
+type Base = Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'signedOperands'>>
+
+/** A signed multiple-choice item; spoken with speakMath from the prompt unless speak is given. */
+export function signedChoiceMade(base: Base, rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number'): Made {
+  const { speak, ...rest } = base
+  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: sChoiceId(correct) }, choices: buildSignedChoices(rng, correct, wrongs, n, kind) }
+}
+
+/**
+ * A typed signed item (signed: true, so the "−" key shows and the answer is graded with its sign). Whole numbers are a
+ * 'number' answer, other values a 'decimal' answer, money a 'money' answer; spoken with speakMath unless speak is given.
+ */
+export function signedTypedMade(base: Base, value: SDec, kind: SKind = 'number'): Made {
+  const { speak, ...rest } = base
+  const v = decNorm(value.d)
+  const neg = isNeg(value) ? { negative: true as const } : {}
+  const answer: Made['answer'] = kind === 'money'
+    ? { kind: 'money', cents: v.units * 10 ** (2 - v.places), ...neg }
+    : kind === 'number' && v.places === 0 ? { kind: 'number', value: Number(sText(value)) } : { kind: 'decimal', units: v.units, places: v.places, ...neg }
+  return { ...rest, speak: speak ?? speakMath(base.prompt), answer, signed: true }
+}
+
+/** A signed value read from a label or typed text: "−$42.50", "−1,250.75", "8". Null when not a signed value. */
+export function readSigned(text: string): SDec | null {
+  return parseSignedDecimal(text.trim().replace(/^([-−]?)\$/, '$1').replace(/,/g, ''))
+}
+
+/** solve() answer for a signed item: the id of the choice worth v, or v as canonical typed text. */
+export function signedAnswerFor(item: Item, v: SDec): string {
+  if (item.answer.kind === 'money') {
+    const c = decNorm(sAbs(v).d)
+    const cents = c.units * 10 ** (2 - c.places)
+    return `${isNeg(v) ? '-' : ''}${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+  }
+  if (item.answer.kind !== 'choice') return sText(v)
+  const c = item.choices!.find(x => { const p = readSigned(x.label); return p !== null && sEq(p, v) })
+  if (!c) throw new Error(`no choice worth ${sText(v)} in ${item.id}`)
+  return c.id
+}
+
+/** Worked spot-the-mistake item: every line is a choice (U-1209c); lines spoken with speakMath. */
+export function signedWorkedMade(skillId: string, prompt: string, lines: string[], bad: number): Made {
+  const spoken = lines.map(l => { const m = /^(\d+)\. (.*)$/.exec(l)!; return `Line ${toWords(Number(m[1]))}. ${speakMath(m[2]).replace(/\.$/, '')}.` })
+  return {
+    skillId, format: 'spotMistake', prompt,
+    speak: `${speakMath(prompt)} ${spoken.join(' ')}`,
+    answer: { kind: 'choice', choiceId: `line${bad}` },
+    choices: lineChoices(lines.length, bad),
+    visual: { kind: 'worked', lines },
+  }
+}
+
+// ---------- tagged distractor builders (spec §10; also used to classify typed answers) ----------
+
+/** Right size, wrong sign (−3 − 5 -> 8). Null when the answer is 0. */
+export const flippedSign = (answer: SDec): SWrong | null => (isZero(answer) ? null : { value: sNeg(answer), error: 'sign' })
+
+/** a + b with different signs worked by adding the sizes: −3 + 8 -> 11 or −11. Empty unless the signs differ. */
+export function addedMagnitudes(a: SDec, b: SDec): SWrong[] {
+  if (isZero(a) || isZero(b) || sameSign(a, b)) return []
+  const s = sAdd(sAbs(a), sAbs(b))
+  return [{ value: s, error: 'concept' }, { value: sNeg(s), error: 'concept' }]
+}
+
+/** a + b with the same sign worked by taking the smaller size from the larger: −6 + (−4) -> −2 or 2. Empty unless the signs match. */
+export function subtractedMagnitudes(a: SDec, b: SDec): SWrong[] {
+  if (isZero(a) || isZero(b) || !sameSign(a, b)) return []
+  const x = sAbs(a), y = sAbs(b)
+  const s = sCmp(x, y) >= 0 ? sSub(x, y) : sSub(y, x)
+  return [{ value: s, error: 'concept' }, ...(isZero(s) ? [] : [{ value: sNeg(s), error: 'concept' as const }])]
+}
+
+/** a − b with b negative, worked as a − |b| (5 − (−3) -> 2): the double negative ignored. Null unless b < 0. */
+export const ignoredDoubleNegative = (a: SDec, b: SDec): SWrong | null =>
+  (isNeg(b) ? { value: sSub(a, sAbs(b)), error: 'concept' } : null)
+
+/**
+ * The number picked by comparing digits and ignoring the signs (−7 > −2 because 7 > 2): the larger size when asked for the
+ * greater, the smaller size when asked for the less. Null when the sizes are equal.
+ */
+export function digitsCompare(a: SDec, b: SDec, want: 'greater' | 'less' = 'greater'): SWrong | null {
+  const c = sCmp(sAbs(a), sAbs(b))
+  if (c === 0) return null
+  return { value: (c > 0) === (want === 'greater') ? a : b, error: 'wholeNumberThinking' }
+}
+
+/**
+ * Right method and sign, a fact wrong. ×: a neighbouring fact in the 12 × 12 table, first (|a| − 1) × (|b| + 1), as
+ * 7 × 8 -> 54 (6 × 9); ÷: one more than the quotient; + and −: one more than the size. Whole-number operands only.
+ */
+export function factSlip(a: SDec, b: SDec, op: Op = '×'): SWrong | null {
+  const right = sCalc(a, op, b)
+  if (!right || right.d.places !== 0 || a.d.places !== 0 || b.d.places !== 0) return null
+  const x = a.d.units, y = b.d.units, r = right.d.units
+  let size: number
+  if (op === '×') {
+    // A neighbouring fact inside the 12 × 12 table when there is one: (x − 1)(y + 1), (x + 1)(y − 1), then x(y ± 1).
+    const near = [[x - 1, y + 1], [x + 1, y - 1], [x, y + 1], [x, y - 1]].filter(([p, q]) => p >= 1 && q >= 1 && p <= 12 && q <= 12)
+    size = near.map(([p, q]) => p * q).find(v => v !== r) ?? x * (y + 1)
+  }
+  else size = r + 1
+  return { value: { neg: isNeg(right), d: { units: size, places: 0 } }, error: 'fact' }
+}
+
+/** Drops nulls, values equal to the answer and repeated values (a repeated value keeps its first tag). */
+function firstTagWins(right: SDec | null, ws: (SWrong | null)[]): SWrong[] {
+  const out: SWrong[] = []
+  for (const w of ws) {
+    if (!w || (right && sEq(w.value, right)) || out.some(o => sEq(o.value, w.value))) continue
+    out.push(w)
+  }
+  return out
+}
+
+/**
+ * The tagged wrong answers for a op b, in the order a typed answer is matched (spec §10): the sign flipped first (so an
+ * exact negation is always 'sign'), then the sizes combined the wrong way and the double negative ignored ('concept'),
+ * then a fact slip. + and − are treated as adding the opposite. Shared by the templates and the classifier.
+ */
+export function signedOpWrongs(a: SDec, b: SDec, op: Op): SWrong[] {
+  const right = sCalc(a, op, b)
+  if (!right) return []
+  if (op === '+' || op === '-') {
+    const bb = op === '-' ? sNeg(b) : b
+    return firstTagWins(right, [flippedSign(right), ...addedMagnitudes(a, bb), ...subtractedMagnitudes(a, bb),
+      op === '-' ? ignoredDoubleNegative(a, b) : null, factSlip(a, b, op)])
+  }
+  return firstTagWins(right, [flippedSign(right), factSlip(a, b, op)])
+}

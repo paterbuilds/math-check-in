@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && s.strand !== 'negatives') // TEMP (Stage 4 Task 4→5): Negatives skills have no templates yet
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -51,10 +51,13 @@ function simStudent(knows: Set<string>, slip = 0.05, seed = 1): Student {
 }
 
 /**
- * The knows-everything student (5% slips). Seed 2: with seed 1 a single slip in a 3-question frac-compare run classifies it
- * not yet (BKT with 3-choice items — the model, not navigation), which would break the "all mastered or assumed" premise.
+ * The knows-everything student (5% slips). Seed 11 (Stage 4 Task 5; Stages 1–3 used seed 2). The tests built on it assume
+ * no unit gets two slips and no spot-check gets a slip. With the Negatives templates the random draws shift: seed 2 slips
+ * twice in five neg-compare questions (not yet: the model, not navigation), and seeds 4, 6, 8, 9, 17 and 18 (no not-yet
+ * unit) each break one of the other premises (a spot-check slip, or a slip that changes which skills are assumed). Seed 11
+ * breaks none. The 20-seed tests below cover every seed.
  */
-const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 2)
+const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 11)
 
 interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState; finished: boolean }
 
@@ -83,10 +86,11 @@ function run(student: Student, start: EngineState = emptyState(), seed = 7, max 
 const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
 
 describe('adaptive engine', () => {
-  test('knows-everything student finishes in ≤ 220 questions with every measurable skill mastered or assumed', () => {
+  // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
+  test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
-    expect(r.asked.length).toBeLessThanOrEqual(220)
+    expect(r.asked.length).toBeLessThanOrEqual(245)
     const st = statuses(r.diagnosticState)
     for (const u of ALL_UNITS) expect([u, st.get(u)?.status]).toEqual([u, expect.stringMatching(/^(mastered|assumed)$/)])
     expect([...st.values()].some(s => s.status === 'assumed')).toBe(true)
@@ -488,6 +492,28 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
 
   const spotChecks = (r: Run, id: string): number => r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === id).length
 
+  test('knows-everything: neg-meaning sits below the mastered entry neg-add, is assumed and spot-checked', () => {
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('neg-add')).toBe('mastered')
+    expect(diag.get('neg-meaning')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'neg-meaning')).toBe(false)
+    expect(spotChecks(r, 'neg-meaning')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('spec §7.3 one entry: knows Stages 1–3 and neg-meaning, fails neg-add: neg-compare, abs-value and neg-mul-div are asked', () => {
+    // Walking down from neg-add to the mastered neg-meaning, then up to its dependents, reaches all three (measured over
+    // 20 seeds: first asked at questions 73–92, 89–111 and 105–137). A student who also fails neg-meaning is not asked them:
+    // the sweep only starts skills whose prerequisites are solid (ruling in the Task 5 report).
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(simStudent(allBut('neg-add', 'neg-subtract', 'neg-dec-add-sub'), 0.05, seed))
+      expect([seed, skillStatuses(r.diagnosticState).get('neg-add')]).toEqual([seed, 'notYet'])
+      for (const id of ['neg-compare', 'abs-value', 'neg-mul-div']) {
+        expect([seed, id, r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)]).toEqual([seed, id, true])
+      }
+    }
+  })
+
   test('knows-everything: frac-meaning and money-count are spot-checked when assumed', () => {
     // Fresh run: frac-meaning sits below the mastered entry frac-equivalent, so it is assumed and spot-checked. Every
     // priority skill that ends the diagnostic assumed gets its spot-checks.
@@ -658,8 +684,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(decimalGates).toBeGreaterThan(0)
   })
 
-  // TEMP (Stage 4 Task 4→5): vacuous until Negatives templates exist (ALL_UNITS above omits them); remove the skip in Task 5.
-  test.skip('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
+  test('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
     let seen = 0
     for (let seed = 1; seed <= 6; seed++) {
       const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
