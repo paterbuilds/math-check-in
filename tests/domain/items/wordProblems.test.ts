@@ -1,17 +1,18 @@
 import { describe, expect, test } from 'vitest'
-import { answerText, isCorrect } from '../../../src/domain/answers'
+import { answerText, isCorrect, parseDecimal } from '../../../src/domain/answers'
 import { fracText } from '../../../src/domain/fractions'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import { registerAllTemplates } from '../../../src/domain/items'
+import { DECIMAL_WORD_TEMPLATES } from '../../../src/domain/items/decimalWords'
 import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords'
 import { MEASUREMENT_WORD_TEMPLATES } from '../../../src/domain/items/measurementWords'
 import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
 import type { Item } from '../../../src/domain/types'
 
 registerAllTemplates()
-const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES]
+const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES]
 const MEASURABLE = SKILLS.filter(s => !s.teacherCheckOnly && s.formats.includes('word') && WORD_TEMPLATES.some(t => t.skillId === s.id))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
 const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
@@ -19,9 +20,10 @@ const words = (s: string): number => s.trim().split(/\s+/).length
 
 describe('word problem coverage', () => {
   test('each measurable skill with word templates has >= 3 distinct word stories', () => {
-    expect(MEASURABLE.length).toBe(35)
+    expect(MEASURABLE.length).toBe(42)
     expect(MEASURABLE.filter(s => s.strand === 'fractions')).toHaveLength(11)
     expect(MEASURABLE.filter(s => s.strand === 'measurement')).toHaveLength(9)
+    expect(MEASURABLE.filter(s => s.strand === 'decimals')).toHaveLength(7)
     for (const s of MEASURABLE) {
       const own = WORD_TEMPLATES.filter(t => t.skillId === s.id)
       const stories = new Set(own.map(t => (t.rungId ? t.id.slice(0, -(t.rungId.length + 1)) : t.id)))
@@ -131,5 +133,67 @@ describe('measurement word problems', () => {
         expect(mixed, `${it.id}: ${it.prompt}`).toEqual(intended)
       }
     }
+  })
+})
+
+describe('decimal word problems', () => {
+  const MONEY_NOT_DCC = /\$(?!\d[\d,]*\.\d{2}(?!\.?\d))/
+  test('money is always written $d.cc, speech has no digits or symbols, answers have at most 3 places', () => {
+    for (const t of DECIMAL_WORD_TEMPLATES) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const it = build(t, seed)
+        expect(it.prompt, `${it.id}: ${it.prompt}`).not.toMatch(MONEY_NOT_DCC)
+        for (const c of it.choices ?? []) expect(c.label, `${it.id}: ${c.label}`).not.toMatch(MONEY_NOT_DCC)
+        expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/[0-9+−×÷=/$%()]/)
+        expect(it.visual, it.id).toBeUndefined()
+        if (it.answer.kind === 'decimal') expect(it.answer.places, it.id).toBeLessThanOrEqual(3)
+        for (const c of it.choices ?? []) {
+          const v = parseDecimal(c.label.replace(/^\$/, ''))
+          if (v) expect(v.places, `${it.id}: ${c.label}`).toBeLessThanOrEqual(3)
+        }
+      }
+    }
+  })
+  test('typed operation stories carry decOperands that give the answer', () => {
+    let seen = 0
+    for (const t of DECIMAL_WORD_TEMPLATES.filter(x => ['dec-add-sub', 'dec-multiply', 'dec-divide'].includes(x.skillId))) {
+      for (let seed = 1; seed <= 100; seed++) {
+        const it = build(t, seed)
+        expect(it.decOperands, it.id).toBeDefined()
+        if (it.answer.kind !== 'choice') seen++
+      }
+    }
+    expect(seen).toBeGreaterThan(300)
+  })
+  // dec-compare is multiple choice only: which value is picked is the diagnosis.
+  test('both typed and multiple-choice items appear for every decimal skill but compare', () => {
+    for (const skillId of new Set(DECIMAL_WORD_TEMPLATES.map(t => t.skillId).filter(s => s !== 'dec-compare'))) {
+      const items = DECIMAL_WORD_TEMPLATES.filter(t => t.skillId === skillId).flatMap(t => Array.from({ length: 60 }, (_, i) => build(t, i + 1)))
+      expect(items.some(i => i.answer.kind === 'choice'), skillId).toBe(true)
+      expect(items.some(i => i.answer.kind !== 'choice'), skillId).toBe(true)
+    }
+  })
+})
+
+describe('decimal word problems: sample-review regressions', () => {
+  const items = (id: string, seeds = 300): Item[] => {
+    const t = DECIMAL_WORD_TEMPLATES.find(x => x.id === id)!
+    return Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  }
+  test('deli weights are at least 0.2 pound', () => {
+    for (const id of ['dec-meaning.story.deli', 'dec-add-sub.story.deli', 'dec-compare.story.deli']) {
+      for (const it of items(id)) for (const w of it.prompt.match(/\d+\.\d+/g) ?? []) expect(Number(w), `${id}: ${it.prompt}`).toBeGreaterThanOrEqual(0.2)
+    }
+  })
+  test('compare stories tag exactly one whole-number-thinking pick', () => {
+    for (const id of ['dec-compare.story.deli', 'dec-compare.story.routes', 'dec-compare.story.fabric']) {
+      for (const it of items(id)) expect(it.choices!.filter(c => c.error === 'wholeNumberThinking'), `${id}: ${it.prompt}`).toHaveLength(1)
+    }
+  })
+  test('time card rounding never lands on a whole number of hours', () => {
+    for (const it of items('dec-round.story.timecard').filter(i => i.answer.kind === 'decimal')) expect(answerText(it), it.prompt).toMatch(/\.\d$/)
+  })
+  test('one item from a pack costs at least $1.00', () => {
+    for (const it of items('dec-divide.story.unitprice').filter(i => i.answer.kind === 'money')) expect((it.answer as { cents: number }).cents, it.prompt).toBeGreaterThanOrEqual(100)
   })
 })

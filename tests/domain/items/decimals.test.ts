@@ -154,8 +154,8 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
         }
         // Typed decimal answers have at most 3 places.
         if (item.answer.kind === 'decimal') expect(decNorm(d(item.answer.units, item.answer.places)).places, where).toBeLessThanOrEqual(3)
-        // Operations: the key agrees with a BigInt recomputation from the prompt's numbers.
-        if (item.decOperands) {
+        // Operations: the key agrees with a BigInt recomputation from the prompt's numbers (word stories: wordProblems.test).
+        if (item.decOperands && item.format !== 'word') {
           const m = /([\d,]+(?:\.\d+)?) ([+−×÷]) ([\d,]+(?:\.\d+)?)/.exec(item.prompt)
           expect(m, `${where}: ${item.prompt}`).not.toBeNull()
           const op = ({ '+': '+', '−': '-', '×': '×', '÷': '÷' } as const)[m![2] as '+']
@@ -259,7 +259,7 @@ describe('dec-multiply and dec-divide', () => {
   })
   test('× 10/100/1000: the unchanged number (a zero "added" as with whole numbers) is whole-number thinking', () => {
     const items = itemsOf('dec-multiply', 500).filter(i => i.choices && i.decOperands && [10, 100, 1000].includes(decNorm(i.decOperands.b).units) && decNorm(i.decOperands.b).places === 0)
-    const same = items.flatMap(i => i.choices!.filter(c => decEq(parseDecimal(c.label)!, i.decOperands!.a)))
+    const same = items.flatMap(i => i.choices!.filter(c => decEq(parseDecimal(c.label.replace(/^\$/, ''))!, i.decOperands!.a)))
     expect(same.length).toBeGreaterThan(0)
     for (const c of same) expect(c.error).toBe('wholeNumberThinking')
   })

@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { classifyError } from '../../src/domain/errors/classify'
 import { apply } from '../../src/domain/items/facts'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
-import { parseFraction, parseMoney } from '../../src/domain/answers'
+import { parseDecimal, parseFraction, parseMoney } from '../../src/domain/answers'
+import { decAdd, decDiv, decMul, decSub } from '../../src/domain/decimals'
 import { addF, divF, mulF, subF } from '../../src/domain/fractions'
-import type { Frac, Item, Op } from '../../src/domain/types'
+import type { Dec, Frac, Item, Op } from '../../src/domain/types'
 
 const typed = (a: number, b: number, op: Op, skillId: string): Item => ({
   id: 't', skillId, format: 'symbolic', prompt: `${a} ${op} ${b} = ?`, speak: '',
@@ -266,5 +267,94 @@ describe('classifyError: money, time and unit conversion', () => {
       }
     }
     expect(unmatched).toEqual([])
+  })
+})
+
+describe('classifyError: decimals', () => {
+  const D = (s: string): Dec => parseDecimal(s)!
+  const calc = (a: Dec, b: Dec, op: Op): Dec =>
+    op === '+' ? decAdd(a, b) : op === '-' ? decSub(a, b) : op === '×' ? decMul(a, b) : decDiv(a, b, 6)!
+  const SKILL: Record<Op, string> = { '+': 'dec-add-sub', '-': 'dec-add-sub', '×': 'dec-multiply', '÷': 'dec-divide' }
+  const decOp = (a: string, b: string, op: Op): Item => {
+    const v = calc(D(a), D(b), op)
+    return { id: 'x', skillId: SKILL[op], format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'x',
+      answer: { kind: 'decimal', units: v.units, places: v.places }, decOperands: { a: D(a), b: D(b), op } }
+  }
+  const moneyOp = (a: string, b: string, op: Op): Item => {
+    const v = calc(D(a), D(b), op)
+    return { ...decOp(a, b, op), answer: { kind: 'money', cents: (v.units * 100) / 10 ** v.places } }
+  }
+
+  test('2.5 + 1.25 typed 1.5: point lined up on the right is placeValue', () => {
+    expect(classifyError(decOp('2.5', '1.25', '+'), '1.5')).toBe('placeValue')
+    expect(classifyError(decOp('2.5', '1.25', '+'), '1.50')).toBe('placeValue')
+  })
+  test('0.3 × 0.2 typed 0.6: too few places in the product is placeValue', () => expect(classifyError(decOp('0.3', '0.2', '×'), '0.6')).toBe('placeValue'))
+  test('4.35 × 100 typed 43.5: the wrong power of ten is placeValue', () => expect(classifyError(decOp('4.35', '100', '×'), '43.5')).toBe('placeValue'))
+  test('5 − 1.25 typed 4.25: smaller digit taken from larger on 500 − 125 is regrouping', () => expect(classifyError(decOp('5', '1.25', '-'), '4.25')).toBe('regrouping'))
+  test('12.5% written as a decimal, typed 12.5, is placeValue (off by a power of ten; Ruling P2)', () => {
+    const item: Item = { id: 'p', skillId: 'pct-convert', format: 'symbolic', prompt: 'Write 12.5% as a decimal.', speak: '', seed: 1, templateId: 'p', answer: { kind: 'decimal', units: 125, places: 3 } }
+    expect(classifyError(item, '12.5')).toBe('placeValue')
+    expect(classifyError(item, '1.25')).toBe('placeValue')
+    expect(classifyError(item, '0.25')).toBe('unknown')
+  })
+  test('unparsable or empty is lostTrack', () => {
+    for (const s of ['', '  ', 'abc', '1.2.3', '$']) expect(classifyError(decOp('2.5', '1.25', '+'), s), s).toBe('lostTrack')
+  })
+  test('the point ignored is wholeNumberThinking', () => {
+    expect(classifyError(decOp('0.3', '0.2', '×'), '6')).toBe('wholeNumberThinking')
+    expect(classifyError(decOp('12.4', '3.75', '+'), '499')).toBe('wholeNumberThinking')
+  })
+  test('times a power of ten with the number left as it was is wholeNumberThinking', () => expect(classifyError(decOp('4.35', '10', '×'), '4.35')).toBe('wholeNumberThinking'))
+  test('any other exact power of ten off is placeValue', () => expect(classifyError(decOp('2.5', '1.25', '+'), '37.5')).toBe('placeValue'))
+  test('another operation is concept', () => {
+    expect(classifyError(decOp('2.5', '1.25', '+'), '1.25')).toBe('concept')
+    expect(classifyError(decOp('5', '1.25', '-'), '6.25')).toBe('concept')
+    expect(classifyError(decOp('7.5', '3', '÷'), '22.5')).toBe('concept')
+    expect(classifyError(decOp('4.35', '10', '×'), '0.435')).toBe('concept')
+  })
+  test('no match is unknown; the right value in any form is never a slip', () => {
+    expect(classifyError(decOp('2.5', '1.25', '+'), '3.8')).toBe('unknown')
+    expect(classifyError(decOp('2.5', '1.25', '+'), '3.750')).toBe('unknown')
+  })
+  test('money answers with decimal operands get the decimal checks first', () => {
+    expect(classifyError(moneyOp('15.50', '6.5', '×'), '1007.50')).toBe('placeValue')
+    expect(classifyError(moneyOp('15.50', '6.5', '×'), '10075')).toBe('wholeNumberThinking')
+    expect(classifyError(moneyOp('15.50', '6.5', '×'), '22.00')).toBe('concept')
+    expect(classifyError(moneyOp('245.60', '38.75', '-'), '213.15')).toBe('regrouping')
+  })
+
+  /** The item as a typed item whose answer is the correct choice's value: money for a "$" label, else a decimal. */
+  function typedVersion(item: Item): Item {
+    const label = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    if (label.startsWith('$')) return { ...item, answer: { kind: 'money', cents: parseMoney(label)! }, choices: undefined }
+    const v = parseDecimal(label)!
+    return { ...item, answer: { kind: 'decimal', units: v.units, places: v.places }, choices: undefined }
+  }
+
+  test('every tagged decimal operation distractor, typed as text, classifies to its own tag', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of ['dec-add-sub', 'dec-multiply', 'dec-divide']) {
+      for (const format of ['symbolic', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          const item = generateItem(skillId, { seed, choices: 4, format })
+          if (item.answer.kind !== 'choice' || !item.decOperands) continue
+          const typedItem = typedVersion(item)
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(typedItem, c.label)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${c.label}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500)
+    for (const k of ['dec-add-sub/symbolic/placeValue', 'dec-add-sub/symbolic/regrouping', 'dec-add-sub/word/concept',
+      'dec-multiply/symbolic/wholeNumberThinking', 'dec-multiply/word/placeValue', 'dec-divide/word/concept']) expect(seen, k).toContain(k)
+    expect(unmatched.slice(0, 20)).toEqual([])
   })
 })

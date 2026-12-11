@@ -1,8 +1,10 @@
-import { isCorrect, normalizeNumber, parseFraction, parseMoney, parseTime } from '../answers'
+import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseTime } from '../answers'
+import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decimals'
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
+import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
 import { customaryWrongs, powerOfTenOff } from '../items/units'
-import type { ErrorType, Frac, Item, Op } from '../types'
+import type { Dec, ErrorType, Frac, Item, Op } from '../types'
 
 const compute = (a: number, b: number, op: Op): number | null => {
   switch (op) {
@@ -132,15 +134,69 @@ function classifyFraction(item: Item, given: string): ErrorType {
   return 'unknown'
 }
 
+// ---------- decimals ----------
+
+/** The digits of a decimal without leading or trailing zeros: 0.0435, 4.35 and 4350 all give "435". */
+const digitCore = (x: Dec): string => String(decNorm(x).units).replace(/0+$/, '')
+
+/** a op b for every operation, either order; results that are negative, do not end, or are out of range are left out. */
+function otherResults(a: Dec, b: Dec): Dec[] {
+  const out: Dec[] = []
+  const tryPush = (f: () => Dec | null): void => { try { const v = f(); if (v) out.push(v) } catch { /* not defined here */ } }
+  tryPush(() => decAdd(a, b))
+  tryPush(() => (decCmp(a, b) >= 0 ? decSub(a, b) : decSub(b, a)))
+  tryPush(() => decMul(a, b))
+  tryPush(() => decDiv(a, b, 6))
+  tryPush(() => decDiv(b, a, 6))
+  return out
+}
+
+/**
+ * A wrong decimal value g (right: the answer), in order: one of the item's own tagged wrongs for its decOperands
+ * (decOpWrongs: place value — point misaligned, places miscounted, a power of ten off; whole-number thinking — the point
+ * ignored; regrouping — the column slip on the scaled whole numbers, 5 − 1.25 as 500 − 125 -> 4.25; another
+ * operation), then any other exact power of ten off -> placeValue, then another operation -> concept. Null: no match.
+ * The item's own wrongs come first so each typed distractor gets its choice's tag (spec §10): the point ignored in a
+ * product is always a power of ten off, and must still read as whole-number thinking.
+ */
+function decimalSlip(item: Item, g: Dec, right: Dec): ErrorType | null {
+  const ops = item.decOperands
+  if (ops) {
+    const hit = decOpWrongs(ops.a, ops.b, ops.op).find(w => decEq(w.value, g))
+    if (hit) return hit.error
+  }
+  if (g.units > 0 && right.units > 0 && digitCore(g) === digitCore(right)) return 'placeValue'
+  if (ops && otherResults(ops.a, ops.b).some(v => decEq(v, g))) return 'concept'
+  return null
+}
+
+/** Decimal answers: unparsable or empty -> lostTrack; the right value in any form -> unknown; else decimalSlip or unknown. */
+function classifyDecimal(item: Item, given: string): ErrorType {
+  const answer = item.answer
+  if (answer.kind !== 'decimal') return 'unknown'
+  const g = parseDecimal(given, answer.percent)
+  if (!g) return 'lostTrack'
+  const right = decNorm({ units: answer.units, places: answer.places })
+  if (decEq(g, right)) return 'unknown'
+  return decimalSlip(item, g, right) ?? 'unknown'
+}
+
 // ---------- measurement: money, time, unit conversion ----------
 
-/** Money: decimal point misplaced (x10, x100, /10, /100), the price given back, then the change-making regrouping slips. */
+/**
+ * Money: on a decimal-operation item (decOperands) the decimal checks first; then the decimal point misplaced
+ * (x10, x100, /10, /100), the price given back, then the change-making regrouping slips.
+ */
 function classifyMoney(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind !== 'money') return 'unknown'
   const g = parseMoney(given)
   if (g === null) return 'lostTrack'
   const right = answer.cents
+  if (item.decOperands && g !== right) {
+    const slip = decimalSlip(item, decNorm({ units: g, places: 2 }), decNorm({ units: right, places: 2 }))
+    if (slip) return slip
+  }
   const is = (v: number | null): boolean => v !== null && v !== right && v === g
   if (is(right * 10) || is(right * 100) || is(right % 10 === 0 ? right / 10 : null) || is(right % 100 === 0 ? right / 100 : null)) return 'placeValue'
   const ops = item.operands
@@ -211,7 +267,7 @@ function classifyConversion(item: Item, given: string): ErrorType | null {
 
 /**
  * What kind of slip a wrong typed answer looks like. Choice items return the chosen choice's error tag.
- * Money, time and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
+ * Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
  * Typed items with operands are checked in order: regrouping, placeValue, fact, concept, lostTrack, else unknown.
  */
 export function classifyError(item: Item, given: string): ErrorType {
@@ -219,8 +275,7 @@ export function classifyError(item: Item, given: string): ErrorType {
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
-  // Decimal and percent slips are classified from Stage 3 Tasks 7 and 11; until then a wrong decimal is unknown.
-  if (answer.kind === 'decimal') return 'unknown'
+  if (answer.kind === 'decimal') return classifyDecimal(item, given)
   const conversion = classifyConversion(item, given)
   if (conversion) return conversion
 

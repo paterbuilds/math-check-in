@@ -4,15 +4,12 @@ import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decShift
 import { factSlip, formatNumber } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import {
-  columnSlip, decAnswerFor, decChoiceMade, decShown, decTypedMade, decimalsIn, ignorePoint, misalignedDiff, misalignedSum,
-  placesWrong, randDec, shiftWrong, withPlaces, workedMade,
+  columnSlip, decAnswerFor, decChoiceMade, decOpWrongs, decShown, decTypedMade, decimalsIn, randDec, withPlaces, workedMade,
 } from './decimalCommon'
-import type { DecWrong } from './decimalCommon'
 import { SYMBOL } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const SIGN: Record<string, Op> = { '+': '+', '−': '-', '×': '×', '÷': '÷' }
-const real = (ws: (DecWrong | null)[]): DecWrong[] => ws.filter((w): w is DecWrong => w !== null)
 const places = (n: number): string => `${n} place${n === 1 ? '' : 's'}`
 /** Whole-number part of a decimal. */
 const wholeOf = (x: Dec): number => Math.floor(x.units / 10 ** x.places)
@@ -20,10 +17,10 @@ const wholeOf = (x: Dec): number => Math.floor(x.units / 10 ** x.places)
 const startText = (a: Dec, op: Op, b: Dec): string => `${decLabel(a)} ${SYMBOL[op]} ${decLabel(b)}`
 const spotPrompt = (start: string): string => `A coworker worked out ${start} one step at a time. Which line has a mistake?`
 
-/** "What is a op b?": half typed, half multiple choice; decOperands always set. */
-function opMade(rng: Rng, skillId: string, a: Dec, op: Op, b: Dec, value: Dec, wrongs: DecWrong[], n: ChoiceCount): Made {
+/** "What is a op b?": half typed, half multiple choice (wrongs from decOpWrongs); decOperands always set. */
+function opMade(rng: Rng, skillId: string, a: Dec, op: Op, b: Dec, value: Dec, n: ChoiceCount): Made {
   const base = { skillId, format: 'symbolic' as const, prompt: `What is ${startText(a, op, b)}?`, decOperands: { a: decNorm(a), b: decNorm(b), op } }
-  return rng.next() < 0.5 ? decTypedMade(base, value) : decChoiceMade(base, rng, value, wrongs, n)
+  return rng.next() < 0.5 ? decTypedMade(base, value) : decChoiceMade(base, rng, value, decOpWrongs(a, b, op), n)
 }
 
 // ---------- independent arithmetic for solve() ----------
@@ -98,19 +95,11 @@ function addSubOperands(rng: Rng): { a: Dec; b: Dec; op: '+' | '-' } {
   }
 }
 
-function addSubWrongs(a: Dec, b: Dec, op: '+' | '-'): DecWrong[] {
-  if (op === '+') {
-    return real([misalignedSum(a, b), columnSlip(a, b, '+'), ignorePoint(a, b, '+'),
-      { value: decCmp(a, b) >= 0 ? decSub(a, b) : decSub(b, a), error: 'concept' }])
-  }
-  return real([misalignedDiff(a, b), columnSlip(a, b, '-'), ignorePoint(a, b, '-'), { value: decAdd(a, b), error: 'concept' }])
-}
-
 const addSubSymbolic: ItemTemplate = {
   id: `${ADD_SUB}.symbolic`, skillId: ADD_SUB, format: 'symbolic',
   make(rng, { choices }) {
     const { a, b, op } = addSubOperands(rng)
-    return opMade(rng, ADD_SUB, a, op, b, calc(a, op, b)!, addSubWrongs(a, b, op), choices)
+    return opMade(rng, ADD_SUB, a, op, b, calc(a, op, b)!, choices)
   },
   solve: solveOpPrompt,
 }
@@ -200,19 +189,11 @@ const mulSymbolic: ItemTemplate = {
     const kind = rng.pick(['byWhole', 'byDecimal', 'byPower'] as const)
     if (kind === 'byPower') {
       const a = randDec(rng, 0, 99, rng.int(1, 3)), k = rng.int(1, 3), b = dec(POWERS[k - 1], 0)
-      const v = decShift(a, k)
-      // The number left as it was is the whole-number habit of "adding a zero" (4.35 × 10 -> 4.350); other wrong
-      // powers of ten are place value; dividing instead is the wrong operation.
-      const wrongs: DecWrong[] = [{ value: a, error: 'wholeNumberThinking' }, shiftWrong(v, 1), { value: decShift(a, -k), error: 'concept' }]
-      if (k > 1) wrongs.push(shiftWrong(v, -1))
-      return opMade(rng, MUL, a, '×', b, v, wrongs, choices)
+      return opMade(rng, MUL, a, '×', b, decShift(a, k), choices)
     }
     const a = kind === 'byWhole' ? randDec(rng, 0, 20, rng.int(1, 2)) : randDec(rng, 0, 9, 1)
     const b = kind === 'byWhole' ? dec(rng.int(2, 9), 0) : randDec(rng, 0, rng.next() < 0.5 ? 0 : 3, rng.int(1, 2))
-    const v = decMul(a, b)
-    const wrongs = real([placesWrong(a, b), shiftWrong(v, 1), shiftWrong(v, -1), ignorePoint(a, b, '×'),
-      { value: decAdd(a, b), error: 'concept' }])
-    return opMade(rng, MUL, a, '×', b, v, wrongs, choices)
+    return opMade(rng, MUL, a, '×', b, decMul(a, b), choices)
   },
   solve: solveOpPrompt,
 }
@@ -272,11 +253,8 @@ function divOperands(rng: Rng): { a: Dec; b: Dec; q: Dec; power: number } {
 const divSymbolic: ItemTemplate = {
   id: `${DIV}.symbolic`, skillId: DIV, format: 'symbolic',
   make(rng, { choices }) {
-    const { a, b, q, power } = divOperands(rng)
-    const wrongs = real([shiftWrong(q, 1), shiftWrong(q, -1),
-      power > 0 ? { value: decShift(a, power), error: 'concept' } : { value: decMul(a, b), error: 'concept' },
-      power > 0 ? null : ignorePoint(a, b, '÷')])
-    return opMade(rng, DIV, a, '÷', b, q, wrongs, choices)
+    const { a, b, q } = divOperands(rng)
+    return opMade(rng, DIV, a, '÷', b, q, choices)
   },
   solve: solveOpPrompt,
 }

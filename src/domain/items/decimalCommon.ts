@@ -176,3 +176,56 @@ export function columnSlip(a: Dec, b: Dec, op: '+' | '-'): DecWrong {
   const { x, y, p } = sameScale(a, b)
   return { value: decNorm(dec(noCarry(x, y, op), p)), error: 'regrouping' }
 }
+
+/** k when b is 10^k for k = 1–3 (× or ÷ by 10, 100 or 1000), else 0. */
+export function powerOfTenK(b: Dec): number {
+  const n = decNorm(b)
+  return n.places === 0 ? [10, 100, 1000].indexOf(n.units) + 1 : 0
+}
+
+/** The wrongs with nulls, values equal to the answer and repeated values dropped; a repeated value keeps its first tag. */
+function firstTagWins(right: Dec | null, ws: (DecWrong | null)[]): DecWrong[] {
+  const out: DecWrong[] = []
+  for (const w of ws) {
+    if (!w || (right && decEq(w.value, right)) || out.some(o => decEq(o.value, w.value))) continue
+    out.push(w)
+  }
+  return out
+}
+
+/**
+ * The tagged wrong answers for a op b, in the typed-answer classifier's order: place value, whole-number thinking
+ * (the point ignored, or × a power of ten with the number left as it was), regrouping, another operation. Each value
+ * appears once with its first tag, so a choice's tag is always what the classifier says when that value is typed.
+ * Shared by the decimal templates and classifyError (spec §10).
+ */
+export function decOpWrongs(a: Dec, b: Dec, op: Op): DecWrong[] {
+  switch (op) {
+    case '+':
+      return firstTagWins(decAdd(a, b), [misalignedSum(a, b), ignorePoint(a, b, '+'), columnSlip(a, b, '+'),
+        { value: decCmp(a, b) >= 0 ? decSub(a, b) : decSub(b, a), error: 'concept' }])
+    case '-':
+      if (decCmp(a, b) < 0) return []
+      return firstTagWins(decSub(a, b), [misalignedDiff(a, b), ignorePoint(a, b, '-'), columnSlip(a, b, '-'),
+        { value: decAdd(a, b), error: 'concept' }])
+    case '×': {
+      const v = decMul(a, b), k = powerOfTenK(b)
+      if (k > 0) {
+        // The number left as it was is the whole-number habit of "adding a zero" (4.35 × 10 -> 4.350); dividing instead
+        // is the wrong operation. One place too few is left out at × 10: it is the number left as it was.
+        return firstTagWins(v, [shiftWrong(v, 1), k > 1 ? shiftWrong(v, -1) : null, { value: a, error: 'wholeNumberThinking' },
+          { value: decShift(a, -k), error: 'concept' }])
+      }
+      return firstTagWins(v, [placesWrong(a, b), shiftWrong(v, 1), shiftWrong(v, -1), ignorePoint(a, b, '×'),
+        { value: decAdd(a, b), error: 'concept' }])
+    }
+    case '÷': {
+      if (decNorm(b).units === 0) return []
+      const q = decDiv(a, b, 6)
+      if (!q) return []
+      const k = powerOfTenK(b)
+      return firstTagWins(q, [shiftWrong(q, 1), shiftWrong(q, -1), k > 0 ? null : ignorePoint(a, b, '÷'),
+        { value: k > 0 ? decShift(a, k) : decMul(a, b), error: 'concept' }])
+    }
+  }
+}

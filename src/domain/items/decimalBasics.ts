@@ -18,7 +18,7 @@ import { formatNumber } from './distractors'
 
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const pow = (k: number): number => 10 ** k
-const capital = (s: string): string => s[0].toUpperCase() + s.slice(1)
+export const capital = (s: string): string => s[0].toUpperCase() + s.slice(1)
 
 // ---------- dec-meaning ----------
 
@@ -51,7 +51,7 @@ const meaningVisual: ItemTemplate = {
 const meaningValue = (rng: Rng): Dec => randDec(rng, 0, rng.next() < 0.3 ? 9 : 0, rng.int(1, 3))
 
 /** Wrong values for naming a decimal: a place off either way (only up to thousandths), and the digits read as a whole number. */
-function namingWrongs(v: Dec): DecWrong[] {
+export function namingWrongs(v: Dec): DecWrong[] {
   const n = decNorm(v)
   const out: DecWrong[] = [shiftWrong(n, 1)]
   if (n.places < 3) out.push(shiftWrong(n, -1))
@@ -60,7 +60,7 @@ function namingWrongs(v: Dec): DecWrong[] {
 }
 
 /** "two and five tenths" -> 2.5 (independent of decWords). */
-function wordsToDec(words: string): Dec {
+export function wordsToDec(words: string): Dec {
   const m = /^(?:(.+?) and )?(.+) (tenth|hundredth|thousandth)s?$/.exec(words)
   if (!m) return dec(fromWords(words), 0)
   const places = (PLACE_NAMES as readonly string[]).indexOf(m[3])
@@ -233,7 +233,7 @@ const TARGET = ['whole number', 'tenth', 'hundredth'] as const
 const DIGIT_NAME = ['ones', 'tenths', 'hundredths'] as const
 
 /** x rounded half up to p places (exact). */
-function roundDec(x: Dec, p: number): Dec {
+export function roundDec(x: Dec, p: number): Dec {
   const n = decNorm(x)
   if (n.places <= p) return n
   const q = pow(n.places - p)
@@ -246,16 +246,16 @@ const truncDec = (x: Dec, p: number): Dec => { const n = decNorm(x); return n.pl
 /** A number to round to p places: 1–2 more places than p (at most 3), whole part 0–99 (1–99 for a whole number). */
 const roundCase = (rng: Rng, p: number): Dec => randDec(rng, p === 0 ? 1 : 0, 99, Math.min(3, p + rng.int(1, 2)))
 
-function roundWrongs(x: Dec, p: number): DecWrong[] {
+export function roundWrongs(x: Dec, p: number): DecWrong[] {
   const t = truncDec(x, p)
   const out: DecWrong[] = [{ value: t, error: 'concept' }, { value: decAdd(t, dec(1, p)), error: 'concept' }]
   for (let q = 0; q <= 2; q++) if (q !== p && q < placesOf(x)) out.push({ value: roundDec(x, q), error: 'placeValue' })
   return out
 }
 
-const centsOf = (x: Dec): number => withPlaces(x, 2).units
+export const centsOf = (x: Dec): number => withPlaces(x, 2).units
 /** Dollars to the cent: "$12.30". */
-const money = (x: Dec): string => { const c = centsOf(x); return `$${formatNumber(Math.floor(c / 100))}.${String(c % 100).padStart(2, '0')}` }
+export const moneyLabel = (x: Dec): string => { const c = centsOf(x); return `$${formatNumber(Math.floor(c / 100))}.${String(c % 100).padStart(2, '0')}` }
 
 const roundSymbolic: ItemTemplate = {
   id: `${ROUND}.symbolic`, skillId: ROUND, format: 'symbolic',
@@ -267,7 +267,7 @@ const roundSymbolic: ItemTemplate = {
       const speak = speakMath(`Round ${decLabel(x)} dollars to the nearest cent.`)
       const r = roundDec(x, 2)
       if (rng.next() < 0.5) return { skillId: ROUND, format: 'symbolic', prompt, speak, answer: { kind: 'money', cents: centsOf(r) } }
-      return decChoiceMade({ skillId: ROUND, format: 'symbolic', prompt, speak }, rng, r, roundWrongs(x, 2), choices, money)
+      return decChoiceMade({ skillId: ROUND, format: 'symbolic', prompt, speak }, rng, r, roundWrongs(x, 2), choices, moneyLabel)
     }
     const p = rng.int(0, 2)
     const x = roundCase(rng, p)
@@ -347,7 +347,7 @@ const GRID_DENS = [2, 4, 5, 10, 20, 25, 50]
 const asDec = (f: Frac): Dec => fracToDec(f, 3)!
 
 /** Fraction-to-decimal slips: digits run together (3/4 -> 0.34 or 3.4), the top read as tenths, the fraction upside down. */
-function toDecWrongs(f: Frac): DecWrong[] {
+export function toDecWrongs(f: Frac): DecWrong[] {
   const glued = `${f.num}${f.den}`
   const out: DecWrong[] = [
     { value: dec(Number(glued), glued.length), error: 'wholeNumberThinking' },
