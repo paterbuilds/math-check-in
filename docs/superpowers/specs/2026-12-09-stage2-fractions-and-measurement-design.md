@@ -1,7 +1,8 @@
 # Stage 2 — Fractions and Measurement — Design
 
 Date: 2026-12-09
-Status: draft for approval
+Status: built
+Superseded parts: see docs/superpowers/current-design.md
 Parent design: `docs/superpowers/specs/2026-12-08-ged-math-diagnostic-design.md` (everything there still holds unless changed here)
 
 ## 1. Intent and why

@@ -18,10 +18,10 @@ const spokenNumber = (digits: string): string => {
   return n <= 999_999_999 ? toWords(n) : digits
 }
 
-/** Prompt text as it should be read aloud: numbers become words, symbols become words. */
+/** Prompt text as it should be read aloud: numbers become words, symbols become words. A comma after a number stays. */
 export function speakText(text: string): string {
   return text
-    .replace(/(\$)?(\d[\d,]*)|[+−×÷=()]/g, (m, dollar: string | undefined, digits: string | undefined) =>
+    .replace(/(\$)?(\d(?:[\d,]*\d)?)|[+−×÷=()]/g, (m, dollar: string | undefined, digits: string | undefined) =>
       digits !== undefined ? `${spokenNumber(digits)}${dollar ? ' dollars' : ''}` : ` ${SPEECH_SYMBOLS[m]} `)
     .replace(/\s+/g, ' ').replace(/\s+([?.,:])/g, '$1').trim()
 }

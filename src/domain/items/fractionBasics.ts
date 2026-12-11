@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd } from '../math'
 import type { Choice, Frac, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { fracText, simplify } from '../fractions'
@@ -12,7 +13,6 @@ import { choiceMade, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const DENS = [2, 3, 4, 5, 6, 8, 10, 12]
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const cmp = (a: Frac, b: Frac): number => (a.whole * a.den + a.num) * b.den - (b.whole * b.den + b.num) * a.den
 

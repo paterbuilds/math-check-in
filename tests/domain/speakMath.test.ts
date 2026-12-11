@@ -20,6 +20,10 @@ test.each([
   [f(0, 45, 60), 'forty-five sixtieths'],
   [f(0, 1, 21), 'one twenty-first'],
   [f(0, 0, 1), 'zero'],
+  [f(0, 21, 100), 'twenty-one hundredths'],
+  [f(0, 1, 100), 'one hundredth'],
+  [f(0, 3, 1000), 'three thousandths'],
+  [f(0, 7, 200), 'seven two hundredths'],
 ])('speakFrac(%o) is "%s"', (fr, words) => {
   expect(speakFrac(fr)).toBe(words)
 })
@@ -48,4 +52,45 @@ test.each([
   'Start: 1,250 ÷ 5',
 ])('Stage 1 text with no fractions reads as speakText does: %s', text => {
   expect(speakMath(text)).toBe(speakText(text))
+})
+
+// ---- Stage 3: decimals, percents and ratios ----
+test.each([
+  ['0.375', 'zero point three seven five'],
+  ['2.5', 'two point five'],
+  ['1,250.75', 'one thousand two hundred fifty point seven five'],
+  ['15%', 'fifteen percent'],
+  ['12.5%', 'twelve point five percent'],
+  ['0.05', 'zero point zero five'],
+  ['What is 2.5 + 0.75?', 'What is two point five plus zero point seven five?'],
+  ['Write 0.4 as a percent.', 'Write zero point four as a percent.'],
+  ['The tax is 8% of $25.00.', 'The tax is eight percent of twenty-five dollars.'],
+  ['Mix paint 3 : 2 red to white.', 'Mix paint three to two red to white.'],
+  ['The ratio is 4 : 5.', 'The ratio is four to five.'],
+  ['3 : 2', 'three to two'],
+  ['12 : 30', 'twelve to thirty'],
+  ['4 : 6 = 10 : 15', 'four to six equals ten to fifteen'],
+  ['Gas costs $3.49 a gallon. You buy 2.5 gallons.', 'Gas costs three dollars and forty-nine cents a gallon. You buy two point five gallons.'],
+])('speakMath("%s") is "%s"', (text, words) => {
+  expect(speakMath(text)).toBe(words)
+})
+
+test.each([
+  ['$3.49', 'three dollars and forty-nine cents'],
+  ['7:45', 'seven forty-five'],
+  ['3/4 cup', 'three fourths cup'],
+  ['The bus leaves at 7:45.', 'The bus leaves at seven forty-five.'],
+  ['Which is greater: 3/5 or 3/8?', 'Which is greater: three fifths or three eighths?'],
+])('money, clock and fraction readings are unchanged: "%s"', (text, words) => {
+  expect(speakMath(text)).toBe(words)
+})
+
+test('a sentence-ending period after a whole number is not a decimal point', () => {
+  expect(speakMath('You have 5. Then you get 3.')).toBe(speakText('You have 5. Then you get 3.'))
+})
+
+test('a comma right after a number is kept, so the pause is read', () => {
+  expect(speakText('1 is less than 5, so round down.')).toBe('one is less than five, so round down.')
+  expect(speakText('Packs of 12, 15 and 18')).toBe('Packs of twelve, fifteen and eighteen')
+  expect(speakText('It costs 1,250 dollars')).toBe('It costs one thousand two hundred fifty dollars')
 })

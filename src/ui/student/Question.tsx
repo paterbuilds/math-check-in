@@ -4,6 +4,7 @@ import { SKILLS, STRANDS } from '../../domain/skillmap'
 import type { Item, StrandId, StudentSettings } from '../../domain/types'
 import { Block, strandColor } from '../blocks/Block'
 import { AnswerInputs, picksLines } from './AnswerInputs'
+import { Calculator } from './Calculator'
 import { MathText } from './MathText'
 import { Visual } from './Visual'
 
@@ -66,29 +67,5 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
         </footer>
       )}
     </main>
-  )
-}
-
-const OPS: Record<string, (a: number, b: number) => number> = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b }
-
-/** A plain four-function calculator, shown only for skills where the GED allows one. */
-function Calculator() {
-  const [shown, setShown] = useState('0')
-  const [acc, setAcc] = useState<{ v: number; op: string } | null>(null)
-  const [fresh, setFresh] = useState(true)
-  const digit = (d: string): void => { setShown(s => (fresh || s === '0' ? d : s + d)); setFresh(false) }
-  const apply = (): number => (acc ? OPS[acc.op](acc.v, Number(shown)) : Number(shown))
-  const op = (o: string): void => { setAcc({ v: apply(), op: o }); setShown(String(apply())); setFresh(true) }
-  const equals = (): void => { setShown(String(Number(apply().toFixed(8)))); setAcc(null); setFresh(true) }
-  return (
-    <div class="calculator" aria-label="Calculator">
-      <output class="calc-display">{shown}</output>
-      <div class="calc-keys">
-        {['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '=', '+'].map(k => (
-          <button key={k} type="button" onClick={() => (k === '=' ? equals() : k in OPS ? op(k) : digit(k))}>{k}</button>
-        ))}
-        <button type="button" class="calc-clear" onClick={() => { setShown('0'); setAcc(null); setFresh(true) }}>Clear</button>
-      </div>
-    </div>
   )
 }

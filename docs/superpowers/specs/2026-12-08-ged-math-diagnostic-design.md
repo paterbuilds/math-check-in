@@ -1,7 +1,8 @@
 # GED Math Diagnostic — Design
 
 Date: 2026-12-08
-Status: draft for approval
+Status: built
+Superseded parts: see docs/superpowers/current-design.md
 
 ## 1. Intent and why
 

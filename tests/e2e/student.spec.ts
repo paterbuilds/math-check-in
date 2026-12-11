@@ -176,3 +176,98 @@ test('a money item and a time item are answered on their pads, and a reload mid-
   expect(await countResponses(page)).toBe(3)
   expect(await lastResponse(page)).toMatchObject({ itemId: time.id, given: '2:45', correct: true })
 })
+
+test('a decimal item is answered on the shared number pad, and a reload mid-question keeps it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const item = {
+    id: 'dec-add-sub.symbolic:5', skillId: 'dec-add-sub', templateId: 'dec-add-sub.symbolic', seed: 5, format: 'symbolic',
+    prompt: '2.5 + 1.25 = ?', speak: 'two point five plus one point two five equals what?',
+    answer: { kind: 'decimal', units: 375, places: 2 },
+    decOperands: { a: { units: 25, places: 1 }, b: { units: 125, places: 2 }, op: '+' },
+  }
+  await setPending(page, item)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('.typed-input')).toHaveCount(0)
+
+  // Half-typed, then the page reloads: the same question comes back, with nothing recorded.
+  await page.waitForTimeout(450)
+  for (const k of ['3', 'Decimal point']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('3.')
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('[data-number-entry]')).toHaveText('')
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  // A fourth place and a second point are refused.
+  for (const k of ['3', 'Decimal point', '7', '5', '0', '1', 'Decimal point']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('3.750')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: item.id, given: '3.75', correct: true })
+})
+
+test('a percent item is answered on the % pad with the calculator, a reload mid-question keeps it, and no-calculator skills show none', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const change = {
+    id: 'pct-change.symbolic:9', skillId: 'pct-change', templateId: 'pct-change.symbolic', seed: 9, format: 'symbolic',
+    prompt: 'A monthly bill goes from $54.00 to $52.65. What is the percent decrease?',
+    speak: 'A monthly bill goes from fifty-four dollars to fifty-two dollars and sixty-five cents. What is the percent decrease?',
+    answer: { kind: 'decimal', units: 25, places: 1, percent: true },
+    ratioPctOperands: { kind: 'changePct', from: { units: 5400, places: 2 }, to: { units: 5265, places: 2 } },
+  }
+  await setPending(page, change)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', change.id)
+
+  // pct-change has the calculator: (54 − 52.65) ÷ 54 × 100 = 2.5.
+  await page.getByRole('button', { name: 'Calculator', exact: true }).click()
+  const calc = ['5', '4', 'minus', '5', '2', 'point', '6', '5', 'divide', '5', '4', 'times', '1', '0', '0', 'equals']
+  for (const k of calc) await page.getByRole('button', { name: `Calculator ${k}`, exact: true }).click()
+  await expect(page.locator('[data-calc-display]')).toHaveText('2.5')
+
+  // Half-typed on the % pad, then the page reloads: the same question comes back, with nothing recorded.
+  await page.waitForTimeout(450)
+  for (const k of ['2', 'Decimal point']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('2.%')
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', change.id)
+  await expect(page.locator('[data-number-entry]')).toHaveText(/^%?$/)
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  // A third decimal place is refused on the % pad.
+  for (const k of ['2', 'Decimal point', '5', '0', '1']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('2.50%')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', change.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: change.id, given: '2.5%', correct: true })
+
+  const of = {
+    id: 'pct-of-number.symbolic:108', skillId: 'pct-of-number', templateId: 'pct-of-number.symbolic', seed: 108, format: 'symbolic',
+    prompt: 'What is 75% of 60?', speak: 'What is seventy-five percent of sixty?',
+    answer: { kind: 'decimal', units: 45, places: 0 },
+    ratioPctOperands: { kind: 'pctOf', p: { units: 75, places: 0 }, whole: { units: 60, places: 0 } },
+  }
+  await setPending(page, of)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', of.id)
+  await expect(page.getByRole('button', { name: 'Calculator', exact: true })).toHaveCount(0)
+})

@@ -1,6 +1,6 @@
 import type { Frac } from './types'
+import { gcd } from './math'
 
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 const topHeavy = (f: Frac): number => f.whole * f.den + f.num
 
 /** Same value? Integer cross-multiplication, no floats. */

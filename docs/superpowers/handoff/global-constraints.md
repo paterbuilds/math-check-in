@@ -2,7 +2,7 @@
 
 - Runs in Chrome on a Chromebook; fully offline after install. No network request may carry student data. No analytics.
 - One student profile per device. Student mode by default; teacher mode behind a 4-digit PIN.
-- Mastered = probability ≥ 0.90 AND ≥ 4 questions AND ≥ 2 distinct formats. Not yet = probability ≤ 0.25 after ≥ 3 questions. Otherwise Not sure yet. Skill question cap ≈ 8. All in `src/domain/model/config.ts`.
+- Mastered = probability ≥ 0.90 AND ≥ 4 questions AND ≥ 2 distinct formats. Not yet = probability ≤ 0.25 AND ≥ 3 questions AND ≥ 2 misses (wrong or "I don't know this yet"). Otherwise Not sure yet. Skill question cap ≈ 8. All in `src/domain/model/config.ts`.
 - Fact fluency default threshold 3 seconds, multiplied by the per-student multiplier setting.
 - Default session: 20 minutes or 25 questions, whichever first. Export reminder after 14 days.
 - Student screen never shows: right/wrong feedback, timers, percentages, confidence, Not yet lists, grade levels.
@@ -10,7 +10,7 @@
 - "I don't know this yet" = strong non-mastery evidence, never shown as wrong.
 - A failed recheck never auto-demotes a Mastered skill; it sets a "slipped — review" flag.
 - UI copy: sentence case, plain words, no exclamation marks on system copy.
-- Block colors: Number sense `#378ADD`, Whole-number operations `#7F77DD` (later: Fractions `#1D9E75`, Measurement `#D85A30`); text on blocks must meet 4.5:1 contrast in normal and high-contrast modes.
+- Block colors: Number sense `#378ADD`, Whole-number operations `#7F77DD`, Fractions `#1D9E75`, Measurement `#D85A30`, Decimals `#C9A227`, Ratios and percent `#D4537E`; text on blocks must meet 4.5:1 contrast in normal and high-contrast modes.
 
 ## Review Focus
 

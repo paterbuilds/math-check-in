@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { sum } from '../math'
 import type { Item } from '../types'
 import { parseMoney } from '../answers'
 import { speakMath } from '../speakMath'
@@ -27,7 +28,6 @@ const NAME_VALUE: Record<string, number> = {
   'twenty-dollar': 2000, 'ten-dollar': 1000, 'five-dollar': 500, 'one-dollar': 100,
 }
 
-const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 /** Every "$12.35" in a text, in cents. */
 const amountsIn = (text: string): number[] => (text.match(/\$\d[\d,]*\.\d{2}/g) ?? []).map(s => parseMoney(s)!)
 

@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd } from '../math'
 import type { Frac, Item, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { fracText, fracValueEq, simplify, toMixed } from '../fractions'
@@ -17,7 +18,6 @@ import type { Made } from './wholeOpsCommon'
  * solve() re-reads the reading from the picture or the prompt.
  */
 
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 /** n/d as a simplified mixed number. */
 const ratio = (n: number, d: number): Frac => simplify(toMixed({ whole: 0, num: n, den: d }))
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })

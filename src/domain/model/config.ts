@@ -9,6 +9,7 @@ export const CONFIG = {
   masteredMinFormats: 2,
   notYetP: 0.25,
   notYetMinQ: 3,
+  notYetMinMisses: 2,
   skillCap: 8,
   decayHalfLifeDays: 120,
   factFluentMs: 3000,

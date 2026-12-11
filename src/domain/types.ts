@@ -5,10 +5,13 @@ export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'co
 const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
 void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent'
 
 /** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
 export interface Frac { whole: number; num: number; den: number }
+
+/** A decimal: the value is units / 10^places. units is a non-negative safe integer; places is 0–6. */
+export interface Dec { units: number; places: number }
 
 export interface LadderRung { id: string; label: string; digitsA: number; digitsB: number }
 
@@ -34,6 +37,8 @@ export type Answer =
   | { kind: 'fraction'; value: Frac; mustSimplify?: true; form?: 'mixed' | 'improper' }
   | { kind: 'money'; cents: number }
   | { kind: 'time'; hours: number; minutes: number; mode: 'clock' | 'duration' }
+  /** The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%). */
+  | { kind: 'decimal'; units: number; places: number; percent?: true }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -57,6 +62,48 @@ export type VisualSpec =
   | { kind: 'measuringCup'; cups: number; ticksPerCup: 2 | 3 | 4; level: number }
   /** Values in cents. */
   | { kind: 'money'; bills: number[]; coins: number[] }
+  /** A 10×10 grid with `shaded` cells; grids > 1 for values over 1 (shaded counts across all the grids). */
+  | { kind: 'grid100'; shaded: number; grids?: number }
+  /** A number line from min to max in `ticks` equal steps; mark = tick index from 0. */
+  | { kind: 'decimalLine'; min: Dec; max: Dec; ticks: number; mark: number }
+  /** Two labelled rows of numbers; null is the blank cell, shown as ?. */
+  | { kind: 'ratioTable'; rows: [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
+  /** A 0%–100% bar over a 0-to-total bar, in `parts` equal parts with `shaded` of them shaded; money: the total is dollars. */
+  | { kind: 'percentBar'; parts: 2 | 4 | 5 | 10; shaded: number; total: number; money: boolean }
+
+/** The kind of percent application in a pct-applications item. */
+export type PctAppKind = 'discount' | 'tax' | 'tip' | 'interest'
+
+/** See Item.ratioPctOperands. Percents are the percent number (12.5 for 12.5%); money is dollars as written ($4.50 -> 4.50). */
+export type RatioPctOperands =
+  /** a : b = c : ? (a proportion, or a ratio table's blank worked from its first column). */
+  | { kind: 'proportion'; a: Dec; b: Dec; c: Dec }
+  /** Two parts in the ratio part : other; the answer is part ÷ (part + other) as a fraction. */
+  | { kind: 'partWhole'; part: number; other: number }
+  /** A unit rate: total ÷ amount (decOperands carries the same division). */
+  | { kind: 'rate'; total: Dec; amount: Dec }
+  /** The percent shaded in a picture of `parts` equal parts (100: a 100-grid). */
+  | { kind: 'shaded'; parts: number; shaded: number }
+  /** k out of 100 as a percent. */
+  | { kind: 'outOf100'; k: number }
+  /** The percent for an everyday amount (half = 50). */
+  | { kind: 'benchmark'; pct: number }
+  /** p% as a decimal; a decimal (p ÷ 100) as the percent p; p% as a fraction. */
+  | { kind: 'toDec' | 'toPct' | 'toFrac'; p: Dec }
+  /** num/den as a percent. */
+  | { kind: 'fracToPct'; num: number; den: number }
+  /** p% of whole. */
+  | { kind: 'pctOf'; p: Dec; whole: Dec }
+  /** What percent of whole is part. */
+  | { kind: 'findPct'; part: Dec; whole: Dec }
+  /** p% of a number is part; the number. */
+  | { kind: 'findWhole'; p: Dec; part: Dec }
+  /** A discount, sales tax, tip or simple interest (years: 1 unless interest); total: the price after it is asked. */
+  | { kind: 'apply'; app: PctAppKind; rate: Dec; price: Dec; years: number; total: boolean }
+  /** The percent change from one amount to another. */
+  | { kind: 'changePct'; from: Dec; to: Dec }
+  /** An amount after it goes up or down p%. */
+  | { kind: 'changeNew'; from: Dec; p: Dec; up: boolean }
 
 export interface Item {
   id: string
@@ -76,6 +123,14 @@ export interface Item {
   operands?: { a: number; b: number; op: Op }
   /** Single-operation fraction items (used to classify typed errors). Also unit conversions: amount × or ÷ the factor. */
   fracOperands?: { a: Frac; b: Frac; op: Op }
+  /** Single-operation decimal items (used to classify typed errors). */
+  decOperands?: { a: Dec; b: Dec; op: Op }
+  /**
+   * Ratio and percent items (Stage 3 Part B): the numbers a typed wrong answer is matched against, through the same
+   * tagged builders that make the item's wrong choices (spec §10). Optional: items saved without it classify by the
+   * generic decimal, money and fraction rules.
+   */
+  ratioPctOperands?: RatioPctOperands
   seed: number
   templateId: string
 }

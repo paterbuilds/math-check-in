@@ -1,3 +1,6 @@
+import { DECIMAL_BASIC_TEMPLATES } from './decimalBasics'
+import { DECIMAL_OP_TEMPLATES } from './decimalOps'
+import { DECIMAL_WORD_TEMPLATES } from './decimalWords'
 import { registerFacts } from './facts'
 import { FRACTION_BASIC_TEMPLATES } from './fractionBasics'
 import { FRACTION_OP_TEMPLATES } from './fractionOps'
@@ -12,6 +15,9 @@ import { registerOrderOfOps } from './orderOfOps'
 import { TIME_TEMPLATES } from './time'
 import { UNIT_TEMPLATES } from './units'
 import { registerWordProblems } from './wordProblems'
+import { RATIO_TEMPLATES } from './ratios'
+import { PERCENT_TEMPLATES } from './percent'
+import { RATIO_PERCENT_WORD_TEMPLATES } from './ratioPercentWords'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -39,6 +45,20 @@ export function registerMeasurement(): void {
   registerTemplates(MEASUREMENT_WORD_TEMPLATES)
 }
 
+/** Every decimal template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerDecimals(): void {
+  registerTemplates(DECIMAL_BASIC_TEMPLATES)
+  registerTemplates(DECIMAL_OP_TEMPLATES)
+  registerTemplates(DECIMAL_WORD_TEMPLATES)
+}
+
+/** Every ratio and percent template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerRatiosPercent(): void {
+  registerTemplates(RATIO_TEMPLATES)
+  registerTemplates(PERCENT_TEMPLATES)
+  registerTemplates(RATIO_PERCENT_WORD_TEMPLATES)
+}
+
 /** Registers every template set. Later tasks append their register function here. Idempotent. */
 export function registerAllTemplates(): void {
   registerNumberSense()
@@ -46,4 +66,6 @@ export function registerAllTemplates(): void {
   registerWholeOps()
   registerFractions()
   registerMeasurement()
+  registerDecimals()
+  registerRatiosPercent()
 }

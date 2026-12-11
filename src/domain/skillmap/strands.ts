@@ -7,4 +7,6 @@ export const STRANDS: Strand[] = [
   { id: 'wholeOps', name: 'Whole-number operations', color: '#7F77DD', order: 2, entrySkillIds: ['mul-facts'] },
   { id: 'fractions', name: 'Fractions', color: '#1D9E75', order: 3, entrySkillIds: ['frac-equivalent'] },
   { id: 'measurement', name: 'Measurement', color: '#D85A30', order: 4, entrySkillIds: ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'] },
+  { id: 'decimals', name: 'Decimals', color: '#C9A227', order: 5, entrySkillIds: ['dec-add-sub'] },
+  { id: 'ratiosPercent', name: 'Ratios and percent', color: '#D4537E', order: 6, entrySkillIds: ['proportion', 'pct-of-number'] },
 ]

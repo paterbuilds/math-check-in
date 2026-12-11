@@ -1,4 +1,5 @@
 import type { Rng } from '../rng'
+import { gcd, lcm } from '../math'
 import type { Format, Frac, Item, Op, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { addF, divF, fracText, fracValueEq, mulF, simplify, subF, toMixed } from '../fractions'
@@ -13,8 +14,6 @@ import type { Made } from './wholeOpsCommon'
 
 const DENS = [2, 3, 4, 5, 6, 8, 10, 12]
 const PIC_DENS = [2, 3, 4, 5, 6, 8]
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
-const lcm = (a: number, b: number): number => (a / gcd(a, b)) * b
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const M = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
 const W = (n: number): Frac => ({ whole: n, num: 0, den: 1 })

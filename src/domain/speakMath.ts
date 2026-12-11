@@ -4,9 +4,9 @@ import { speakText } from './items/wholeOpsCommon'
 
 const IRREGULAR: Record<string, string> = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' }
 
-/** 3 -> "third", 20 -> "twentieth", 21 -> "twenty-first". */
+/** 3 -> "third", 20 -> "twentieth", 21 -> "twenty-first", 100 -> "hundredth" (not "one hundredth"). */
 function ordinal(n: number): string {
-  const words = toWords(n)
+  const words = n === 100 || n === 1000 ? toWords(n).replace(/^one /, '') : toWords(n)
   const m = /^(.*?)([a-z]+)$/.exec(words)!
   const last = m[2]
   const ord = IRREGULAR[last] ?? (last.endsWith('y') ? `${last.slice(0, -1)}ieth` : `${last}th`)
@@ -39,14 +39,23 @@ function speakClock(h: number, m: number): string {
   return `${toWords(h)} ${m < 10 ? 'oh ' : ''}${toWords(m)}`
 }
 
+const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+
 /**
  * Text as it should be read aloud: "$5.50" -> "five dollars and fifty cents", "2:05" -> "two oh five",
- * "1 3/8" -> "one and three eighths", "3/4" -> "three fourths"; then numbers and symbols as speakText reads them.
+ * "1 3/8" -> "one and three eighths", "3/4" -> "three fourths", "0.375" -> "zero point three seven five",
+ * "12.5%" -> "twelve point five percent", "3 : 2" -> "three to two"; then numbers and symbols as speakText reads them.
+ * Money, clock times and fractions are read first, so a decimal reading never touches them. A ratio needs the spaced
+ * " : " (a clock time is "h:mm" with no spaces).
  */
 export function speakMath(text: string): string {
   return speakText(text
     .replace(/\$(\d[\d,]*)\.(\d{2})\b/g, (_m, d: string, c: string) => speakMoney(Number(d.replace(/,/g, '')), Number(c)))
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (_m, h: string, mm: string) => speakClock(Number(h), Number(mm)))
     .replace(/\b(?:(\d+) )?(\d+)\/(\d+)\b/g, (m, w: string | undefined, n: string, d: string) =>
-      (Number(d) === 0 ? m : speakFrac({ whole: w === undefined ? 0 : Number(w), num: Number(n), den: Number(d) }))))
+      (Number(d) === 0 ? m : speakFrac({ whole: w === undefined ? 0 : Number(w), num: Number(n), den: Number(d) })))
+    .replace(/(\d) +: +(?=\d)/g, '$1 to ')
+    .replace(/(\d)%/g, '$1 percent')
+    // The whole part stays digits for speakText; the digits after the point are read one by one.
+    .replace(/\b(\d[\d,]*)\.(\d+)\b/g, (_m, w: string, f: string) => `${w} point ${[...f].map(c => DIGIT_WORDS[Number(c)]).join(' ')}`))
 }
