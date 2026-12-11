@@ -1,7 +1,7 @@
 # Stage 4 — Negative Numbers, Exponents and Roots — Design
 
 Date: 2026-12-10
-Status: draft for approval
+Status: approved (2026-12-10)
 Parent designs: `docs/superpowers/specs/2026-12-08-ged-math-diagnostic-design.md` (whole app), `docs/superpowers/specs/2026-12-09-stage2-fractions-and-measurement-design.md` (Stage 2) and `docs/superpowers/specs/2026-12-10-stage3-decimals-and-percent-design.md` (Stage 3). `docs/superpowers/current-design.md` says what holds now. Everything there still holds unless changed here. All rulings in `docs/superpowers/decisions.md` (1-R…, 2-R…, 3-P…, 3-S…, U-…) bind. New rulings in this stage are numbered T1, T2…, recorded in the Stage 4 ledger (`docs/superpowers/handoff/stage4-sdd-ledger.md`) during the build and copied into `decisions.md` at the end, as Stage 3 did.
 
 ## 1. Intent and why
