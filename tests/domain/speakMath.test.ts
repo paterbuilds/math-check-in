@@ -67,6 +67,9 @@ test.each([
   ['The tax is 8% of $25.00.', 'The tax is eight percent of twenty-five dollars.'],
   ['Mix paint 3 : 2 red to white.', 'Mix paint three to two red to white.'],
   ['The ratio is 4 : 5.', 'The ratio is four to five.'],
+  ['3 : 2', 'three to two'],
+  ['12 : 30', 'twelve to thirty'],
+  ['4 : 6 = 10 : 15', 'four to six equals ten to fifteen'],
   ['Gas costs $3.49 a gallon. You buy 2.5 gallons.', 'Gas costs three dollars and forty-nine cents a gallon. You buy two point five gallons.'],
 ])('speakMath("%s") is "%s"', (text, words) => {
   expect(speakMath(text)).toBe(words)

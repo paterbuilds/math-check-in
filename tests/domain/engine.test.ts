@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && !s.id.startsWith('pct-')) // TEMP until Stage 3 Task 10: percent skills have no templates yet
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -593,6 +593,41 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'dec-meaning')).toBe(false)
     expect(spotChecks(r, 'dec-meaning')).toBe(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'dec-meaning').every(x => x.correct)).toBe(true)
+  })
+
+  test('gating: no Ratios and percent item before the cross-strand prerequisites below it (its Decimals ones included) are resolved', () => {
+    // Ruling S7: a skill waits on the other-strand prerequisites of every same-strand skill below it, so unit-rate waits on
+    // dec-divide and on frac-equivalent (through ratio-meaning).
+    const closure = (id: string): string[] => {
+      const seen = new Set([id]), todo = [id]
+      while (todo.length) for (const p of skillOf(todo.pop()!).prereqs) if (!seen.has(p) && skillOf(p).strand === 'ratiosPercent') { seen.add(p); todo.push(p) }
+      return [...seen]
+    }
+    const gatesOf = (id: string): string[] => [...new Set(closure(id).flatMap(otherStrandPrereqs))]
+    expect(gatesOf('unit-rate')).toEqual(expect.arrayContaining(['dec-divide', 'frac-equivalent']))
+    let decimalGates = 0
+    const seenSkills = new Set<string>()
+    for (let seed = 1; seed <= 6; seed++) {
+      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 400; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (skillOf(step.item.skillId).strand === 'ratiosPercent') {
+          seenSkills.add(step.item.skillId)
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          for (const g of gatesOf(step.item.skillId)) {
+            if (skillOf(g).strand === 'decimals') decimalGates++
+            const st = an.skills.get(g)
+            expect([seed, step.item.skillId, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, step.item.skillId, g, true])
+          }
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate']))
+    expect(decimalGates).toBeGreaterThan(0)
   })
 
   test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {

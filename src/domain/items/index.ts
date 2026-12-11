@@ -15,6 +15,7 @@ import { registerOrderOfOps } from './orderOfOps'
 import { TIME_TEMPLATES } from './time'
 import { UNIT_TEMPLATES } from './units'
 import { registerWordProblems } from './wordProblems'
+import { RATIO_TEMPLATES } from './ratios'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -49,6 +50,11 @@ export function registerDecimals(): void {
   registerTemplates(DECIMAL_WORD_TEMPLATES)
 }
 
+/** Every ratio and percent template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerRatiosPercent(): void {
+  registerTemplates(RATIO_TEMPLATES)
+}
+
 /** Registers every template set. Later tasks append their register function here. Idempotent. */
 export function registerAllTemplates(): void {
   registerNumberSense()
@@ -57,4 +63,5 @@ export function registerAllTemplates(): void {
   registerFractions()
   registerMeasurement()
   registerDecimals()
+  registerRatiosPercent()
 }

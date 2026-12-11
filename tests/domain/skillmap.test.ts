@@ -45,7 +45,7 @@ describe('skill map', () => {
   })
   test('every strand entry skill exists in its strand', () => {
     const g = buildGraph(SKILLS)
-    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent'], ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'], ['dec-add-sub']])
+    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent'], ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'], ['dec-add-sub'], ['proportion', 'pct-of-number']])
     for (const st of STRANDS) for (const id of st.entrySkillIds) expect(g.get(id).strand).toBe(st.id)
   })
   test('fractions strand: order 3, colour #1D9E75', () => {
@@ -128,6 +128,36 @@ describe('skill map', () => {
       expect(s.ladder, id).toBeUndefined()
     }
   })
+  test('ratios and percent strand: order 6, colour #D4537E, one entry skill per cluster', () => {
+    const r = STRANDS.find(s => s.id === 'ratiosPercent')!
+    expect(r).toEqual({ id: 'ratiosPercent', name: 'Ratios and percent', color: '#D4537E', order: 6, entrySkillIds: ['proportion', 'pct-of-number'] })
+    for (const id of r.entrySkillIds) expect(SKILLS.find(s => s.id === id)?.strand, id).toBe('ratiosPercent')
+    expect(STRANDS.map(s => s.order)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+  test('ratio and percent skills match spec 7.2: ids, prereqs, formats; calculator only on pct-applications and pct-change', () => {
+    const table: [string, string[], string[], boolean][] = [
+      ['ratio-meaning', ['frac-equivalent'], ['visual', 'symbolic', 'word'], false],
+      ['unit-rate', ['ratio-meaning', 'dec-divide'], ['symbolic', 'word', 'spotMistake'], false],
+      ['proportion', ['ratio-meaning', 'mul-multidigit', 'div-facts'], ['symbolic', 'word', 'spotMistake'], false],
+      ['pct-meaning', ['dec-meaning'], ['visual', 'symbolic', 'word'], false],
+      ['pct-convert', ['pct-meaning', 'dec-frac-convert'], ['symbolic', 'word', 'spotMistake'], false],
+      ['pct-of-number', ['pct-convert', 'dec-multiply'], ['visual', 'symbolic', 'word'], false],
+      ['pct-find', ['pct-of-number', 'dec-divide'], ['symbolic', 'word', 'spotMistake'], false],
+      ['pct-applications', ['pct-of-number', 'dec-add-sub'], ['word', 'symbolic', 'spotMistake'], true],
+      ['pct-change', ['pct-find', 'dec-add-sub'], ['word', 'symbolic', 'spotMistake'], true],
+    ]
+    const rs = SKILLS.filter(s => s.strand === 'ratiosPercent')
+    expect(rs.map(s => s.id)).toEqual(table.map(t => t[0]))
+    for (const [id, prereqs, formats, calculator] of table) {
+      const s = rs.find(x => x.id === id)!
+      expect(s.prereqs, id).toEqual(prereqs)
+      expect(s.formats, id).toEqual(formats)
+      expect(s.calculator, id).toBe(calculator)
+      expect(s.ladder, id).toBeUndefined()
+      expect(s.teacherCheckOnly, id).toBeUndefined()
+    }
+    expect(SKILLS.filter(s => s.calculator).map(s => s.id)).toEqual(['pct-applications', 'pct-change'])
+  })
   test('no Stage 1-2 skill has a Stage 3 prerequisite', () => {
     const stage3 = new Set(SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').map(s => s.id))
     for (const s of SKILLS.filter(s => !stage3.has(s.id))) for (const p of s.prereqs) expect([s.id, p, stage3.has(p)]).toEqual([s.id, p, false])
@@ -138,6 +168,7 @@ describe('skill map', () => {
     for (const s of SKILLS) for (const p of s.prereqs) if (strandOf.get(p) !== s.strand) edges.get(s.strand)!.add(strandOf.get(p)!)
     expect(edges.get('measurement')).toEqual(new Set(['numberSense', 'wholeOps', 'fractions']))
     expect(edges.get('decimals')).toEqual(new Set(['numberSense', 'wholeOps', 'fractions', 'measurement']))
+    expect(edges.get('ratiosPercent')).toEqual(new Set(['decimals', 'fractions', 'wholeOps']))
     const state = new Map<string, 'visiting' | 'done'>()
     const visit = (st: string, path: string[]): void => {
       if (state.get(st) === 'done') return
