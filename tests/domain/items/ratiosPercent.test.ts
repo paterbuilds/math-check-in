@@ -6,7 +6,7 @@ import { SKILLS, STRANDS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import type { ItemTemplate } from '../../../src/domain/items/generator'
 import { registerAllTemplates, registerRatiosPercent } from '../../../src/domain/items'
-import { additiveProportion, invertedRatio, wrongUnitRate } from '../../../src/domain/items/ratios'
+import { TABLE_ROWS, additiveProportion, invertedRatio, wrongUnitRate } from '../../../src/domain/items/ratios'
 import { toWords } from '../../../src/domain/items/numberSense'
 import type { Dec, Item } from '../../../src/domain/types'
 
@@ -151,6 +151,21 @@ describe('ratio-meaning', () => {
       const filled = top.values.map((t, k) => [t ?? ans, bottom.values[k] ?? ans] as const)
       for (const [t, b] of filled) expect(t * filled[0][1], item.id).toBe(b * filled[0][0])
     }
+  })
+  test('every table ratio is a realistic one for its labels (no $9 a pound of apples, no more rice than water)', () => {
+    const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y))
+    const seen = new Set<string>()
+    for (const item of items.filter(i => i.visual?.kind === 'ratioTable')) {
+      if (item.visual?.kind !== 'ratioTable') continue
+      const [top, bottom] = item.visual.rows
+      const row = TABLE_ROWS.find(r => r.top === top.label && r.bottom === bottom.label)
+      expect(row, `${top.label} / ${bottom.label}`).toBeDefined()
+      const t = top.values[0]!, b = bottom.values[0]!
+      const ratio = [t / gcd(t, b), b / gcd(t, b)]
+      expect(row!.ratios.map(r => r.join(':')), `${item.id}: ${top.label} ${ratio.join(':')}`).toContain(ratio.join(':'))
+      seen.add(top.label)
+    }
+    expect(seen.size).toBe(TABLE_ROWS.length)
   })
   test('symbolic items cover equal ratios and part-to-whole', () => {
     const sym = items.filter(i => i.format === 'symbolic')

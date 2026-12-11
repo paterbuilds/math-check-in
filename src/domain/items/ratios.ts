@@ -93,14 +93,17 @@ const keep = (ws: (DecWrong | null)[], maxPlaces: number): DecWrong[] =>
 
 const MEANING = 'ratio-meaning'
 
-/** Row labels for a ratio table: amounts that are mixed or paid in a fixed ratio. */
-const TABLE_ROWS: [string, string][] = [
-  ['Cups of rice', 'Cups of water'],
-  ['Scoops of coffee', 'Cups of water'],
-  ['Cans of red paint', 'Cans of white paint'],
-  ['Bags of cement', 'Bags of sand'],
-  ['Cups of flour', 'Cups of milk'],
-  ['Pounds of apples', 'Cost in dollars'],
+/**
+ * Row labels for a ratio table, each with the ratios (top : bottom, simplest form) that are realistic for it, so no
+ * table shows $9 a pound of apples or more rice than water.
+ */
+export const TABLE_ROWS: { top: string; bottom: string; ratios: [number, number][] }[] = [
+  { top: 'Cups of rice', bottom: 'Cups of water', ratios: [[1, 2], [2, 3]] },
+  { top: 'Scoops of coffee', bottom: 'Cups of water', ratios: [[1, 2], [2, 3], [1, 3]] },
+  { top: 'Cans of red paint', bottom: 'Cans of white paint', ratios: [[1, 2], [1, 3], [1, 4], [2, 3], [3, 5]] },
+  { top: 'Bags of cement', bottom: 'Bags of sand', ratios: [[1, 2], [1, 3], [2, 5]] },
+  { top: 'Cups of flour', bottom: 'Cups of milk', ratios: [[2, 1], [3, 1], [3, 2], [4, 3]] },
+  { top: 'Pounds of apples', bottom: 'Cost in dollars', ratios: [[1, 2], [1, 3], [2, 3], [2, 5]] },
 ]
 
 /** A ratio a : b in simplest form with a ≠ b, both 1–9. */
@@ -111,28 +114,30 @@ function simpleRatio(rng: Rng): [number, number] {
   }
 }
 
-/** The blank cell of a ratio table, worked out from the first full column. */
+/** The blank cell of a ratio table, worked out exactly (decDiv) from the first full column; it must be a whole number. */
 function tableAnswer(item: Item): number {
   if (item.visual?.kind !== 'ratioTable') throw new Error('no ratio table')
   const [top, bottom] = item.visual.rows.map(r => r.values)
   const j = top.indexOf(null) >= 0 ? top.indexOf(null) : bottom.indexOf(null)
   const i = top.findIndex((t, k) => t !== null && bottom[k] !== null)
   const [t, b] = [top[i]!, bottom[i]!]
-  return top[j] === null ? (bottom[j]! * t) / b : (top[j]! * b) / t
+  const v = top[j] === null ? decDiv(W(bottom[j]! * t), W(b), 0) : decDiv(W(top[j]! * b), W(t), 0)
+  if (!v) throw new Error(`ratio table blank is not a whole number in ${item.id}`)
+  return v.units
 }
 
 const meaningTable: ItemTemplate = {
   id: `${MEANING}.visual.table`, skillId: MEANING, format: 'visual',
   make(rng, { choices }) {
-    const [a, b] = simpleRatio(rng)
+    const row = rng.pick(TABLE_ROWS)
+    const [a, b] = rng.pick(row.ratios)
     const cols = rng.int(3, 4)
     const ks = rng.shuffle([1, 2, 3, 4, 5, 6, 8, 10]).slice(0, cols).sort((x, y) => x - y)
     const top: (number | null)[] = ks.map(k => k * a), bottom: (number | null)[] = ks.map(k => k * b)
     const j = rng.int(1, cols - 1), inTop = rng.next() < 0.3
     const answer = (inTop ? top : bottom)[j]!
     if (inTop) top[j] = null; else bottom[j] = null
-    const [labelTop, labelBottom] = rng.pick(TABLE_ROWS)
-    const visual = { kind: 'ratioTable' as const, rows: [{ label: labelTop, values: top }, { label: labelBottom, values: bottom }] as [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
+    const visual = { kind: 'ratioTable' as const, rows: [{ label: row.top, values: top }, { label: row.bottom, values: bottom }] as [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
     const prompt = 'The table shows amounts in the same ratio. What number goes where the question mark is?'
     // From the first column: the known amount in the blank's column, scaled by the ratio of the other row to its own.
     const [own, other, known] = inTop ? [b * ks[0], a * ks[0], bottom[j]!] : [a * ks[0], b * ks[0], top[j]!]
@@ -370,10 +375,11 @@ const proportionSymbolic: ItemTemplate = {
     const prompt = `Find the missing number: ${proportionText(a, b, c)}`
     const base = { skillId: PROPORTION, format: 'symbolic' as const, prompt, speak: speakMissing(prompt) }
     if (rng.next() < 0.5) return decTypedMade(base, x)
+    const wrongPair = decDiv(W(a * b), W(c), 6) // the wrong pair multiplied: a × b ÷ c
     const wrongs = keep([
       additiveProportion(W(a), W(b), W(c)),
       invertedRatio(W(a), W(b), W(c)),
-      { value: decDiv(W(a * b), W(c), 6) ?? W(0), error: 'concept' }, // the wrong pair multiplied: a × b ÷ c
+      wrongPair ? { value: wrongPair, error: 'concept' } : null,
       { value: decMul(x, W(10)), error: 'placeValue' },
     ], 2)
     return decChoiceMade(base, rng, x, wrongs, choices)
