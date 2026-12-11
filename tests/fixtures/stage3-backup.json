@@ -1,0 +1,5492 @@
+{
+ "backup": {
+  "app": "ged-math-diagnostic",
+  "schema": 1,
+  "exportedAt": 1796744480000,
+  "studentId": "stu1",
+  "profile": {
+   "schema": 1,
+   "studentId": "stu1",
+   "name": "Sam",
+   "createdAt": 1796655600000,
+   "pinHash": "x:y",
+   "settings": {
+    "readAloud": "off",
+    "textSize": "normal",
+    "font": "default",
+    "contrast": "normal",
+    "choices": 4,
+    "sessionMinutes": 20,
+    "breakEveryMinutes": null,
+    "fluencyMultiplier": 1,
+    "reducedMotion": false,
+    "speechAvailable": true
+   },
+   "learningNow": [],
+   "manualZones": {},
+   "slipped": [],
+   "notes": [
+    {
+     "id": "n1",
+     "at": 1796744480000,
+     "text": "Rushes multiplication facts",
+     "skillIds": [
+      "mul-facts"
+     ]
+    }
+   ],
+   "teacherChecks": [],
+   "queue": [
+    {
+     "kind": "spotCheck",
+     "skillId": "add-multidigit",
+     "rungId": "3x3",
+     "remaining": 1
+    },
+    {
+     "kind": "spotCheck",
+     "skillId": "money-count",
+     "remaining": 2
+    },
+    {
+     "kind": "spotCheck",
+     "skillId": "dec-meaning",
+     "remaining": 2
+    }
+   ],
+   "flags": [],
+   "baselineAt": 1796744460000,
+   "lastExportAt": null,
+   "pending": {
+    "item": {
+     "skillId": "add-multidigit",
+     "format": "symbolic",
+     "prompt": "407 + 906 = ?",
+     "speak": "What is four hundred seven plus nine hundred six?",
+     "answer": {
+      "kind": "number",
+      "value": 1313
+     },
+     "rungId": "3x3",
+     "operands": {
+      "a": 407,
+      "b": 906,
+      "op": "+"
+     },
+     "id": "add-multidigit.symbolic.3x3:3530252403",
+     "seed": 3530252403,
+     "templateId": "add-multidigit.symbolic.3x3"
+    },
+    "sessionId": "s1",
+    "context": "spotCheck"
+   },
+   "skillBaselineAt": {
+    "place-value": 1796742080000,
+    "mul-facts": 1796742160000,
+    "compare-order": 1796742240000,
+    "mul-multidigit": 1796742460000,
+    "rounding": 1796742520000,
+    "number-line": 1796742680000,
+    "div-long": 1796742700000,
+    "div-facts": 1796742780000,
+    "frac-equivalent": 1796742840000,
+    "units-customary": 1796742920000,
+    "proportion": 1796743020000,
+    "order-of-ops": 1796743100000,
+    "frac-meaning": 1796743160000,
+    "time-elapsed": 1796743260000,
+    "sub-across-zeros": 1796743340000,
+    "frac-of-amount": 1796743400000,
+    "money-change": 1796743500000,
+    "dec-add-sub": 1796743580000,
+    "frac-add-sub-like": 1796743640000,
+    "units-choose": 1796743720000,
+    "dec-compare": 1796743800000,
+    "frac-add-sub-unlike": 1796743860000,
+    "units-metric": 1796743960000,
+    "dec-round": 1796744020000,
+    "frac-mixed-improper": 1796744100000,
+    "read-scale-gauge": 1796744200000,
+    "frac-add-sub-mixed": 1796744240000,
+    "dec-multiply": 1796744260000,
+    "pct-of-number": 1796744320000,
+    "pct-convert": 1796744380000,
+    "pct-meaning": 1796744460000
+   }
+  },
+  "responses": [
+   {
+    "id": "r0000001-fixture",
+    "itemId": "place-value.spotMistake:1705597495",
+    "item": {
+     "skillId": "place-value",
+     "format": "spotMistake",
+     "prompt": "Each line gives the value of one digit in 2,633. One line has a mistake. Which line is it?",
+     "speak": "Each line gives the value of one digit in two thousand six hundred thirty-three. One line has a mistake. Which line is it? Line one. two in the thousands place equals two thousand. Line two. six in the hundreds place equals six hundred. Line three. three in the tens place equals three hundred. Line four. three in the ones place equals three.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. 2 in the thousands place = 2,000",
+       "2. 6 in the hundreds place = 600",
+       "3. 3 in the tens place = 300",
+       "4. 3 in the ones place = 3"
+      ]
+     },
+     "id": "place-value.spotMistake:1705597495",
+     "seed": 1705597495,
+     "templateId": "place-value.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742020000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000002-fixture",
+    "itemId": "place-value.symbolic:903239082",
+    "item": {
+     "skillId": "place-value",
+     "format": "symbolic",
+     "prompt": "What is the value of the 8 in 8,927?",
+     "speak": "What is the value of the eight in eight thousand nine hundred twenty-seven?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v8000"
+     },
+     "choices": [
+      {
+       "id": "v8000",
+       "label": "8,000"
+      },
+      {
+       "id": "v80",
+       "label": "80",
+       "error": "placeValue"
+      },
+      {
+       "id": "v8",
+       "label": "8",
+       "error": "placeValue"
+      },
+      {
+       "id": "v800",
+       "label": "800",
+       "error": "placeValue"
+      }
+     ],
+     "id": "place-value.symbolic:903239082",
+     "seed": 903239082,
+     "templateId": "place-value.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742040000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000003-fixture",
+    "itemId": "place-value.visual:575696701",
+    "item": {
+     "skillId": "place-value",
+     "format": "visual",
+     "prompt": "The blocks show hundreds, tens and ones. What number is shown?",
+     "visual": {
+      "kind": "baseTen",
+      "hundreds": 5,
+      "tens": 7,
+      "ones": 1
+     },
+     "speak": "The blocks show hundreds, tens and ones. What number is shown?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v571"
+     },
+     "choices": [
+      {
+       "id": "v571",
+       "label": "571"
+      },
+      {
+       "id": "v5071",
+       "label": "5,071",
+       "error": "placeValue"
+      },
+      {
+       "id": "v517",
+       "label": "517",
+       "error": "placeValue"
+      },
+      {
+       "id": "v751",
+       "label": "751",
+       "error": "placeValue"
+      }
+     ],
+     "id": "place-value.visual:575696701",
+     "seed": 575696701,
+     "templateId": "place-value.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742060000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000004-fixture",
+    "itemId": "place-value.story.paystub:133490992",
+    "item": {
+     "skillId": "place-value",
+     "format": "word",
+     "prompt": "Your paycheck is $7,693. In that amount, what is the value of the 7?",
+     "speak": "Your paycheck is seven thousand six hundred ninety-three dollars. In that amount, what is the value of the seven?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v7000"
+     },
+     "choices": [
+      {
+       "id": "v7000",
+       "label": "$7,000"
+      },
+      {
+       "id": "v70",
+       "label": "$70",
+       "error": "placeValue"
+      },
+      {
+       "id": "v7",
+       "label": "$7",
+       "error": "placeValue"
+      },
+      {
+       "id": "v700",
+       "label": "$700",
+       "error": "placeValue"
+      }
+     ],
+     "id": "place-value.story.paystub:133490992",
+     "seed": 133490992,
+     "templateId": "place-value.story.paystub"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742080000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000005-fixture",
+    "itemId": "mul-facts.word:308392430",
+    "item": {
+     "skillId": "mul-facts",
+     "format": "word",
+     "prompt": "You have 8 boxs. Each box holds 9 cans. How many cans do you have in all?",
+     "factKey": "8×9",
+     "speak": "You have eight boxs. Each box holds nine cans. How many cans do you have in all?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v72"
+     },
+     "choices": [
+      {
+       "id": "v70",
+       "label": "70",
+       "error": "fact"
+      },
+      {
+       "id": "v73",
+       "label": "73",
+       "error": "fact"
+      },
+      {
+       "id": "v71",
+       "label": "71",
+       "error": "fact"
+      },
+      {
+       "id": "v72",
+       "label": "72"
+      }
+     ],
+     "id": "mul-facts.word:308392430",
+     "seed": 308392430,
+     "templateId": "mul-facts.word"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742100000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000006-fixture",
+    "itemId": "mul-facts.visual:3109622596",
+    "item": {
+     "skillId": "mul-facts",
+     "format": "visual",
+     "prompt": "The dots are in equal rows. How many dots are there in all?",
+     "visual": {
+      "kind": "array",
+      "rows": 10,
+      "cols": 7
+     },
+     "factKey": "10×7",
+     "speak": "The dots are in equal rows. How many dots are there in all?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v70"
+     },
+     "choices": [
+      {
+       "id": "v71",
+       "label": "71",
+       "error": "fact"
+      },
+      {
+       "id": "v80",
+       "label": "80",
+       "error": "fact"
+      },
+      {
+       "id": "v68",
+       "label": "68",
+       "error": "fact"
+      },
+      {
+       "id": "v70",
+       "label": "70"
+      }
+     ],
+     "id": "mul-facts.visual:3109622596",
+     "seed": 3109622596,
+     "templateId": "mul-facts.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742120000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000007-fixture",
+    "itemId": "mul-facts.symbolic:3461893973",
+    "item": {
+     "skillId": "mul-facts",
+     "format": "symbolic",
+     "prompt": "12 × 11 = ?",
+     "speak": "What is twelve times eleven?",
+     "answer": {
+      "kind": "number",
+      "value": 132
+     },
+     "factKey": "12×11",
+     "operands": {
+      "a": 12,
+      "b": 11,
+      "op": "×"
+     },
+     "id": "mul-facts.symbolic:3461893973",
+     "seed": 3461893973,
+     "templateId": "mul-facts.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742140000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000008-fixture",
+    "itemId": "mul-facts.story.shifts:647785123",
+    "item": {
+     "skillId": "mul-facts",
+     "format": "word",
+     "prompt": "You work 3 shifts of 9 hours each. How many hours is that in all?",
+     "factKey": "3×9",
+     "speak": "You work three shifts of nine hours each. How many hours is that in all?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v27"
+     },
+     "choices": [
+      {
+       "id": "v27",
+       "label": "27"
+      },
+      {
+       "id": "v25",
+       "label": "25",
+       "error": "fact"
+      },
+      {
+       "id": "v12",
+       "label": "12",
+       "error": "concept"
+      },
+      {
+       "id": "v26",
+       "label": "26",
+       "error": "fact"
+      }
+     ],
+     "id": "mul-facts.story.shifts:647785123",
+     "seed": 647785123,
+     "templateId": "mul-facts.story.shifts"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742160000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000009-fixture",
+    "itemId": "compare-order.story.apartments:3673844017",
+    "item": {
+     "skillId": "compare-order",
+     "format": "word",
+     "prompt": "You are touring apartments. Which monthly rent is the highest?",
+     "speak": "You are touring apartments. Which monthly rent is the highest?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v1500"
+     },
+     "choices": [
+      {
+       "id": "v1500",
+       "label": "$1,500"
+      },
+      {
+       "id": "v1150",
+       "label": "$1,150",
+       "error": "placeValue"
+      },
+      {
+       "id": "v1050",
+       "label": "$1,050",
+       "error": "placeValue"
+      },
+      {
+       "id": "v1005",
+       "label": "$1,005",
+       "error": "placeValue"
+      }
+     ],
+     "id": "compare-order.story.apartments:3673844017",
+     "seed": 3673844017,
+     "templateId": "compare-order.story.apartments"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742180000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000010-fixture",
+    "itemId": "compare-order.symbolic:4189863860",
+    "item": {
+     "skillId": "compare-order",
+     "format": "symbolic",
+     "prompt": "Which number is the smallest?",
+     "speak": "Which number is the smallest?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v5063"
+     },
+     "choices": [
+      {
+       "id": "v5630",
+       "label": "5,630",
+       "error": "placeValue"
+      },
+      {
+       "id": "v5603",
+       "label": "5,603",
+       "error": "placeValue"
+      },
+      {
+       "id": "v50603",
+       "label": "50,603",
+       "error": "placeValue"
+      },
+      {
+       "id": "v5063",
+       "label": "5,063"
+      }
+     ],
+     "id": "compare-order.symbolic:4189863860",
+     "seed": 4189863860,
+     "templateId": "compare-order.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742200000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000011-fixture",
+    "itemId": "compare-order.visual:1993984971",
+    "item": {
+     "skillId": "compare-order",
+     "format": "visual",
+     "prompt": "Which number is less than the number shown by the blocks?",
+     "visual": {
+      "kind": "baseTen",
+      "hundreds": 7,
+      "tens": 5,
+      "ones": 3
+     },
+     "speak": "Which number is less than the number shown by the blocks?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v743"
+     },
+     "choices": [
+      {
+       "id": "v743",
+       "label": "743"
+      },
+      {
+       "id": "v763",
+       "label": "763",
+       "error": "unknown"
+      },
+      {
+       "id": "v853",
+       "label": "853",
+       "error": "unknown"
+      },
+      {
+       "id": "v754",
+       "label": "754",
+       "error": "unknown"
+      }
+     ],
+     "id": "compare-order.visual:1993984971",
+     "seed": 1993984971,
+     "templateId": "compare-order.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742220000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000012-fixture",
+    "itemId": "compare-order.symbolic:1728378998",
+    "item": {
+     "skillId": "compare-order",
+     "format": "symbolic",
+     "prompt": "Which number is the greatest?",
+     "speak": "Which number is the greatest?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v600040"
+     },
+     "choices": [
+      {
+       "id": "v60004",
+       "label": "60,004",
+       "error": "placeValue"
+      },
+      {
+       "id": "v600040",
+       "label": "600,040"
+      },
+      {
+       "id": "v600004",
+       "label": "600,004",
+       "error": "placeValue"
+      },
+      {
+       "id": "v60040",
+       "label": "60,040",
+       "error": "placeValue"
+      }
+     ],
+     "id": "compare-order.symbolic:1728378998",
+     "seed": 1728378998,
+     "templateId": "compare-order.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742240000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000013-fixture",
+    "itemId": "mul-multidigit.story.fleet.2x2:1162646470",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "word",
+     "prompt": "Each truck drives 17 miles in one day. How many miles do 81 trucks drive in one day?",
+     "speak": "Each truck drives seventeen miles in one day. How many miles do eighty-one trucks drive in one day?",
+     "answer": {
+      "kind": "number",
+      "value": 1377
+     },
+     "rungId": "2x2",
+     "operands": {
+      "a": 17,
+      "b": 81,
+      "op": "×"
+     },
+     "id": "mul-multidigit.story.fleet.2x2:1162646470",
+     "seed": 1162646470,
+     "templateId": "mul-multidigit.story.fleet.2x2"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742260000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000014-fixture",
+    "itemId": "mul-multidigit.spotMistake.2x2:4150073817",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 22 × 37. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out twenty-two times thirty-seven. Each line is one step. Which line has a mistake? Line one. Start: twenty-two times thirty-seven. Line two. Multiply the ones: two times thirty-seven equals seventy-five. Line three. Multiply the tens: twenty times thirty-seven equals seven hundred forty. Line four. Add the parts: seventy-five plus seven hundred forty equals eight hundred fifteen. Line five. Answer: eight hundred fifteen.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      },
+      {
+       "id": "line5",
+       "label": "Line 5",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 22 × 37",
+       "2. Multiply the ones: 2 × 37 = 75",
+       "3. Multiply the tens: 20 × 37 = 740",
+       "4. Add the parts: 75 + 740 = 815",
+       "5. Answer: 815"
+      ]
+     },
+     "rungId": "2x2",
+     "id": "mul-multidigit.spotMistake.2x2:4150073817",
+     "seed": 4150073817,
+     "templateId": "mul-multidigit.spotMistake.2x2"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742280000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000015-fixture",
+    "itemId": "mul-multidigit.symbolic.2x2:3908224489",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "symbolic",
+     "prompt": "90 × 88 = ?",
+     "speak": "What is ninety times eighty-eight?",
+     "answer": {
+      "kind": "number",
+      "value": 7920
+     },
+     "rungId": "2x2",
+     "operands": {
+      "a": 90,
+      "b": 88,
+      "op": "×"
+     },
+     "id": "mul-multidigit.symbolic.2x2:3908224489",
+     "seed": 3908224489,
+     "templateId": "mul-multidigit.symbolic.2x2"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742300000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000016-fixture",
+    "itemId": "mul-multidigit.spotMistake.2x2:905340335",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 15 × 58. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out fifteen times fifty-eight. Each line is one step. Which line has a mistake? Line one. Start: fifteen times fifty-eight. Line two. Multiply the ones: five times fifty-eight equals two hundred eighty. Line three. Multiply the tens: ten times fifty-eight equals five hundred eighty. Line four. Add the parts: two hundred eighty plus five hundred eighty equals eight hundred sixty. Line five. Answer: eight hundred sixty.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      },
+      {
+       "id": "line5",
+       "label": "Line 5",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 15 × 58",
+       "2. Multiply the ones: 5 × 58 = 280",
+       "3. Multiply the tens: 10 × 58 = 580",
+       "4. Add the parts: 280 + 580 = 860",
+       "5. Answer: 860"
+      ]
+     },
+     "rungId": "2x2",
+     "id": "mul-multidigit.spotMistake.2x2:905340335",
+     "seed": 905340335,
+     "templateId": "mul-multidigit.spotMistake.2x2"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742320000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000017-fixture",
+    "itemId": "rounding.symbolic:844447954",
+    "item": {
+     "skillId": "rounding",
+     "format": "symbolic",
+     "prompt": "Round 50,452 to the nearest hundred.",
+     "speak": "Round fifty thousand four hundred fifty-two to the nearest hundred.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v50500"
+     },
+     "choices": [
+      {
+       "id": "v50500",
+       "label": "50,500"
+      },
+      {
+       "id": "v50400",
+       "label": "50,400",
+       "error": "concept"
+      },
+      {
+       "id": "v50450",
+       "label": "50,450",
+       "error": "placeValue"
+      },
+      {
+       "id": "v50000",
+       "label": "50,000",
+       "error": "placeValue"
+      }
+     ],
+     "id": "rounding.symbolic:844447954",
+     "seed": 844447954,
+     "templateId": "rounding.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742340000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000018-fixture",
+    "itemId": "rounding.spotMistake:607618437",
+    "item": {
+     "skillId": "rounding",
+     "format": "spotMistake",
+     "prompt": "A coworker rounded 30,869 to the nearest ten. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker rounded thirty thousand eight hundred sixty-nine to the nearest ten. Each line is one step. Which line has a mistake? Line one. The tens digit is six. Line two. The digit to its right is one. Line three. one is less than five, so round down. Line four. The answer is thirty thousand eight hundred sixty.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. The tens digit is 6.",
+       "2. The digit to its right is 1.",
+       "3. 1 is less than 5, so round down.",
+       "4. The answer is 30,860."
+      ]
+     },
+     "id": "rounding.spotMistake:607618437",
+     "seed": 607618437,
+     "templateId": "rounding.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742360000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000019-fixture",
+    "itemId": "rounding.word:3113772836",
+    "item": {
+     "skillId": "rounding",
+     "format": "word",
+     "prompt": "Your paycheck is $3,046. Round it to the nearest thousand dollars.",
+     "speak": "Your paycheck is three thousand forty-six dollars. Round it to the nearest thousand dollars.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v3000"
+     },
+     "choices": [
+      {
+       "id": "v3001",
+       "label": "$3,001",
+       "error": "unknown"
+      },
+      {
+       "id": "v3000",
+       "label": "$3,000"
+      },
+      {
+       "id": "v4000",
+       "label": "$4,000",
+       "error": "concept"
+      },
+      {
+       "id": "v3050",
+       "label": "$3,050",
+       "error": "placeValue"
+      }
+     ],
+     "id": "rounding.word:3113772836",
+     "seed": 3113772836,
+     "templateId": "rounding.word"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742380000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000020-fixture",
+    "itemId": "rounding.symbolic:412030808",
+    "item": {
+     "skillId": "rounding",
+     "format": "symbolic",
+     "prompt": "Round 830 to the nearest hundred.",
+     "speak": "Round eight hundred thirty to the nearest hundred.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v800"
+     },
+     "choices": [
+      {
+       "id": "v800",
+       "label": "800"
+      },
+      {
+       "id": "v801",
+       "label": "801",
+       "error": "unknown"
+      },
+      {
+       "id": "v830",
+       "label": "830",
+       "error": "placeValue"
+      },
+      {
+       "id": "v900",
+       "label": "900",
+       "error": "concept"
+      }
+     ],
+     "id": "rounding.symbolic:412030808",
+     "seed": 412030808,
+     "templateId": "rounding.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742400000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000021-fixture",
+    "itemId": "mul-multidigit.symbolic.3x2:2011535146",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "symbolic",
+     "prompt": "507 × 31 = ?",
+     "speak": "What is five hundred seven times thirty-one?",
+     "answer": {
+      "kind": "number",
+      "value": 15717
+     },
+     "rungId": "3x2",
+     "operands": {
+      "a": 507,
+      "b": 31,
+      "op": "×"
+     },
+     "id": "mul-multidigit.symbolic.3x2:2011535146",
+     "seed": 2011535146,
+     "templateId": "mul-multidigit.symbolic.3x2"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742420000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000022-fixture",
+    "itemId": "mul-multidigit.story.payroll.3x2:1623089853",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "word",
+     "prompt": "Pay is $337 per worker per week. What is the total pay for 89 workers for one week?",
+     "speak": "Pay is three hundred thirty-seven dollars per worker per week. What is the total pay for eighty-nine workers for one week?",
+     "answer": {
+      "kind": "number",
+      "value": 29993
+     },
+     "rungId": "3x2",
+     "operands": {
+      "a": 337,
+      "b": 89,
+      "op": "×"
+     },
+     "id": "mul-multidigit.story.payroll.3x2:1623089853",
+     "seed": 1623089853,
+     "templateId": "mul-multidigit.story.payroll.3x2"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742440000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000023-fixture",
+    "itemId": "mul-multidigit.spotMistake.3x2:1469622100",
+    "item": {
+     "skillId": "mul-multidigit",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 955 × 40. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out nine hundred fifty-five times forty. Each line is one step. Which line has a mistake? Line one. Start: nine hundred fifty-five times forty. Line two. Multiply the ones: five times forty equals two hundred. Line three. Multiply the tens: fifty times forty equals two thousand. Line four. Multiply the hundreds: nine hundred times forty equals thirty-six thousand one hundred. Line five. Add the parts: two hundred plus two thousand plus thirty-six thousand one hundred equals thirty-eight thousand three hundred. Line six. Answer: thirty-eight thousand three hundred.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line4"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4"
+      },
+      {
+       "id": "line5",
+       "label": "Line 5",
+       "error": "unknown"
+      },
+      {
+       "id": "line6",
+       "label": "Line 6",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 955 × 40",
+       "2. Multiply the ones: 5 × 40 = 200",
+       "3. Multiply the tens: 50 × 40 = 2,000",
+       "4. Multiply the hundreds: 900 × 40 = 36,100",
+       "5. Add the parts: 200 + 2,000 + 36,100 = 38,300",
+       "6. Answer: 38,300"
+      ]
+     },
+     "rungId": "3x2",
+     "id": "mul-multidigit.spotMistake.3x2:1469622100",
+     "seed": 1469622100,
+     "templateId": "mul-multidigit.spotMistake.3x2"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742460000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000024-fixture",
+    "itemId": "div-long.symbolic.3x1:2402410798",
+    "item": {
+     "skillId": "div-long",
+     "format": "symbolic",
+     "prompt": "504 ÷ 3 = ?",
+     "speak": "What is five hundred four divided by three?",
+     "answer": {
+      "kind": "number",
+      "value": 168
+     },
+     "rungId": "3x1",
+     "operands": {
+      "a": 504,
+      "b": 3,
+      "op": "÷"
+     },
+     "id": "div-long.symbolic.3x1:2402410798",
+     "seed": 2402410798,
+     "templateId": "div-long.symbolic.3x1"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742480000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000025-fixture",
+    "itemId": "rounding.spotMistake:2772431941",
+    "item": {
+     "skillId": "rounding",
+     "format": "spotMistake",
+     "prompt": "A coworker rounded 105 to the nearest hundred. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker rounded one hundred five to the nearest hundred. Each line is one step. Which line has a mistake? Line one. The hundreds digit is five. Line two. The digit to its right is zero. Line three. zero is less than five, so round down. Line four. The answer is one hundred.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line1"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. The hundreds digit is 5.",
+       "2. The digit to its right is 0.",
+       "3. 0 is less than 5, so round down.",
+       "4. The answer is 100."
+      ]
+     },
+     "id": "rounding.spotMistake:2772431941",
+     "seed": 2772431941,
+     "templateId": "rounding.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742500000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000026-fixture",
+    "itemId": "rounding.story.insurance:60181692",
+    "item": {
+     "skillId": "rounding",
+     "format": "word",
+     "prompt": "Your yearly car insurance is $3,008. Round it to the nearest thousand dollars.",
+     "speak": "Your yearly car insurance is three thousand eight dollars. Round it to the nearest thousand dollars.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v3000"
+     },
+     "choices": [
+      {
+       "id": "v4000",
+       "label": "$4,000",
+       "error": "concept"
+      },
+      {
+       "id": "v3010",
+       "label": "$3,010",
+       "error": "placeValue"
+      },
+      {
+       "id": "v3000",
+       "label": "$3,000"
+      },
+      {
+       "id": "v3001",
+       "label": "$3,001",
+       "error": "unknown"
+      }
+     ],
+     "id": "rounding.story.insurance:60181692",
+     "seed": 60181692,
+     "templateId": "rounding.story.insurance"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742520000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000027-fixture",
+    "itemId": "number-line.story.restStop:1843112633",
+    "item": {
+     "skillId": "number-line",
+     "format": "word",
+     "prompt": "A rest stop is halfway between mile 50 and mile 100 on a highway. What mile is the rest stop at?",
+     "speak": "A rest stop is halfway between mile fifty and mile one hundred on a highway. What mile is the rest stop at?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v75"
+     },
+     "choices": [
+      {
+       "id": "v50",
+       "label": "50",
+       "error": "concept"
+      },
+      {
+       "id": "v25",
+       "label": "25",
+       "error": "concept"
+      },
+      {
+       "id": "v100",
+       "label": "100",
+       "error": "concept"
+      },
+      {
+       "id": "v75",
+       "label": "75"
+      }
+     ],
+     "id": "number-line.story.restStop:1843112633",
+     "seed": 1843112633,
+     "templateId": "number-line.story.restStop"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742540000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000028-fixture",
+    "itemId": "number-line.symbolic:3256191135",
+    "item": {
+     "skillId": "number-line",
+     "format": "symbolic",
+     "prompt": "What number is halfway between 50 and 70?",
+     "speak": "What number is halfway between fifty and seventy?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v60"
+     },
+     "choices": [
+      {
+       "id": "v10",
+       "label": "10",
+       "error": "concept"
+      },
+      {
+       "id": "v70",
+       "label": "70",
+       "error": "concept"
+      },
+      {
+       "id": "v120",
+       "label": "120",
+       "error": "concept"
+      },
+      {
+       "id": "v60",
+       "label": "60"
+      }
+     ],
+     "id": "number-line.symbolic:3256191135",
+     "seed": 3256191135,
+     "templateId": "number-line.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742560000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000029-fixture",
+    "itemId": "div-long.story.tips.3x1:3737428693",
+    "item": {
+     "skillId": "div-long",
+     "format": "word",
+     "prompt": "A restaurant shares $216 in tips equally among 9 servers. How much does each server get?",
+     "speak": "A restaurant shares two hundred sixteen dollars in tips equally among nine servers. How much does each server get?",
+     "answer": {
+      "kind": "number",
+      "value": 24
+     },
+     "rungId": "3x1",
+     "operands": {
+      "a": 216,
+      "b": 9,
+      "op": "÷"
+     },
+     "id": "div-long.story.tips.3x1:3737428693",
+     "seed": 3737428693,
+     "templateId": "div-long.story.tips.3x1"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742580000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000030-fixture",
+    "itemId": "div-long.spotMistake.3x1:1452791988",
+    "item": {
+     "skillId": "div-long",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 156 ÷ 6. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out one hundred fifty-six divided by six. Each line is one step. Which line has a mistake? Line one. Start: one hundred fifty-six divided by six. Line two. Take out six times twenty: one hundred fifty-six minus one hundred twenty equals thirty-six. Line three. Take out six times six: thirty-six minus thirty-six equals ten. Line four. Answer: twenty-six.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 156 ÷ 6",
+       "2. Take out 6 × 20: 156 − 120 = 36",
+       "3. Take out 6 × 6: 36 − 36 = 10",
+       "4. Answer: 26"
+      ]
+     },
+     "rungId": "3x1",
+     "id": "div-long.spotMistake.3x1:1452791988",
+     "seed": 1452791988,
+     "templateId": "div-long.spotMistake.3x1"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742600000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000031-fixture",
+    "itemId": "div-long.symbolic.2x1:2320361081",
+    "item": {
+     "skillId": "div-long",
+     "format": "symbolic",
+     "prompt": "45 ÷ 9 = ?",
+     "speak": "What is forty-five divided by nine?",
+     "answer": {
+      "kind": "number",
+      "value": 5
+     },
+     "rungId": "2x1",
+     "operands": {
+      "a": 45,
+      "b": 9,
+      "op": "÷"
+     },
+     "id": "div-long.symbolic.2x1:2320361081",
+     "seed": 2320361081,
+     "templateId": "div-long.symbolic.2x1"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742620000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000032-fixture",
+    "itemId": "div-long.spotMistake.2x1:1158251415",
+    "item": {
+     "skillId": "div-long",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 60 ÷ 5. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out sixty divided by five. Each line is one step. Which line has a mistake? Line one. Start: sixty divided by five. Line two. Take out five times ten: sixty minus fifty equals ten. Line three. Take out five times two: ten minus ten equals one. Line four. Answer: twelve.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 60 ÷ 5",
+       "2. Take out 5 × 10: 60 − 50 = 10",
+       "3. Take out 5 × 2: 10 − 10 = 1",
+       "4. Answer: 12"
+      ]
+     },
+     "rungId": "2x1",
+     "id": "div-long.spotMistake.2x1:1158251415",
+     "seed": 1158251415,
+     "templateId": "div-long.spotMistake.2x1"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742640000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000033-fixture",
+    "itemId": "number-line.visual:3064942802",
+    "item": {
+     "skillId": "number-line",
+     "format": "visual",
+     "prompt": "The number line has 10 equal steps from 40 to 50. What number is the arrow pointing to?",
+     "visual": {
+      "kind": "numberLine",
+      "min": 40,
+      "max": 50,
+      "marks": [
+       47
+      ]
+     },
+     "speak": "The number line has ten equal steps from forty to fifty. What number is the arrow pointing to?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v47"
+     },
+     "choices": [
+      {
+       "id": "v46",
+       "label": "46",
+       "error": "lostTrack"
+      },
+      {
+       "id": "v47",
+       "label": "47"
+      },
+      {
+       "id": "v43",
+       "label": "43",
+       "error": "concept"
+      },
+      {
+       "id": "v48",
+       "label": "48",
+       "error": "lostTrack"
+      }
+     ],
+     "id": "number-line.visual:3064942802",
+     "seed": 3064942802,
+     "templateId": "number-line.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742660000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000034-fixture",
+    "itemId": "number-line.story.restStop:4070063002",
+    "item": {
+     "skillId": "number-line",
+     "format": "word",
+     "prompt": "A rest stop is halfway between mile 175 and mile 225 on a highway. What mile is the rest stop at?",
+     "speak": "A rest stop is halfway between mile one hundred seventy-five and mile two hundred twenty-five on a highway. What mile is the rest stop at?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v200"
+     },
+     "choices": [
+      {
+       "id": "v400",
+       "label": "400",
+       "error": "concept"
+      },
+      {
+       "id": "v200",
+       "label": "200"
+      },
+      {
+       "id": "v25",
+       "label": "25",
+       "error": "concept"
+      },
+      {
+       "id": "v175",
+       "label": "175",
+       "error": "concept"
+      }
+     ],
+     "id": "number-line.story.restStop:4070063002",
+     "seed": 4070063002,
+     "templateId": "number-line.story.restStop"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742680000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000035-fixture",
+    "itemId": "div-long.word.2x1:861452571",
+    "item": {
+     "skillId": "div-long",
+     "format": "word",
+     "prompt": "A company packs 74 bottles into cases of 2. How many cases does it fill?",
+     "speak": "A company packs seventy-four bottles into cases of two. How many cases does it fill?",
+     "answer": {
+      "kind": "number",
+      "value": 37
+     },
+     "rungId": "2x1",
+     "operands": {
+      "a": 74,
+      "b": 2,
+      "op": "÷"
+     },
+     "id": "div-long.word.2x1:861452571",
+     "seed": 861452571,
+     "templateId": "div-long.word.2x1"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742700000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000036-fixture",
+    "itemId": "div-facts.story.bags:1014884822",
+    "item": {
+     "skillId": "div-facts",
+     "format": "word",
+     "prompt": "A baker bags 20 rolls, 4 to a bag. How many bags is that?",
+     "factKey": "20÷4",
+     "speak": "A baker bags twenty rolls, four to a bag. How many bags is that?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v5"
+     },
+     "choices": [
+      {
+       "id": "v6",
+       "label": "6",
+       "error": "fact"
+      },
+      {
+       "id": "v3",
+       "label": "3",
+       "error": "fact"
+      },
+      {
+       "id": "v4",
+       "label": "4",
+       "error": "fact"
+      },
+      {
+       "id": "v5",
+       "label": "5"
+      }
+     ],
+     "id": "div-facts.story.bags:1014884822",
+     "seed": 1014884822,
+     "templateId": "div-facts.story.bags"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742720000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000037-fixture",
+    "itemId": "div-facts.visual:2815833790",
+    "item": {
+     "skillId": "div-facts",
+     "format": "visual",
+     "prompt": "The array has 48 dots, with 6 in each row. How many rows are there?",
+     "visual": {
+      "kind": "array",
+      "rows": 8,
+      "cols": 6
+     },
+     "factKey": "48÷6",
+     "speak": "The array has forty-eight dots, with six in each row. How many rows are there?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v8"
+     },
+     "choices": [
+      {
+       "id": "v7",
+       "label": "7",
+       "error": "fact"
+      },
+      {
+       "id": "v6",
+       "label": "6",
+       "error": "fact"
+      },
+      {
+       "id": "v10",
+       "label": "10",
+       "error": "fact"
+      },
+      {
+       "id": "v8",
+       "label": "8"
+      }
+     ],
+     "id": "div-facts.visual:2815833790",
+     "seed": 2815833790,
+     "templateId": "div-facts.visual"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742740000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000038-fixture",
+    "itemId": "div-facts.symbolic:1995362417",
+    "item": {
+     "skillId": "div-facts",
+     "format": "symbolic",
+     "prompt": "96 ÷ 12 = ?",
+     "speak": "What is ninety-six divided by twelve?",
+     "answer": {
+      "kind": "number",
+      "value": 8
+     },
+     "factKey": "96÷12",
+     "operands": {
+      "a": 96,
+      "b": 12,
+      "op": "÷"
+     },
+     "id": "div-facts.symbolic:1995362417",
+     "seed": 1995362417,
+     "templateId": "div-facts.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742760000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000039-fixture",
+    "itemId": "div-facts.word:4240365837",
+    "item": {
+     "skillId": "div-facts",
+     "format": "word",
+     "prompt": "You split 120 dollars equally among 12 people. How many dollars does each person get?",
+     "factKey": "120÷12",
+     "speak": "You split one hundred twenty dollars equally among twelve people. How many dollars does each person get?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v10"
+     },
+     "choices": [
+      {
+       "id": "v1440",
+       "label": "1,440",
+       "error": "concept"
+      },
+      {
+       "id": "v9",
+       "label": "9",
+       "error": "fact"
+      },
+      {
+       "id": "v11",
+       "label": "11",
+       "error": "fact"
+      },
+      {
+       "id": "v10",
+       "label": "10"
+      }
+     ],
+     "id": "div-facts.word:4240365837",
+     "seed": 4240365837,
+     "templateId": "div-facts.word"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742780000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000040-fixture",
+    "itemId": "frac-equivalent.visual:1561431501",
+    "item": {
+     "skillId": "frac-equivalent",
+     "format": "visual",
+     "prompt": "Which fraction is equal to the shaded part of the bar?",
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 9,
+      "shaded": 6
+     },
+     "speak": "Which fraction is equal to the shaded part of the bar?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f0-2-3"
+     },
+     "choices": [
+      {
+       "id": "f0-2-9",
+       "label": "2/9",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f0-2-3",
+       "label": "2/3"
+      },
+      {
+       "id": "f0-6-3",
+       "label": "6/3",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f0-1-3",
+       "label": "1/3",
+       "error": "concept"
+      }
+     ],
+     "id": "frac-equivalent.visual:1561431501",
+     "seed": 1561431501,
+     "templateId": "frac-equivalent.visual"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742800000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000041-fixture",
+    "itemId": "frac-equivalent.symbolic:2362755",
+    "item": {
+     "skillId": "frac-equivalent",
+     "format": "symbolic",
+     "prompt": "Find the missing number: 18/30 = ?/5",
+     "speak": "Find the missing number: eighteen thirtieths equals how many fifths?",
+     "answer": {
+      "kind": "number",
+      "value": 3
+     },
+     "id": "frac-equivalent.symbolic:2362755",
+     "seed": 2362755,
+     "templateId": "frac-equivalent.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742820000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000042-fixture",
+    "itemId": "frac-equivalent.story.ruler:1125986303",
+    "item": {
+     "skillId": "frac-equivalent",
+     "format": "word",
+     "prompt": "A ruler marks each inch into 8 equal parts. A bolt is 1/4 inch long. How many of those parts long is the bolt?",
+     "speak": "A ruler marks each inch into eight equal parts. A bolt is one fourth of an inch long. How many of those parts long is the bolt?",
+     "answer": {
+      "kind": "number",
+      "value": 2
+     },
+     "id": "frac-equivalent.story.ruler:1125986303",
+     "seed": 1125986303,
+     "templateId": "frac-equivalent.story.ruler"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742840000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000043-fixture",
+    "itemId": "frac-meaning.story.board:602309329",
+    "item": {
+     "skillId": "frac-meaning",
+     "format": "word",
+     "prompt": "A board is cut into 10 equal pieces. You use 9 of the pieces. What fraction of the board did you use?",
+     "speak": "A board is cut into ten equal pieces. You use nine of the pieces. What fraction of the board did you use?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 9,
+       "den": 10
+      }
+     },
+     "id": "frac-meaning.story.board:602309329",
+     "seed": 602309329,
+     "templateId": "frac-meaning.story.board"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742860000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000044-fixture",
+    "itemId": "units-customary.symbolic:3699096125",
+    "item": {
+     "skillId": "units-customary",
+     "format": "symbolic",
+     "prompt": "Change 5 yards to feet.",
+     "fracOperands": {
+      "a": {
+       "whole": 5,
+       "num": 0,
+       "den": 1
+      },
+      "b": {
+       "whole": 3,
+       "num": 0,
+       "den": 1
+      },
+      "op": "×"
+     },
+     "speak": "Change five yards to feet.",
+     "answer": {
+      "kind": "number",
+      "value": 15
+     },
+     "id": "units-customary.symbolic:3699096125",
+     "seed": 3699096125,
+     "templateId": "units-customary.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742880000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000045-fixture",
+    "itemId": "units-customary.story.fabric:293744021",
+    "item": {
+     "skillId": "units-customary",
+     "format": "word",
+     "prompt": "At the fabric store, you have 4 2/3 yards of cloth cut for curtains. How many feet is that?",
+     "fracOperands": {
+      "a": {
+       "whole": 4,
+       "num": 2,
+       "den": 3
+      },
+      "b": {
+       "whole": 3,
+       "num": 0,
+       "den": 1
+      },
+      "op": "×"
+     },
+     "speak": "At the fabric store, you have four and two thirds yards of cloth cut for curtains. How many feet is that?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f14-0-1"
+     },
+     "choices": [
+      {
+       "id": "f14-0-1",
+       "label": "14"
+      },
+      {
+       "id": "f1-5-9",
+       "label": "1 5/9",
+       "error": "unitConversion"
+      },
+      {
+       "id": "f56-0-1",
+       "label": "56",
+       "error": "unitConversion"
+      },
+      {
+       "id": "f15-0-1",
+       "label": "15",
+       "error": "unknown"
+      }
+     ],
+     "id": "units-customary.story.fabric:293744021",
+     "seed": 293744021,
+     "templateId": "units-customary.story.fabric"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796742900000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000046-fixture",
+    "itemId": "units-customary.spotMistake:1543323596",
+    "item": {
+     "skillId": "units-customary",
+     "format": "spotMistake",
+     "prompt": "Here is the work to change 5 days to minutes. Which line has a mistake?",
+     "speak": "Here is the work to change five days to minutes. Which line has a mistake? Line one. five days equals five times twenty-four hours equals one hundred twenty hours. Line two. one hundred twenty hours equals one hundred twenty times one hundred minutes equals twelve thousand minutes.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. 5 days = 5 × 24 hours = 120 hours",
+       "2. 120 hours = 120 × 100 minutes = 12,000 minutes"
+      ]
+     },
+     "id": "units-customary.spotMistake:1543323596",
+     "seed": 1543323596,
+     "templateId": "units-customary.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742920000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000047-fixture",
+    "itemId": "units-choose.symbolic:4087718692",
+    "item": {
+     "skillId": "units-choose",
+     "format": "symbolic",
+     "prompt": "Which unit makes the most sense for measuring the weight of a paper clip?",
+     "speak": "Which unit makes the most sense for measuring the weight of a paper clip?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "u-grams"
+     },
+     "choices": [
+      {
+       "id": "u-grams",
+       "label": "grams"
+      },
+      {
+       "id": "u-liters",
+       "label": "liters",
+       "error": "concept"
+      },
+      {
+       "id": "u-kilometers",
+       "label": "kilometers",
+       "error": "concept"
+      },
+      {
+       "id": "u-kilograms",
+       "label": "kilograms",
+       "error": "concept"
+      }
+     ],
+     "id": "units-choose.symbolic:4087718692",
+     "seed": 4087718692,
+     "templateId": "units-choose.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742940000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000048-fixture",
+    "itemId": "proportion.symbolic:622607048",
+    "item": {
+     "skillId": "proportion",
+     "format": "symbolic",
+     "prompt": "Find the missing number: 8 : 9 = 24 : ?",
+     "ratioPctOperands": {
+      "kind": "proportion",
+      "a": {
+       "units": 8,
+       "places": 0
+      },
+      "b": {
+       "units": 9,
+       "places": 0
+      },
+      "c": {
+       "units": 24,
+       "places": 0
+      }
+     },
+     "speak": "Find the missing number: eight to nine equals twenty-four to what number?",
+     "answer": {
+      "kind": "decimal",
+      "units": 27,
+      "places": 0
+     },
+     "id": "proportion.symbolic:622607048",
+     "seed": 622607048,
+     "templateId": "proportion.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742960000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000049-fixture",
+    "itemId": "proportion.spotMistake:3212357757",
+    "item": {
+     "skillId": "proportion",
+     "format": "spotMistake",
+     "prompt": "A coworker found the missing number one step at a time. Which line has a mistake?",
+     "speak": "A coworker found the missing number one step at a time. Which line has a mistake? Line one. Start: four to twelve equals twenty-one to what number. Line two. How many times as big: twenty-one divided by four equals six point two five. Line three. Multiply: twelve times six point two five equals seventy-five.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 4 : 12 = 21 : ?",
+       "2. How many times as big: 21 ÷ 4 = 6.25",
+       "3. Multiply: 12 × 6.25 = 75"
+      ]
+     },
+     "id": "proportion.spotMistake:3212357757",
+     "seed": 3212357757,
+     "templateId": "proportion.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796742980000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000050-fixture",
+    "itemId": "proportion.story.scale:576170159",
+    "item": {
+     "skillId": "proportion",
+     "format": "word",
+     "prompt": "On a map, 4 inches stand for 10 miles. Two towns are 12 inches apart on the map. How many miles apart are the towns?",
+     "ratioPctOperands": {
+      "kind": "proportion",
+      "a": {
+       "units": 4,
+       "places": 0
+      },
+      "b": {
+       "units": 10,
+       "places": 0
+      },
+      "c": {
+       "units": 12,
+       "places": 0
+      }
+     },
+     "speak": "On a map, four inches stand for ten miles. Two towns are twelve inches apart on the map. How many miles apart are the towns?",
+     "answer": {
+      "kind": "decimal",
+      "units": 30,
+      "places": 0
+     },
+     "id": "proportion.story.scale:576170159",
+     "seed": 576170159,
+     "templateId": "proportion.story.scale"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743000000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000051-fixture",
+    "itemId": "proportion.symbolic:2220208809",
+    "item": {
+     "skillId": "proportion",
+     "format": "symbolic",
+     "prompt": "Find the missing number: 8 : 6 = 16 : ?",
+     "ratioPctOperands": {
+      "kind": "proportion",
+      "a": {
+       "units": 8,
+       "places": 0
+      },
+      "b": {
+       "units": 6,
+       "places": 0
+      },
+      "c": {
+       "units": 16,
+       "places": 0
+      }
+     },
+     "speak": "Find the missing number: eight to six equals sixteen to what number?",
+     "answer": {
+      "kind": "decimal",
+      "units": 12,
+      "places": 0
+     },
+     "id": "proportion.symbolic:2220208809",
+     "seed": 2220208809,
+     "templateId": "proportion.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743020000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000052-fixture",
+    "itemId": "order-of-ops.word:3496432210",
+    "item": {
+     "skillId": "order-of-ops",
+     "format": "word",
+     "prompt": "You buy 2 shirts at $15 each and a hat for $5. What is the total cost?",
+     "speak": "You buy two shirts at fifteen dollars each and a hat for five dollars. What is the total cost?",
+     "answer": {
+      "kind": "number",
+      "value": 35
+     },
+     "id": "order-of-ops.word:3496432210",
+     "seed": 3496432210,
+     "templateId": "order-of-ops.word"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743040000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000053-fixture",
+    "itemId": "order-of-ops.spotMistake:3264276701",
+    "item": {
+     "skillId": "order-of-ops",
+     "format": "spotMistake",
+     "prompt": "A coworker simplified 7 + 2 × 4 − 8 ÷ 4. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker simplified seven plus two times four minus eight divided by four. Each line is one step. Which line has a mistake? Line one. seven plus two times four minus eight divided by four equals nine times four minus eight divided by four. Line two. nine times four minus eight divided by four equals thirty-six minus eight divided by four. Line three. thirty-six minus eight divided by four equals thirty-six minus two. Line four. thirty-six minus two equals thirty-four.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line1"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. 7 + 2 × 4 − 8 ÷ 4 = 9 × 4 − 8 ÷ 4",
+       "2. 9 × 4 − 8 ÷ 4 = 36 − 8 ÷ 4",
+       "3. 36 − 8 ÷ 4 = 36 − 2",
+       "4. 36 − 2 = 34"
+      ]
+     },
+     "id": "order-of-ops.spotMistake:3264276701",
+     "seed": 3264276701,
+     "templateId": "order-of-ops.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743060000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000054-fixture",
+    "itemId": "order-of-ops.symbolic:1956980466",
+    "item": {
+     "skillId": "order-of-ops",
+     "format": "symbolic",
+     "prompt": "3 × 7 + 6 × 2 − 11 = ?",
+     "speak": "What is three times seven plus six times two minus eleven?",
+     "answer": {
+      "kind": "number",
+      "value": 22
+     },
+     "id": "order-of-ops.symbolic:1956980466",
+     "seed": 1956980466,
+     "templateId": "order-of-ops.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743080000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000055-fixture",
+    "itemId": "order-of-ops.word:2824099306",
+    "item": {
+     "skillId": "order-of-ops",
+     "format": "word",
+     "prompt": "You and your friends split a $76 bill equally among 4 people. Each person also adds a $4 tip. How much does each person pay?",
+     "speak": "You and your friends split a seventy-six dollars bill equally among four people. Each person also adds a four dollars tip. How much does each person pay?",
+     "answer": {
+      "kind": "number",
+      "value": 23
+     },
+     "id": "order-of-ops.word:2824099306",
+     "seed": 2824099306,
+     "templateId": "order-of-ops.word"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743100000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000056-fixture",
+    "itemId": "frac-meaning.symbolic:1954008220",
+    "item": {
+     "skillId": "frac-meaning",
+     "format": "symbolic",
+     "prompt": "How many 1/8 pieces make 2/8?",
+     "speak": "How many one eighth pieces make two eighths?",
+     "answer": {
+      "kind": "number",
+      "value": 2
+     },
+     "id": "frac-meaning.symbolic:1954008220",
+     "seed": 1954008220,
+     "templateId": "frac-meaning.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743120000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000057-fixture",
+    "itemId": "frac-meaning.visual:456049107",
+    "item": {
+     "skillId": "frac-meaning",
+     "format": "visual",
+     "prompt": "What fraction of the bar is shaded?",
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 6,
+      "shaded": 1
+     },
+     "speak": "What fraction of the bar is shaded?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 1,
+       "den": 6
+      }
+     },
+     "id": "frac-meaning.visual:456049107",
+     "seed": 456049107,
+     "templateId": "frac-meaning.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743140000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000058-fixture",
+    "itemId": "frac-meaning.symbolic:1757130605",
+    "item": {
+     "skillId": "frac-meaning",
+     "format": "symbolic",
+     "prompt": "How many 1/5 pieces make 1 whole?",
+     "speak": "How many one fifth pieces make one whole?",
+     "answer": {
+      "kind": "number",
+      "value": 5
+     },
+     "id": "frac-meaning.symbolic:1757130605",
+     "seed": 1757130605,
+     "templateId": "frac-meaning.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743160000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000059-fixture",
+    "itemId": "frac-of-amount.visual:4014511417",
+    "item": {
+     "skillId": "frac-of-amount",
+     "format": "visual",
+     "prompt": "The whole bar stands for 90 hours. How many hours does the shaded part stand for?",
+     "speak": "The whole bar stands for ninety hours. How many hours does the shaded part stand for?",
+     "answer": {
+      "kind": "number",
+      "value": 81
+     },
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 10,
+      "shaded": 9
+     },
+     "id": "frac-of-amount.visual:4014511417",
+     "seed": 4014511417,
+     "templateId": "frac-of-amount.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743180000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000060-fixture",
+    "itemId": "time-elapsed.symbolic:2101039410",
+    "item": {
+     "skillId": "time-elapsed",
+     "format": "symbolic",
+     "prompt": "What time is it 2 hours 15 minutes after 5:25?",
+     "speak": "What time is it two hours fifteen minutes after five twenty-five?",
+     "answer": {
+      "kind": "time",
+      "hours": 7,
+      "minutes": 40,
+      "mode": "clock"
+     },
+     "operands": {
+      "a": 325,
+      "b": 135,
+      "op": "+"
+     },
+     "id": "time-elapsed.symbolic:2101039410",
+     "seed": 2101039410,
+     "templateId": "time-elapsed.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743200000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000061-fixture",
+    "itemId": "time-elapsed.visual:2962332773",
+    "item": {
+     "skillId": "time-elapsed",
+     "format": "visual",
+     "visual": {
+      "kind": "clock",
+      "hours": 6,
+      "minutes": 30
+     },
+     "prompt": "The clock shows when a work shift starts. The shift lasts 5 hours. What time does it end?",
+     "speak": "The clock shows when a work shift starts. The shift lasts five hours. What time does it end?",
+     "answer": {
+      "kind": "time",
+      "hours": 11,
+      "minutes": 30,
+      "mode": "clock"
+     },
+     "operands": {
+      "a": 390,
+      "b": 300,
+      "op": "+"
+     },
+     "id": "time-elapsed.visual:2962332773",
+     "seed": 2962332773,
+     "templateId": "time-elapsed.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743220000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000062-fixture",
+    "itemId": "time-elapsed.story.bus:3722869136",
+    "item": {
+     "skillId": "time-elapsed",
+     "format": "word",
+     "prompt": "You need to be at work at 10:30. The bus ride takes 1 hour 10 minutes. What time does the bus need to leave?",
+     "speak": "You need to be at work at ten thirty. The bus ride takes one hour ten minutes. What time does the bus need to leave?",
+     "answer": {
+      "kind": "time",
+      "hours": 9,
+      "minutes": 20,
+      "mode": "clock"
+     },
+     "operands": {
+      "a": 630,
+      "b": 70,
+      "op": "-"
+     },
+     "id": "time-elapsed.story.bus:3722869136",
+     "seed": 3722869136,
+     "templateId": "time-elapsed.story.bus"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743240000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000063-fixture",
+    "itemId": "time-elapsed.visual:298715160",
+    "item": {
+     "skillId": "time-elapsed",
+     "format": "visual",
+     "visual": {
+      "kind": "clock",
+      "hours": 5,
+      "minutes": 15
+     },
+     "prompt": "A bus leaves in the morning at the time on the clock. It arrives at 6:00 in the morning. How long is the trip?",
+     "speak": "A bus leaves in the morning at the time on the clock. It arrives at six o'clock in the morning. How long is the trip?",
+     "answer": {
+      "kind": "time",
+      "hours": 0,
+      "minutes": 45,
+      "mode": "duration"
+     },
+     "operands": {
+      "a": 360,
+      "b": 315,
+      "op": "-"
+     },
+     "id": "time-elapsed.visual:298715160",
+     "seed": 298715160,
+     "templateId": "time-elapsed.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743260000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000064-fixture",
+    "itemId": "sub-across-zeros.spotMistake:2770142751",
+    "item": {
+     "skillId": "sub-across-zeros",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 50,005 − 8,237. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker worked out fifty thousand five minus eight thousand two hundred thirty-seven. Each line is one step. Which line has a mistake? Line one. Start: fifty thousand five minus eight thousand two hundred thirty-seven. Line two. Take away the thousands: fifty thousand five minus eight thousand equals forty-two thousand five. Line three. Take away the hundreds: forty-two thousand five minus two hundred equals forty-one thousand eight hundred six. Line four. Take away the tens: forty-one thousand eight hundred six minus thirty equals forty-one thousand seven hundred seventy-six. Line five. Take away the ones: forty-one thousand seven hundred seventy-six minus seven equals forty-one thousand seven hundred sixty-nine. Line six. Answer: forty-one thousand seven hundred sixty-nine.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      },
+      {
+       "id": "line5",
+       "label": "Line 5",
+       "error": "unknown"
+      },
+      {
+       "id": "line6",
+       "label": "Line 6",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 50,005 − 8,237",
+       "2. Take away the thousands: 50,005 − 8,000 = 42,005",
+       "3. Take away the hundreds: 42,005 − 200 = 41,806",
+       "4. Take away the tens: 41,806 − 30 = 41,776",
+       "5. Take away the ones: 41,776 − 7 = 41,769",
+       "6. Answer: 41,769"
+      ]
+     },
+     "id": "sub-across-zeros.spotMistake:2770142751",
+     "seed": 2770142751,
+     "templateId": "sub-across-zeros.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743280000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000065-fixture",
+    "itemId": "sub-across-zeros.word:1156448538",
+    "item": {
+     "skillId": "sub-across-zeros",
+     "format": "word",
+     "prompt": "Your account had $7,028. You paid $4,969 for repairs. How much is left?",
+     "speak": "Your account had seven thousand twenty-eight dollars. You paid four thousand nine hundred sixty-nine dollars for repairs. How much is left?",
+     "answer": {
+      "kind": "number",
+      "value": 2059
+     },
+     "operands": {
+      "a": 7028,
+      "b": 4969,
+      "op": "-"
+     },
+     "id": "sub-across-zeros.word:1156448538",
+     "seed": 1156448538,
+     "templateId": "sub-across-zeros.word"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743300000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000066-fixture",
+    "itemId": "sub-across-zeros.symbolic:4203977423",
+    "item": {
+     "skillId": "sub-across-zeros",
+     "format": "symbolic",
+     "prompt": "4,405 − 3,048 = ?",
+     "speak": "What is four thousand four hundred five minus three thousand forty-eight?",
+     "answer": {
+      "kind": "number",
+      "value": 1357
+     },
+     "operands": {
+      "a": 4405,
+      "b": 3048,
+      "op": "-"
+     },
+     "id": "sub-across-zeros.symbolic:4203977423",
+     "seed": 4203977423,
+     "templateId": "sub-across-zeros.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743320000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000067-fixture",
+    "itemId": "sub-across-zeros.story.budget:653775749",
+    "item": {
+     "skillId": "sub-across-zeros",
+     "format": "word",
+     "prompt": "A department budgeted $90,207 for the year and has spent $20,018. How much is left?",
+     "speak": "A department budgeted ninety thousand two hundred seven dollars for the year and has spent twenty thousand eighteen dollars. How much is left?",
+     "answer": {
+      "kind": "number",
+      "value": 70189
+     },
+     "operands": {
+      "a": 90207,
+      "b": 20018,
+      "op": "-"
+     },
+     "id": "sub-across-zeros.story.budget:653775749",
+     "seed": 653775749,
+     "templateId": "sub-across-zeros.story.budget"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743340000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000068-fixture",
+    "itemId": "frac-of-amount.symbolic:1865331879",
+    "item": {
+     "skillId": "frac-of-amount",
+     "format": "symbolic",
+     "prompt": "What is 2/3 of 6?",
+     "speak": "What is two thirds of six?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v4"
+     },
+     "choices": [
+      {
+       "id": "v4",
+       "label": "4"
+      },
+      {
+       "id": "v2",
+       "label": "2",
+       "error": "concept"
+      },
+      {
+       "id": "v3",
+       "label": "3",
+       "error": "concept"
+      },
+      {
+       "id": "v5",
+       "label": "5",
+       "error": "unknown"
+      }
+     ],
+     "id": "frac-of-amount.symbolic:1865331879",
+     "seed": 1865331879,
+     "templateId": "frac-of-amount.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743360000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000069-fixture",
+    "itemId": "frac-of-amount.story.pay:3194228695",
+    "item": {
+     "skillId": "frac-of-amount",
+     "format": "word",
+     "prompt": "Rent takes 2/3 of a $585 paycheck. How many dollars is that?",
+     "speak": "Rent takes two thirds of a five hundred eighty-five dollars paycheck. How many dollars is that?",
+     "answer": {
+      "kind": "number",
+      "value": 390
+     },
+     "id": "frac-of-amount.story.pay:3194228695",
+     "seed": 3194228695,
+     "templateId": "frac-of-amount.story.pay"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743380000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000070-fixture",
+    "itemId": "frac-of-amount.visual:3220602015",
+    "item": {
+     "skillId": "frac-of-amount",
+     "format": "visual",
+     "prompt": "The whole bar stands for 32 gallons. How many gallons does the shaded part stand for?",
+     "speak": "The whole bar stands for thirty-two gallons. How many gallons does the shaded part stand for?",
+     "answer": {
+      "kind": "number",
+      "value": 16
+     },
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 4,
+      "shaded": 2
+     },
+     "id": "frac-of-amount.visual:3220602015",
+     "seed": 3220602015,
+     "templateId": "frac-of-amount.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743400000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000071-fixture",
+    "itemId": "frac-add-sub-like.symbolic:912564246",
+    "item": {
+     "skillId": "frac-add-sub-like",
+     "format": "symbolic",
+     "prompt": "What is 3/6 + 4/6?",
+     "speak": "What is three sixths plus four sixths?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f1-1-6"
+     },
+     "choices": [
+      {
+       "id": "f1-1-6",
+       "label": "1 1/6"
+      },
+      {
+       "id": "f0-7-12",
+       "label": "7/12",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f1-2-6",
+       "label": "1 2/6",
+       "error": "unknown"
+      },
+      {
+       "id": "f0-1-6",
+       "label": "1/6",
+       "error": "concept"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 3,
+       "den": 6
+      },
+      "b": {
+       "whole": 0,
+       "num": 4,
+       "den": 6
+      },
+      "op": "+"
+     },
+     "id": "frac-add-sub-like.symbolic:912564246",
+     "seed": 912564246,
+     "templateId": "frac-add-sub-like.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743420000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000072-fixture",
+    "itemId": "money-change.spotMistake:1904640051",
+    "item": {
+     "skillId": "money-change",
+     "format": "spotMistake",
+     "prompt": "A cashier counts up from the price to the $20.00 paid. Which line has a mistake?",
+     "speak": "A cashier counts up from the price to the twenty dollars paid. Which line has a mistake? Line one. Price: nine dollars and twenty-six cents. Line two. Add sixty-four cents to make ten dollars. Line three. Add ten dollars to make twenty dollars. Line four. Change: sixty-four cents plus ten dollars equals ten dollars and sixty-four cents.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Price: $9.26",
+       "2. Add $0.64 to make $10.00",
+       "3. Add $10.00 to make $20.00",
+       "4. Change: $0.64 + $10.00 = $10.64"
+      ]
+     },
+     "id": "money-change.spotMistake:1904640051",
+     "seed": 1904640051,
+     "templateId": "money-change.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743440000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000073-fixture",
+    "itemId": "money-change.visual:1582519507",
+    "item": {
+     "skillId": "money-change",
+     "format": "visual",
+     "prompt": "A work shirt costs $3.09. You pay with the money shown. How much change should you get?",
+     "speak": "A work shirt costs three dollars and nine cents. You pay with the money shown. How much change should you get?",
+     "visual": {
+      "kind": "money",
+      "bills": [
+       500
+      ],
+      "coins": []
+     },
+     "operands": {
+      "a": 500,
+      "b": 309,
+      "op": "-"
+     },
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v191"
+     },
+     "choices": [
+      {
+       "id": "v309",
+       "label": "$3.09",
+       "error": "concept"
+      },
+      {
+       "id": "v191",
+       "label": "$1.91"
+      },
+      {
+       "id": "v291",
+       "label": "$2.91",
+       "error": "regrouping"
+      },
+      {
+       "id": "v209",
+       "label": "$2.09",
+       "error": "regrouping"
+      }
+     ],
+     "id": "money-change.visual:1582519507",
+     "seed": 1582519507,
+     "templateId": "money-change.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743460000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000074-fixture",
+    "itemId": "money-change.story.pharmacy:2465840891",
+    "item": {
+     "skillId": "money-change",
+     "format": "word",
+     "prompt": "Your prescription costs $30.96. You pay with $50.00. How much change should you get back?",
+     "speak": "Your prescription costs thirty dollars and ninety-six cents. You pay with fifty dollars. How much change should you get back?",
+     "answer": {
+      "kind": "money",
+      "cents": 1904
+     },
+     "operands": {
+      "a": 5000,
+      "b": 3096,
+      "op": "-"
+     },
+     "id": "money-change.story.pharmacy:2465840891",
+     "seed": 2465840891,
+     "templateId": "money-change.story.pharmacy"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743480000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000075-fixture",
+    "itemId": "money-change.visual:833417853",
+    "item": {
+     "skillId": "money-change",
+     "format": "visual",
+     "prompt": "A work shirt costs $1.45. You pay with the money shown. How much change should you get?",
+     "speak": "A work shirt costs one dollar and forty-five cents. You pay with the money shown. How much change should you get?",
+     "visual": {
+      "kind": "money",
+      "bills": [
+       500
+      ],
+      "coins": []
+     },
+     "operands": {
+      "a": 500,
+      "b": 145,
+      "op": "-"
+     },
+     "answer": {
+      "kind": "money",
+      "cents": 355
+     },
+     "id": "money-change.visual:833417853",
+     "seed": 833417853,
+     "templateId": "money-change.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743500000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000076-fixture",
+    "itemId": "dec-add-sub.story.hours:2021224348",
+    "item": {
+     "skillId": "dec-add-sub",
+     "format": "word",
+     "prompt": "You worked 5.5 hours on Monday and 4.75 hours on Tuesday. How many hours did you work in all?",
+     "decOperands": {
+      "a": {
+       "units": 55,
+       "places": 1
+      },
+      "b": {
+       "units": 475,
+       "places": 2
+      },
+      "op": "+"
+     },
+     "speak": "You worked five point five hours on Monday and four point seven five hours on Tuesday. How many hours did you work in all?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d1025-2"
+     },
+     "choices": [
+      {
+       "id": "d530-0",
+       "label": "530",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "d75-2",
+       "label": "0.75",
+       "error": "concept"
+      },
+      {
+       "id": "d53-1",
+       "label": "5.3",
+       "error": "placeValue"
+      },
+      {
+       "id": "d1025-2",
+       "label": "10.25"
+      }
+     ],
+     "id": "dec-add-sub.story.hours:2021224348",
+     "seed": 2021224348,
+     "templateId": "dec-add-sub.story.hours"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743520000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000077-fixture",
+    "itemId": "dec-add-sub.symbolic:1607733793",
+    "item": {
+     "skillId": "dec-add-sub",
+     "format": "symbolic",
+     "prompt": "What is 12.1 + 40.2?",
+     "decOperands": {
+      "a": {
+       "units": 121,
+       "places": 1
+      },
+      "b": {
+       "units": 402,
+       "places": 1
+      },
+      "op": "+"
+     },
+     "speak": "What is twelve point one plus forty point two?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d523-1"
+     },
+     "choices": [
+      {
+       "id": "d523-0",
+       "label": "523",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "d524-1",
+       "label": "52.4",
+       "error": "unknown"
+      },
+      {
+       "id": "d281-1",
+       "label": "28.1",
+       "error": "concept"
+      },
+      {
+       "id": "d523-1",
+       "label": "52.3"
+      }
+     ],
+     "id": "dec-add-sub.symbolic:1607733793",
+     "seed": 1607733793,
+     "templateId": "dec-add-sub.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743540000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000078-fixture",
+    "itemId": "dec-add-sub.spotMistake:1836440529",
+    "item": {
+     "skillId": "dec-add-sub",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 15.71 + 21.1 one step at a time. Which line has a mistake?",
+     "speak": "A coworker worked out fifteen point seven one plus twenty-one point one one step at a time. Which line has a mistake? Line one. Start: fifteen point seven one plus twenty-one point one. Line two. Same number of decimal places: fifteen point seven one plus twenty-one point zero one. Line three. Add the whole numbers: fifteen plus twenty-one equals thirty-six. Line four. Add the decimal parts: zero point seven one plus zero point zero one equals zero point seven two. Line five. Total: thirty-six plus zero point seven two equals thirty-six point seven two.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      },
+      {
+       "id": "line5",
+       "label": "Line 5",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 15.71 + 21.1",
+       "2. Same number of decimal places: 15.71 + 21.01",
+       "3. Add the whole numbers: 15 + 21 = 36",
+       "4. Add the decimal parts: 0.71 + 0.01 = 0.72",
+       "5. Total: 36 + 0.72 = 36.72"
+      ]
+     },
+     "id": "dec-add-sub.spotMistake:1836440529",
+     "seed": 1836440529,
+     "templateId": "dec-add-sub.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743560000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000079-fixture",
+    "itemId": "dec-add-sub.symbolic:1640337369",
+    "item": {
+     "skillId": "dec-add-sub",
+     "format": "symbolic",
+     "prompt": "What is 11 − 2.87?",
+     "decOperands": {
+      "a": {
+       "units": 11,
+       "places": 0
+      },
+      "b": {
+       "units": 287,
+       "places": 2
+      },
+      "op": "-"
+     },
+     "speak": "What is eleven minus two point eight seven?",
+     "answer": {
+      "kind": "decimal",
+      "units": 813,
+      "places": 2
+     },
+     "id": "dec-add-sub.symbolic:1640337369",
+     "seed": 1640337369,
+     "templateId": "dec-add-sub.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743580000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000080-fixture",
+    "itemId": "frac-add-sub-like.visual:2868921075",
+    "item": {
+     "skillId": "frac-add-sub-like",
+     "format": "visual",
+     "prompt": "What is the shaded part of the bar + 1/8?",
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 8,
+      "shaded": 6
+     },
+     "speak": "What is the shaded part of the bar plus one eighth?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f0-7-8"
+     },
+     "choices": [
+      {
+       "id": "f0-7-8",
+       "label": "7/8"
+      },
+      {
+       "id": "f0-5-8",
+       "label": "5/8",
+       "error": "concept"
+      },
+      {
+       "id": "f0-7-16",
+       "label": "7/16",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f0-8-8",
+       "label": "8/8",
+       "error": "unknown"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 6,
+       "den": 8
+      },
+      "b": {
+       "whole": 0,
+       "num": 1,
+       "den": 8
+      },
+      "op": "+"
+     },
+     "id": "frac-add-sub-like.visual:2868921075",
+     "seed": 2868921075,
+     "templateId": "frac-add-sub-like.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743600000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000081-fixture",
+    "itemId": "frac-add-sub-like.story.pipe:2253108595",
+    "item": {
+     "skillId": "frac-add-sub-like",
+     "format": "word",
+     "prompt": "A pipe is 2/8 foot long. You cut off 1/8 foot. How many feet are left?",
+     "speak": "A pipe is two eighths of a foot long. You cut off one eighth of a foot. How many feet are left?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 1,
+       "den": 8
+      }
+     },
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 2,
+       "den": 8
+      },
+      "b": {
+       "whole": 0,
+       "num": 1,
+       "den": 8
+      },
+      "op": "-"
+     },
+     "id": "frac-add-sub-like.story.pipe:2253108595",
+     "seed": 2253108595,
+     "templateId": "frac-add-sub-like.story.pipe"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743620000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000082-fixture",
+    "itemId": "frac-add-sub-like.symbolic:3456060909",
+    "item": {
+     "skillId": "frac-add-sub-like",
+     "format": "symbolic",
+     "prompt": "What is 7/12 + 5/12?",
+     "speak": "What is seven twelfths plus five twelfths?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f1-0-1"
+     },
+     "choices": [
+      {
+       "id": "f2-0-1",
+       "label": "2",
+       "error": "unknown"
+      },
+      {
+       "id": "f0-12-24",
+       "label": "12/24",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f1-0-1",
+       "label": "1"
+      },
+      {
+       "id": "f0-2-12",
+       "label": "2/12",
+       "error": "concept"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 7,
+       "den": 12
+      },
+      "b": {
+       "whole": 0,
+       "num": 5,
+       "den": 12
+      },
+      "op": "+"
+     },
+     "id": "frac-add-sub-like.symbolic:3456060909",
+     "seed": 3456060909,
+     "templateId": "frac-add-sub-like.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743640000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000083-fixture",
+    "itemId": "frac-add-sub-unlike.symbolic:2784230991",
+    "item": {
+     "skillId": "frac-add-sub-unlike",
+     "format": "symbolic",
+     "prompt": "What is 1/4 + 7/12?",
+     "speak": "What is one fourth plus seven twelfths?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f0-5-6"
+     },
+     "choices": [
+      {
+       "id": "f0-8-12",
+       "label": "8/12",
+       "error": "concept"
+      },
+      {
+       "id": "f0-1-3",
+       "label": "1/3",
+       "error": "concept"
+      },
+      {
+       "id": "f0-8-16",
+       "label": "8/16",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f0-5-6",
+       "label": "5/6"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 1,
+       "den": 4
+      },
+      "b": {
+       "whole": 0,
+       "num": 7,
+       "den": 12
+      },
+      "op": "+"
+     },
+     "id": "frac-add-sub-unlike.symbolic:2784230991",
+     "seed": 2784230991,
+     "templateId": "frac-add-sub-unlike.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743660000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000084-fixture",
+    "itemId": "units-choose.visual:2659574612",
+    "item": {
+     "skillId": "units-choose",
+     "format": "visual",
+     "prompt": "A man steps on a bathroom scale. Which unit is the bathroom scale most likely showing?",
+     "speak": "A man steps on a bathroom scale. Which unit is the bathroom scale most likely showing?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "u-pounds"
+     },
+     "choices": [
+      {
+       "id": "u-pounds",
+       "label": "pounds"
+      },
+      {
+       "id": "u-ounces",
+       "label": "ounces",
+       "error": "concept"
+      },
+      {
+       "id": "u-feet",
+       "label": "feet",
+       "error": "concept"
+      },
+      {
+       "id": "u-tons",
+       "label": "tons",
+       "error": "concept"
+      }
+     ],
+     "visual": {
+      "kind": "gauge",
+      "label": "Bathroom scale",
+      "min": 0,
+      "max": 300,
+      "step": 10,
+      "labelEvery": 50,
+      "value": 140,
+      "unit": ""
+     },
+     "id": "units-choose.visual:2659574612",
+     "seed": 2659574612,
+     "templateId": "units-choose.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743680000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000085-fixture",
+    "itemId": "units-choose.story.shipping:2929892412",
+    "item": {
+     "skillId": "units-choose",
+     "format": "word",
+     "prompt": "You are shipping a box of dishes. Which unit makes the most sense for the weight of the box?",
+     "speak": "You are shipping a box of dishes. Which unit makes the most sense for the weight of the box?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "u-pounds"
+     },
+     "choices": [
+      {
+       "id": "u-pounds",
+       "label": "pounds"
+      },
+      {
+       "id": "u-inches",
+       "label": "inches",
+       "error": "concept"
+      },
+      {
+       "id": "u-tons",
+       "label": "tons",
+       "error": "concept"
+      },
+      {
+       "id": "u-cups",
+       "label": "cups",
+       "error": "concept"
+      }
+     ],
+     "id": "units-choose.story.shipping:2929892412",
+     "seed": 2929892412,
+     "templateId": "units-choose.story.shipping"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743700000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000086-fixture",
+    "itemId": "units-choose.symbolic:4191468553",
+    "item": {
+     "skillId": "units-choose",
+     "format": "symbolic",
+     "prompt": "Which unit makes the most sense for measuring the distance between two cities?",
+     "speak": "Which unit makes the most sense for measuring the distance between two cities?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "u-miles"
+     },
+     "choices": [
+      {
+       "id": "u-inches",
+       "label": "inches",
+       "error": "concept"
+      },
+      {
+       "id": "u-cups",
+       "label": "cups",
+       "error": "concept"
+      },
+      {
+       "id": "u-ounces",
+       "label": "ounces",
+       "error": "concept"
+      },
+      {
+       "id": "u-miles",
+       "label": "miles"
+      }
+     ],
+     "id": "units-choose.symbolic:4191468553",
+     "seed": 4191468553,
+     "templateId": "units-choose.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743720000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000087-fixture",
+    "itemId": "units-metric.spotMistake:3710376963",
+    "item": {
+     "skillId": "units-metric",
+     "format": "spotMistake",
+     "prompt": "Find the total of 1 liter 600 milliliters and 9 liters 250 milliliters in milliliters. Which line of the work has a mistake?",
+     "speak": "Find the total of one liter six hundred milliliters and nine liters two hundred fifty milliliters in milliliters. Which line of the work has a mistake? Line one. one liter six hundred milliliters equals one thousand milliliters plus six hundred milliliters equals one thousand six hundred milliliters. Line two. nine liters two hundred fifty milliliters equals nine thousand milliliters plus two hundred fifty milliliters equals nine thousand two hundred fifty milliliters. Line three. one thousand six hundred milliliters plus nine thousand two hundred fifty milliliters equals nine thousand eight hundred fifty milliliters.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. 1 liter 600 milliliters = 1,000 milliliters + 600 milliliters = 1,600 milliliters",
+       "2. 9 liters 250 milliliters = 9,000 milliliters + 250 milliliters = 9,250 milliliters",
+       "3. 1,600 milliliters + 9,250 milliliters = 9,850 milliliters"
+      ]
+     },
+     "id": "units-metric.spotMistake:3710376963",
+     "seed": 3710376963,
+     "templateId": "units-metric.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743740000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000088-fixture",
+    "itemId": "dec-compare.visual:2620921888",
+    "item": {
+     "skillId": "dec-compare",
+     "format": "visual",
+     "prompt": "The number line goes from 2.5 to 2.6 in equal steps. What number is the arrow pointing to?",
+     "visual": {
+      "kind": "decimalLine",
+      "min": {
+       "units": 25,
+       "places": 1
+      },
+      "max": {
+       "units": 26,
+       "places": 1
+      },
+      "ticks": 10,
+      "mark": 1
+     },
+     "speak": "The number line goes from two point five to two point six in equal steps. What number is the arrow pointing to?",
+     "answer": {
+      "kind": "decimal",
+      "units": 251,
+      "places": 2
+     },
+     "id": "dec-compare.visual:2620921888",
+     "seed": 2620921888,
+     "templateId": "dec-compare.visual"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743760000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000089-fixture",
+    "itemId": "dec-compare.story.deli:322368671",
+    "item": {
+     "skillId": "dec-compare",
+     "format": "word",
+     "prompt": "Packs of sliced ham at the deli weigh 0.51, 0.77, 0.8 and 0.71 pound. Which pack is the heaviest?",
+     "speak": "Packs of sliced ham at the deli weigh zero point five one, zero point seven seven, zero point eight and zero point seven one pound. Which pack is the heaviest?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d8-1"
+     },
+     "choices": [
+      {
+       "id": "d51-2",
+       "label": "0.51 pound",
+       "error": "concept"
+      },
+      {
+       "id": "d77-2",
+       "label": "0.77 pound",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "d8-1",
+       "label": "0.8 pound"
+      },
+      {
+       "id": "d71-2",
+       "label": "0.71 pound",
+       "error": "concept"
+      }
+     ],
+     "id": "dec-compare.story.deli:322368671",
+     "seed": 322368671,
+     "templateId": "dec-compare.story.deli"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743780000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000090-fixture",
+    "itemId": "dec-compare.symbolic:1056188114",
+    "item": {
+     "skillId": "dec-compare",
+     "format": "symbolic",
+     "prompt": "Which is greater: 0.59 or 0.6?",
+     "speak": "Which is greater: zero point five nine or zero point six?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "second"
+     },
+     "choices": [
+      {
+       "id": "equal",
+       "label": "They are equal",
+       "error": "concept"
+      },
+      {
+       "id": "first",
+       "label": "0.59",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "second",
+       "label": "0.6"
+      }
+     ],
+     "id": "dec-compare.symbolic:1056188114",
+     "seed": 1056188114,
+     "templateId": "dec-compare.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743800000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000091-fixture",
+    "itemId": "dec-round.symbolic:19413934",
+    "item": {
+     "skillId": "dec-round",
+     "format": "symbolic",
+     "prompt": "Round 10.09 to the nearest whole number.",
+     "speak": "Round ten point zero nine to the nearest whole number.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d10-0"
+     },
+     "choices": [
+      {
+       "id": "d101-1",
+       "label": "10.1",
+       "error": "placeValue"
+      },
+      {
+       "id": "d9-0",
+       "label": "9",
+       "error": "unknown"
+      },
+      {
+       "id": "d11-0",
+       "label": "11",
+       "error": "concept"
+      },
+      {
+       "id": "d10-0",
+       "label": "10"
+      }
+     ],
+     "id": "dec-round.symbolic:19413934",
+     "seed": 19413934,
+     "templateId": "dec-round.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743820000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000092-fixture",
+    "itemId": "frac-add-sub-unlike.spotMistake:1408482261",
+    "item": {
+     "skillId": "frac-add-sub-unlike",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 11/12 − 1/2 one step at a time. Which line has a mistake?",
+     "speak": "A coworker worked out eleven twelfths minus one half one step at a time. Which line has a mistake? Line one. Start: eleven twelfths minus one half. Line two. Rewrite with bottom number twelve: eleven twelfths minus six twelfths. Line three. Subtract the tops: four twelfths. Line four. Simplest form: one third.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line3"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 11/12 − 1/2",
+       "2. Rewrite with bottom number 12: 11/12 − 6/12",
+       "3. Subtract the tops: 4/12",
+       "4. Simplest form: 1/3"
+      ]
+     },
+     "id": "frac-add-sub-unlike.spotMistake:1408482261",
+     "seed": 1408482261,
+     "templateId": "frac-add-sub-unlike.spotMistake"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743840000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000093-fixture",
+    "itemId": "frac-add-sub-unlike.story.tank:1033301841",
+    "item": {
+     "skillId": "frac-add-sub-unlike",
+     "format": "word",
+     "prompt": "A tank was 3/4 full. After a long drive it was 7/10 full. What fraction of a tank was used?",
+     "speak": "A tank was three fourths full. After a long drive it was seven tenths full. What fraction of a tank was used?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 1,
+       "den": 20
+      }
+     },
+     "fracOperands": {
+      "a": {
+       "whole": 0,
+       "num": 3,
+       "den": 4
+      },
+      "b": {
+       "whole": 0,
+       "num": 7,
+       "den": 10
+      },
+      "op": "-"
+     },
+     "id": "frac-add-sub-unlike.story.tank:1033301841",
+     "seed": 1033301841,
+     "templateId": "frac-add-sub-unlike.story.tank"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743860000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000094-fixture",
+    "itemId": "frac-mixed-improper.visual:2750126362",
+    "item": {
+     "skillId": "frac-mixed-improper",
+     "format": "visual",
+     "prompt": "Each bar is 1 whole. Write the shaded amount as an improper fraction.",
+     "visual": {
+      "kind": "fractionBar",
+      "parts": 5,
+      "shaded": 12,
+      "bars": 3
+     },
+     "speak": "Each bar is one whole. Write the shaded amount as an improper fraction.",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 12,
+       "den": 5
+      },
+      "form": "improper"
+     },
+     "id": "frac-mixed-improper.visual:2750126362",
+     "seed": 2750126362,
+     "templateId": "frac-mixed-improper.visual"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796743880000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000095-fixture",
+    "itemId": "frac-mixed-improper.symbolic:1128284749",
+    "item": {
+     "skillId": "frac-mixed-improper",
+     "format": "symbolic",
+     "prompt": "Write 5 7/10 as an improper fraction.",
+     "speak": "Write five and seven tenths as an improper fraction.",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 57,
+       "den": 10
+      },
+      "form": "improper"
+     },
+     "id": "frac-mixed-improper.symbolic:1128284749",
+     "seed": 1128284749,
+     "templateId": "frac-mixed-improper.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743900000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000096-fixture",
+    "itemId": "units-metric.story.shipping:685304273",
+    "item": {
+     "skillId": "units-metric",
+     "format": "word",
+     "prompt": "A box of tools weighs 14,000 grams. What is its weight in kilograms?",
+     "fracOperands": {
+      "a": {
+       "whole": 14000,
+       "num": 0,
+       "den": 1
+      },
+      "b": {
+       "whole": 1000,
+       "num": 0,
+       "den": 1
+      },
+      "op": "÷"
+     },
+     "speak": "A box of tools weighs fourteen thousand grams. What is its weight in kilograms?",
+     "answer": {
+      "kind": "number",
+      "value": 14
+     },
+     "id": "units-metric.story.shipping:685304273",
+     "seed": 685304273,
+     "templateId": "units-metric.story.shipping"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743920000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000097-fixture",
+    "itemId": "units-metric.symbolic:1498757999",
+    "item": {
+     "skillId": "units-metric",
+     "format": "symbolic",
+     "prompt": "Change 6 meters to millimeters.",
+     "speak": "Change six meters to millimeters.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v6000"
+     },
+     "choices": [
+      {
+       "id": "v6000",
+       "label": "6,000"
+      },
+      {
+       "id": "v600",
+       "label": "600",
+       "error": "placeValue"
+      },
+      {
+       "id": "v60000",
+       "label": "60,000",
+       "error": "placeValue"
+      },
+      {
+       "id": "v60",
+       "label": "60",
+       "error": "placeValue"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 6,
+       "num": 0,
+       "den": 1
+      },
+      "b": {
+       "whole": 1000,
+       "num": 0,
+       "den": 1
+      },
+      "op": "×"
+     },
+     "id": "units-metric.symbolic:1498757999",
+     "seed": 1498757999,
+     "templateId": "units-metric.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743940000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000098-fixture",
+    "itemId": "units-metric.story.route:3699429212",
+    "item": {
+     "skillId": "units-metric",
+     "format": "word",
+     "prompt": "A delivery route is 6,000 meters long. How many kilometers is that?",
+     "fracOperands": {
+      "a": {
+       "whole": 6000,
+       "num": 0,
+       "den": 1
+      },
+      "b": {
+       "whole": 1000,
+       "num": 0,
+       "den": 1
+      },
+      "op": "÷"
+     },
+     "speak": "A delivery route is six thousand meters long. How many kilometers is that?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "v6"
+     },
+     "choices": [
+      {
+       "id": "v6",
+       "label": "6"
+      },
+      {
+       "id": "v60",
+       "label": "60",
+       "error": "placeValue"
+      },
+      {
+       "id": "v600",
+       "label": "600",
+       "error": "placeValue"
+      },
+      {
+       "id": "v6000000",
+       "label": "6,000,000",
+       "error": "unitConversion"
+      }
+     ],
+     "id": "units-metric.story.route:3699429212",
+     "seed": 3699429212,
+     "templateId": "units-metric.story.route"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743960000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000099-fixture",
+    "itemId": "read-scale-gauge.symbolic:699843688",
+    "item": {
+     "skillId": "read-scale-gauge",
+     "format": "symbolic",
+     "prompt": "A gas gauge has 4 equal parts from E, for empty, to F, for full. The needle is 1 mark above E. What fraction of a tank is left?",
+     "speak": "A gas gauge has four equal parts from E, for empty, to F, for full. The needle is one mark above E. What fraction of a tank is left?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 1,
+       "den": 4
+      }
+     },
+     "id": "read-scale-gauge.symbolic:699843688",
+     "seed": 699843688,
+     "templateId": "read-scale-gauge.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796743980000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000100-fixture",
+    "itemId": "dec-round.spotMistake:889250669",
+    "item": {
+     "skillId": "dec-round",
+     "format": "spotMistake",
+     "prompt": "A coworker rounded 79.57 to the nearest tenth. Each line is one step. Which line has a mistake?",
+     "speak": "A coworker rounded seventy-nine point five seven to the nearest tenth. Each line is one step. Which line has a mistake? Line one. The tenths digit is five. Line two. The digit to its right is seven. Line three. seven is five or more, so round up. Line four. The answer is seventy-nine point five.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line4"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. The tenths digit is 5.",
+       "2. The digit to its right is 7.",
+       "3. 7 is 5 or more, so round up.",
+       "4. The answer is 79.5."
+      ]
+     },
+     "id": "dec-round.spotMistake:889250669",
+     "seed": 889250669,
+     "templateId": "dec-round.spotMistake"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744000000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000101-fixture",
+    "itemId": "dec-round.story.trip:275015935",
+    "item": {
+     "skillId": "dec-round",
+     "format": "word",
+     "prompt": "Your trip meter shows 150.85 miles for a work errand. Your mileage log uses the nearest whole mile. What number do you write in the log?",
+     "speak": "Your trip meter shows one hundred fifty point eight five miles for a work errand. Your mileage log uses the nearest whole mile. What number do you write in the log?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d151-0"
+     },
+     "choices": [
+      {
+       "id": "d151-0",
+       "label": "151"
+      },
+      {
+       "id": "d150-0",
+       "label": "150",
+       "error": "concept"
+      },
+      {
+       "id": "d152-0",
+       "label": "152",
+       "error": "unknown"
+      },
+      {
+       "id": "d1509-1",
+       "label": "150.9",
+       "error": "placeValue"
+      }
+     ],
+     "id": "dec-round.story.trip:275015935",
+     "seed": 275015935,
+     "templateId": "dec-round.story.trip"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744020000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000102-fixture",
+    "itemId": "dec-multiply.spotMistake:2214584457",
+    "item": {
+     "skillId": "dec-multiply",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 17.5 × 9 one step at a time. Which line has a mistake?",
+     "speak": "A coworker worked out seventeen point five times nine one step at a time. Which line has a mistake? Line one. Start: seventeen point five times nine. Line two. Multiply without the points: one hundred seventy-five times nine equals one thousand five hundred eighty. Line three. Count the decimal places: one plus zero equals one. Line four. Put the point one place from the right: one hundred fifty-eight point zero.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line2"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4",
+       "error": "unknown"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 17.5 × 9",
+       "2. Multiply without the points: 175 × 9 = 1,580",
+       "3. Count the decimal places: 1 + 0 = 1",
+       "4. Put the point 1 place from the right: 158.0"
+      ]
+     },
+     "id": "dec-multiply.spotMistake:2214584457",
+     "seed": 2214584457,
+     "templateId": "dec-multiply.spotMistake"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744040000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000103-fixture",
+    "itemId": "dec-multiply.symbolic:410099764",
+    "item": {
+     "skillId": "dec-multiply",
+     "format": "symbolic",
+     "prompt": "What is 14.4 × 9?",
+     "decOperands": {
+      "a": {
+       "units": 144,
+       "places": 1
+      },
+      "b": {
+       "units": 9,
+       "places": 0
+      },
+      "op": "×"
+     },
+     "speak": "What is fourteen point four times nine?",
+     "answer": {
+      "kind": "decimal",
+      "units": 1296,
+      "places": 1
+     },
+     "id": "dec-multiply.symbolic:410099764",
+     "seed": 410099764,
+     "templateId": "dec-multiply.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744060000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000104-fixture",
+    "itemId": "frac-mixed-improper.story.broth:678314348",
+    "item": {
+     "skillId": "frac-mixed-improper",
+     "format": "word",
+     "prompt": "A soup recipe calls for 19/5 cups of broth. Write that amount as a mixed number.",
+     "speak": "A soup recipe calls for nineteen fifths cups of broth. Write that amount as a mixed number.",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 3,
+       "num": 4,
+       "den": 5
+      },
+      "form": "mixed"
+     },
+     "id": "frac-mixed-improper.story.broth:678314348",
+     "seed": 678314348,
+     "templateId": "frac-mixed-improper.story.broth"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744080000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000105-fixture",
+    "itemId": "frac-mixed-improper.symbolic:1624329939",
+    "item": {
+     "skillId": "frac-mixed-improper",
+     "format": "symbolic",
+     "prompt": "Write 7/2 as a mixed number.",
+     "speak": "Write seven halves as a mixed number.",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 3,
+       "num": 1,
+       "den": 2
+      },
+      "form": "mixed"
+     },
+     "id": "frac-mixed-improper.symbolic:1624329939",
+     "seed": 1624329939,
+     "templateId": "frac-mixed-improper.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744100000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000106-fixture",
+    "itemId": "frac-add-sub-mixed.spotMistake:3203817806",
+    "item": {
+     "skillId": "frac-add-sub-mixed",
+     "format": "spotMistake",
+     "prompt": "A coworker worked out 9 1/2 + 9 2/3 one step at a time. Which line has a mistake?",
+     "speak": "A coworker worked out nine and a half plus nine and two thirds one step at a time. Which line has a mistake? Line one. Start: nine and a half plus nine and two thirds. Line two. Rewrite: nine and three sixths plus nine and four sixths. Line three. Add wholes and fractions: eighteen and seven sixths. Line four. Simplest form: twenty and one sixth.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line4"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 9 1/2 + 9 2/3",
+       "2. Rewrite: 9 3/6 + 9 4/6",
+       "3. Add wholes and fractions: 18 7/6",
+       "4. Simplest form: 20 1/6"
+      ]
+     },
+     "id": "frac-add-sub-mixed.spotMistake:3203817806",
+     "seed": 3203817806,
+     "templateId": "frac-add-sub-mixed.spotMistake"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744120000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000107-fixture",
+    "itemId": "frac-add-sub-mixed.symbolic:3391158610",
+    "item": {
+     "skillId": "frac-add-sub-mixed",
+     "format": "symbolic",
+     "prompt": "What is 1 7/8 + 2 3/4?",
+     "speak": "What is one and seven eighths plus two and three fourths?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 4,
+       "num": 5,
+       "den": 8
+      }
+     },
+     "fracOperands": {
+      "a": {
+       "whole": 1,
+       "num": 7,
+       "den": 8
+      },
+      "b": {
+       "whole": 2,
+       "num": 3,
+       "den": 4
+      },
+      "op": "+"
+     },
+     "id": "frac-add-sub-mixed.symbolic:3391158610",
+     "seed": 3391158610,
+     "templateId": "frac-add-sub-mixed.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744140000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000108-fixture",
+    "itemId": "read-scale-gauge.story.gas:2491988012",
+    "item": {
+     "skillId": "read-scale-gauge",
+     "format": "word",
+     "prompt": "A truck's gas gauge has 8 equal parts from E, for empty, to F, for full. The needle is 6 marks below F. What fraction of a tank is left?",
+     "speak": "A truck's gas gauge has eight equal parts from E, for empty, to F, for full. The needle is six marks below F. What fraction of a tank is left?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 1,
+       "den": 4
+      }
+     },
+     "id": "read-scale-gauge.story.gas:2491988012",
+     "seed": 2491988012,
+     "templateId": "read-scale-gauge.story.gas"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744160000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000109-fixture",
+    "itemId": "read-scale-gauge.visual:3259389956",
+    "item": {
+     "skillId": "read-scale-gauge",
+     "format": "visual",
+     "prompt": "The gas gauge goes from E, for empty, to F, for full. What fraction of a tank of gas is left?",
+     "visual": {
+      "kind": "gauge",
+      "label": "Gas gauge",
+      "min": 0,
+      "max": 1,
+      "step": 0.125,
+      "labelEvery": 0.5,
+      "value": 0.375,
+      "unit": "tank"
+     },
+     "speak": "The gas gauge goes from E, for empty, to F, for full. What fraction of a tank of gas is left?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 0,
+       "num": 3,
+       "den": 8
+      }
+     },
+     "id": "read-scale-gauge.visual:3259389956",
+     "seed": 3259389956,
+     "templateId": "read-scale-gauge.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744180000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000110-fixture",
+    "itemId": "read-scale-gauge.symbolic:1512218515",
+    "item": {
+     "skillId": "read-scale-gauge",
+     "format": "symbolic",
+     "prompt": "A measuring cup is marked every 1/4 cup. The water is 7 marks above the bottom. How many cups of water is that?",
+     "speak": "A measuring cup is marked every one fourth of a cup. The water is seven marks above the bottom. How many cups of water is that?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 1,
+       "num": 3,
+       "den": 4
+      }
+     },
+     "id": "read-scale-gauge.symbolic:1512218515",
+     "seed": 1512218515,
+     "templateId": "read-scale-gauge.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744200000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000111-fixture",
+    "itemId": "frac-add-sub-mixed.story.paint:4192277475",
+    "item": {
+     "skillId": "frac-add-sub-mixed",
+     "format": "word",
+     "prompt": "You had 6 2/3 gallons of paint and used 4 2/3 gallons. How many gallons are left?",
+     "speak": "You had six and two thirds gallons of paint and used four and two thirds gallons. How many gallons are left?",
+     "answer": {
+      "kind": "fraction",
+      "value": {
+       "whole": 2,
+       "num": 0,
+       "den": 1
+      }
+     },
+     "fracOperands": {
+      "a": {
+       "whole": 6,
+       "num": 2,
+       "den": 3
+      },
+      "b": {
+       "whole": 4,
+       "num": 2,
+       "den": 3
+      },
+      "op": "-"
+     },
+     "id": "frac-add-sub-mixed.story.paint:4192277475",
+     "seed": 4192277475,
+     "templateId": "frac-add-sub-mixed.story.paint"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744220000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000112-fixture",
+    "itemId": "frac-add-sub-mixed.symbolic:1641467633",
+    "item": {
+     "skillId": "frac-add-sub-mixed",
+     "format": "symbolic",
+     "prompt": "What is 7 5/12 − 5 1/4?",
+     "speak": "What is seven and five twelfths minus five and one fourth?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "f2-1-6"
+     },
+     "choices": [
+      {
+       "id": "f2-1-6",
+       "label": "2 1/6"
+      },
+      {
+       "id": "f2-2-6",
+       "label": "2 2/6",
+       "error": "unknown"
+      },
+      {
+       "id": "f2-1-2",
+       "label": "2 1/2",
+       "error": "wholeNumberThinking"
+      },
+      {
+       "id": "f12-2-3",
+       "label": "12 2/3",
+       "error": "concept"
+      }
+     ],
+     "fracOperands": {
+      "a": {
+       "whole": 7,
+       "num": 5,
+       "den": 12
+      },
+      "b": {
+       "whole": 5,
+       "num": 1,
+       "den": 4
+      },
+      "op": "-"
+     },
+     "id": "frac-add-sub-mixed.symbolic:1641467633",
+     "seed": 1641467633,
+     "templateId": "frac-add-sub-mixed.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744240000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000113-fixture",
+    "itemId": "dec-multiply.story.gas:4293965280",
+    "item": {
+     "skillId": "dec-multiply",
+     "format": "word",
+     "prompt": "Gas costs $4.09 a gallon. You pump 11 gallons. How much do you pay?",
+     "decOperands": {
+      "a": {
+       "units": 409,
+       "places": 2
+      },
+      "b": {
+       "units": 11,
+       "places": 0
+      },
+      "op": "×"
+     },
+     "speak": "Gas costs four dollars and nine cents a gallon. You pump eleven gallons. How much do you pay?",
+     "answer": {
+      "kind": "money",
+      "cents": 4499
+     },
+     "id": "dec-multiply.story.gas:4293965280",
+     "seed": 4293965280,
+     "templateId": "dec-multiply.story.gas"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744260000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000114-fixture",
+    "itemId": "pct-of-number.visual:4275983087",
+    "item": {
+     "skillId": "pct-of-number",
+     "format": "visual",
+     "prompt": "The top bar shows percents. The bottom bar shows $344.00, split the same way. What is 75% of $344.00?",
+     "visual": {
+      "kind": "percentBar",
+      "parts": 4,
+      "shaded": 3,
+      "total": 344,
+      "money": true
+     },
+     "ratioPctOperands": {
+      "kind": "pctOf",
+      "p": {
+       "units": 75,
+       "places": 0
+      },
+      "whole": {
+       "units": 34400,
+       "places": 2
+      }
+     },
+     "speak": "The top bar shows percents. The bottom bar shows three hundred forty-four dollars, split the same way. What is seventy-five percent of three hundred forty-four dollars?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d258-0"
+     },
+     "choices": [
+      {
+       "id": "d258-1",
+       "label": "$25.80",
+       "error": "placeValue"
+      },
+      {
+       "id": "d419-0",
+       "label": "$419.00",
+       "error": "concept"
+      },
+      {
+       "id": "d2580-0",
+       "label": "$2,580.00",
+       "error": "placeValue"
+      },
+      {
+       "id": "d258-0",
+       "label": "$258.00"
+      }
+     ],
+     "id": "pct-of-number.visual:4275983087",
+     "seed": 4275983087,
+     "templateId": "pct-of-number.visual"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744280000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000115-fixture",
+    "itemId": "pct-of-number.story.rent:2030936853",
+    "item": {
+     "skillId": "pct-of-number",
+     "format": "word",
+     "prompt": "Your rent is $1,900.00 a month. Your roommate pays 60% of it. How much does your roommate pay?",
+     "ratioPctOperands": {
+      "kind": "pctOf",
+      "p": {
+       "units": 60,
+       "places": 0
+      },
+      "whole": {
+       "units": 190000,
+       "places": 2
+      }
+     },
+     "speak": "Your rent is one thousand nine hundred dollars a month. Your roommate pays sixty percent of it. How much does your roommate pay?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d1140-0"
+     },
+     "choices": [
+      {
+       "id": "d60-0",
+       "label": "$60.00",
+       "error": "concept"
+      },
+      {
+       "id": "d1140-0",
+       "label": "$1,140.00"
+      },
+      {
+       "id": "d114-0",
+       "label": "$114.00",
+       "error": "placeValue"
+      },
+      {
+       "id": "d1960-0",
+       "label": "$1,960.00",
+       "error": "concept"
+      }
+     ],
+     "id": "pct-of-number.story.rent:2030936853",
+     "seed": 2030936853,
+     "templateId": "pct-of-number.story.rent"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744300000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000116-fixture",
+    "itemId": "pct-of-number.symbolic:1878772299",
+    "item": {
+     "skillId": "pct-of-number",
+     "format": "symbolic",
+     "prompt": "What is 25% of $185.00?",
+     "ratioPctOperands": {
+      "kind": "pctOf",
+      "p": {
+       "units": 25,
+       "places": 0
+      },
+      "whole": {
+       "units": 18500,
+       "places": 2
+      }
+     },
+     "speak": "What is twenty-five percent of one hundred eighty-five dollars?",
+     "answer": {
+      "kind": "money",
+      "cents": 4625
+     },
+     "id": "pct-of-number.symbolic:1878772299",
+     "seed": 1878772299,
+     "templateId": "pct-of-number.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744320000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000117-fixture",
+    "itemId": "pct-convert.symbolic:1241307306",
+    "item": {
+     "skillId": "pct-convert",
+     "format": "symbolic",
+     "prompt": "Write 7% as a decimal.",
+     "ratioPctOperands": {
+      "kind": "toDec",
+      "p": {
+       "units": 7,
+       "places": 0
+      }
+     },
+     "speak": "Write seven percent as a decimal.",
+     "answer": {
+      "kind": "decimal",
+      "units": 7,
+      "places": 2
+     },
+     "id": "pct-convert.symbolic:1241307306",
+     "seed": 1241307306,
+     "templateId": "pct-convert.symbolic"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744340000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000118-fixture",
+    "itemId": "pct-convert.spotMistake:3288156387",
+    "item": {
+     "skillId": "pct-convert",
+     "format": "spotMistake",
+     "prompt": "A coworker wrote 20% as a decimal and as a fraction. Which line has a mistake?",
+     "speak": "A coworker wrote twenty percent as a decimal and as a fraction. Which line has a mistake? Line one. Start: twenty percent. Line two. Per hundred: twenty percent equals twenty hundredths. Line three. As a decimal: twenty hundredths equals zero point two. Line four. In lowest terms: twenty hundredths equals one fourth.",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "line4"
+     },
+     "choices": [
+      {
+       "id": "line1",
+       "label": "Line 1",
+       "error": "unknown"
+      },
+      {
+       "id": "line2",
+       "label": "Line 2",
+       "error": "unknown"
+      },
+      {
+       "id": "line3",
+       "label": "Line 3",
+       "error": "unknown"
+      },
+      {
+       "id": "line4",
+       "label": "Line 4"
+      }
+     ],
+     "visual": {
+      "kind": "worked",
+      "lines": [
+       "1. Start: 20%",
+       "2. Per hundred: 20% = 20/100",
+       "3. As a decimal: 20/100 = 0.2",
+       "4. In lowest terms: 20/100 = 1/4"
+      ]
+     },
+     "id": "pct-convert.spotMistake:3288156387",
+     "seed": 3288156387,
+     "templateId": "pct-convert.spotMistake"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744360000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000119-fixture",
+    "itemId": "pct-convert.story.rate:2691297201",
+    "item": {
+     "skillId": "pct-convert",
+     "format": "word",
+     "prompt": "Sales tax is 7%. A spreadsheet at work needs the tax rate as a decimal. What decimal do you type?",
+     "ratioPctOperands": {
+      "kind": "toDec",
+      "p": {
+       "units": 7,
+       "places": 0
+      }
+     },
+     "speak": "Sales tax is seven percent. A spreadsheet at work needs the tax rate as a decimal. What decimal do you type?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d7-2"
+     },
+     "choices": [
+      {
+       "id": "d7-0",
+       "label": "7",
+       "error": "placeValue"
+      },
+      {
+       "id": "d7-2",
+       "label": "0.07"
+      },
+      {
+       "id": "d7-3",
+       "label": "0.007",
+       "error": "placeValue"
+      },
+      {
+       "id": "d7-1",
+       "label": "0.7",
+       "error": "placeValue"
+      }
+     ],
+     "id": "pct-convert.story.rate:2691297201",
+     "seed": 2691297201,
+     "templateId": "pct-convert.story.rate"
+    },
+    "given": "wrong",
+    "idk": false,
+    "correct": false,
+    "ms": 4000,
+    "at": 1796744380000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000120-fixture",
+    "itemId": "pct-meaning.story.benchmark:1809272980",
+    "item": {
+     "skillId": "pct-meaning",
+     "format": "word",
+     "prompt": "You have paid off half of your car loan. What percent of the loan have you paid off?",
+     "ratioPctOperands": {
+      "kind": "benchmark",
+      "pct": 50
+     },
+     "speak": "You have paid off half of your car loan. What percent of the loan have you paid off?",
+     "answer": {
+      "kind": "decimal",
+      "units": 50,
+      "places": 0,
+      "percent": true
+     },
+     "id": "pct-meaning.story.benchmark:1809272980",
+     "seed": 1809272980,
+     "templateId": "pct-meaning.story.benchmark"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744400000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000121-fixture",
+    "itemId": "pct-meaning.symbolic:2561985284",
+    "item": {
+     "skillId": "pct-meaning",
+     "format": "symbolic",
+     "prompt": "What does 39% mean?",
+     "speak": "What does thirty-nine percent mean?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "per100"
+     },
+     "choices": [
+      {
+       "id": "per1000",
+       "label": "39 out of every 1,000",
+       "error": "placeValue"
+      },
+      {
+       "id": "per100",
+       "label": "39 out of every 100"
+      },
+      {
+       "id": "hundredIn",
+       "label": "100 out of every 39",
+       "error": "concept"
+      },
+      {
+       "id": "oneIn",
+       "label": "1 out of every 39",
+       "error": "concept"
+      }
+     ],
+     "id": "pct-meaning.symbolic:2561985284",
+     "seed": 2561985284,
+     "templateId": "pct-meaning.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744420000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000122-fixture",
+    "itemId": "pct-meaning.visual:466581760",
+    "item": {
+     "skillId": "pct-meaning",
+     "format": "visual",
+     "prompt": "The grid is split into 100 equal squares. What percent of the grid is shaded?",
+     "visual": {
+      "kind": "grid100",
+      "shaded": 52
+     },
+     "ratioPctOperands": {
+      "kind": "shaded",
+      "parts": 100,
+      "shaded": 52
+     },
+     "speak": "The grid is split into one hundred equal squares. What percent of the grid is shaded?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "d52-0"
+     },
+     "choices": [
+      {
+       "id": "d48-0",
+       "label": "48%",
+       "error": "concept"
+      },
+      {
+       "id": "d52-0",
+       "label": "52%"
+      },
+      {
+       "id": "d52-1",
+       "label": "5.2%",
+       "error": "placeValue"
+      },
+      {
+       "id": "d52-2",
+       "label": "0.52%",
+       "error": "placeValue"
+      }
+     ],
+     "id": "pct-meaning.visual:466581760",
+     "seed": 466581760,
+     "templateId": "pct-meaning.visual"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744440000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000123-fixture",
+    "itemId": "pct-meaning.symbolic:1091768952",
+    "item": {
+     "skillId": "pct-meaning",
+     "format": "symbolic",
+     "prompt": "What does 92% mean?",
+     "speak": "What does ninety-two percent mean?",
+     "answer": {
+      "kind": "choice",
+      "choiceId": "per100"
+     },
+     "choices": [
+      {
+       "id": "per1000",
+       "label": "92 out of every 1,000",
+       "error": "placeValue"
+      },
+      {
+       "id": "oneIn",
+       "label": "1 out of every 92",
+       "error": "concept"
+      },
+      {
+       "id": "per100",
+       "label": "92 out of every 100"
+      },
+      {
+       "id": "hundredIn",
+       "label": "100 out of every 92",
+       "error": "concept"
+      }
+     ],
+     "id": "pct-meaning.symbolic:1091768952",
+     "seed": 1091768952,
+     "templateId": "pct-meaning.symbolic"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744460000,
+    "sessionId": "s1",
+    "context": "diagnostic"
+   },
+   {
+    "id": "r0000124-fixture",
+    "itemId": "add-multidigit.story.stock.3x3:2252129051",
+    "item": {
+     "skillId": "add-multidigit",
+     "format": "word",
+     "prompt": "A warehouse had 482 units on hand. A new shipment brought in 741 units. How many units does it have now?",
+     "speak": "A warehouse had four hundred eighty-two units on hand. A new shipment brought in seven hundred forty-one units. How many units does it have now?",
+     "answer": {
+      "kind": "number",
+      "value": 1223
+     },
+     "rungId": "3x3",
+     "operands": {
+      "a": 482,
+      "b": 741,
+      "op": "+"
+     },
+     "id": "add-multidigit.story.stock.3x3:2252129051",
+     "seed": 2252129051,
+     "templateId": "add-multidigit.story.stock.3x3"
+    },
+    "given": "right",
+    "idk": false,
+    "correct": true,
+    "ms": 4000,
+    "at": 1796744480000,
+    "sessionId": "s1",
+    "context": "spotCheck"
+   }
+  ]
+ },
+ "expectedStatuses": {
+  "pct-change": "untested",
+  "pct-applications": "untested",
+  "pct-find": "untested",
+  "pct-of-number": "notYet",
+  "unit-rate": "untested",
+  "pct-convert": "notYet",
+  "frac-divide": "untested",
+  "dec-divide": "untested",
+  "frac-add-sub-mixed": "mastered",
+  "proportion": "mastered",
+  "dec-frac-convert": "untested",
+  "read-ruler": "untested",
+  "frac-multiply": "untested",
+  "pct-meaning": "mastered",
+  "dec-multiply": "notYet",
+  "dec-add-sub": "mastered",
+  "dec-round": "notYet",
+  "dec-compare": "notYet",
+  "frac-add-sub-unlike": "notYet",
+  "ratio-meaning": "assumed",
+  "frac-compare": "untested",
+  "frac-simplify": "untested",
+  "money-change": "mastered",
+  "time-elapsed": "mastered",
+  "dec-meaning": "assumed",
+  "read-scale-gauge": "mastered",
+  "frac-mixed-improper": "mastered",
+  "frac-add-sub-like": "mastered",
+  "frac-equivalent": "notYet",
+  "frac-of-amount": "mastered",
+  "div-long#4x2": "untested",
+  "div-long#3x2": "untested",
+  "div-long#4x1": "untested",
+  "div-long#3x1": "notYet",
+  "div-long#2x1": "notYet",
+  "order-of-ops": "mastered",
+  "sub-across-zeros": "mastered",
+  "units-metric": "mastered",
+  "units-customary": "notYet",
+  "time-read": "assumed",
+  "frac-meaning": "mastered",
+  "money-count": "assumed",
+  "mul-multidigit#5x4": "untested",
+  "mul-multidigit#4x3": "untested",
+  "mul-multidigit#3x3": "untested",
+  "mul-multidigit#3x2": "notYet",
+  "mul-multidigit#2x2": "mastered",
+  "mul-multidigit#2x1": "assumed",
+  "sub-multidigit#5x5": "assumed",
+  "sub-multidigit#4x4": "assumed",
+  "sub-multidigit#3x3": "assumed",
+  "sub-multidigit#2x2": "assumed",
+  "units-choose": "mastered",
+  "number-line": "mastered",
+  "rounding": "mastered",
+  "div-facts": "mastered",
+  "add-multidigit#5x5": "assumed",
+  "add-multidigit#4x4": "assumed",
+  "add-multidigit#3x3": "assumed",
+  "add-multidigit#2x2": "assumed",
+  "compare-order": "mastered",
+  "mul-facts": "mastered",
+  "sub-facts": "assumed",
+  "place-value": "mastered",
+  "add-facts": "assumed",
+  "type-spoken-numbers": "assumed"
+ },
+ "expectedBaselinePct": {
+  "pct-of-number": 0,
+  "pct-convert": 0,
+  "frac-add-sub-mixed": 100,
+  "proportion": 100,
+  "pct-meaning": 100,
+  "dec-multiply": 0,
+  "dec-add-sub": 100,
+  "dec-round": 0,
+  "dec-compare": 0,
+  "frac-add-sub-unlike": 0,
+  "money-change": 100,
+  "time-elapsed": 100,
+  "read-scale-gauge": 100,
+  "frac-mixed-improper": 100,
+  "frac-add-sub-like": 100,
+  "frac-equivalent": 15,
+  "frac-of-amount": 100,
+  "div-long#3x1": 1,
+  "div-long#2x1": 0,
+  "order-of-ops": 100,
+  "sub-across-zeros": 100,
+  "units-metric": 100,
+  "units-customary": 1,
+  "frac-meaning": 100,
+  "mul-multidigit#3x2": 2,
+  "mul-multidigit#2x2": 100,
+  "units-choose": 99,
+  "number-line": 99,
+  "rounding": 97,
+  "div-facts": 97,
+  "compare-order": 99,
+  "mul-facts": 100,
+  "place-value": 99
+ },
+ "now": 1796744480000
+}
