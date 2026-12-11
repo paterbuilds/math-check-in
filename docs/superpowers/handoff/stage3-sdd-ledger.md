@@ -132,3 +132,4 @@ FINAL FIX WAVE: 39ac184 — knows-everything 181 (was 185); pct-meaning assumed 
 FINAL FIX WAVE: scoped re-review dispatched (26c040f..39ac184)
 FINAL FIX WAVE: re-review clean (5/5 addressed, no new breakage). Stage 3 complete at 39ac184; awaiting user decision on merge to master and deploy.
 MERGE: user said "Merge and deploy" (2026-12-10).
+Deploy (2026-12-10): user said "Merge and deploy". Merged plan/stage3-decimals-and-percent into master as 9f9864a (--no-ff). Verified on merged master: vitest 1743 passed / 2 skipped, typecheck, build, build:single, Playwright 9/9. Deployed master 9f9864a to math-check-in.netlify.app (deploy 6b1b79863a29a6717cce6960); live asset index-CXIhCcAQ.js matches local dist; sw.js, registerSW.js, manifest.webmanifest no-cache. Master matches live.
