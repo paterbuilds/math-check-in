@@ -176,3 +176,42 @@ test('a money item and a time item are answered on their pads, and a reload mid-
   expect(await countResponses(page)).toBe(3)
   expect(await lastResponse(page)).toMatchObject({ itemId: time.id, given: '2:45', correct: true })
 })
+
+test('a decimal item is answered on the shared number pad, and a reload mid-question keeps it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const item = {
+    id: 'dec-add-sub.symbolic:5', skillId: 'dec-add-sub', templateId: 'dec-add-sub.symbolic', seed: 5, format: 'symbolic',
+    prompt: '2.5 + 1.25 = ?', speak: 'two point five plus one point two five equals what?',
+    answer: { kind: 'decimal', units: 375, places: 2 },
+    decOperands: { a: { units: 25, places: 1 }, b: { units: 125, places: 2 }, op: '+' },
+  }
+  await setPending(page, item)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('.typed-input')).toHaveCount(0)
+
+  // Half-typed, then the page reloads: the same question comes back, with nothing recorded.
+  await page.waitForTimeout(450)
+  for (const k of ['3', 'Decimal point']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('3.')
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('[data-number-entry]')).toHaveText('')
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  // A fourth place and a second point are refused.
+  for (const k of ['3', 'Decimal point', '7', '5', '0', '1', 'Decimal point']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('3.750')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: item.id, given: '3.75', correct: true })
+})

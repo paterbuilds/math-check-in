@@ -1,0 +1,81 @@
+import { useState } from 'preact/hooks'
+import { parseDecimal, parseMoney } from '../../domain/answers'
+import { decText } from '../../domain/decimals'
+
+const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+const MAX_WHOLE_DIGITS = 6
+
+/** The amount typed so far, in canonical form ("12.50"), or null while it cannot be sent (nothing typed, a lone point). */
+export function moneyEntry(typed: string): string | null {
+  const cents = parseMoney(typed)
+  return cents === null ? null : `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+}
+
+/** The decimal typed so far, in canonical form (".5" → "0.5", "0.50" → "0.5"), or null while it cannot be sent. */
+export function decimalEntry(typed: string): string | null {
+  const d = parseDecimal(typed)
+  return d === null ? null : decText(d)
+}
+
+/** The percent typed so far, in canonical form ("12.5" → "12.5%"), or null while it cannot be sent. */
+export function percentEntry(typed: string): string | null {
+  const d = parseDecimal(typed, true)
+  return d === null ? null : `${decText(d)}%`
+}
+
+/** `typed` with `key` added, or unchanged when the key would break the number: a second point, a digit past `maxPlaces`. */
+function addKey(typed: string, key: string, maxPlaces: number): string {
+  const point = typed.indexOf('.')
+  if (key === '.') return point === -1 ? typed + key : typed
+  if (point !== -1) return typed.length - point - 1 >= maxPlaces ? typed : typed + key
+  return typed.length >= MAX_WHOLE_DIGITS ? typed : typed + key
+}
+
+interface Props {
+  /** A fixed sign shown beside the number: "$" before for money, "%" after for percents, none for plain decimals. */
+  sign?: { text: '$' | '%'; side: 'before' | 'after' }
+  /** Fixed per kind of answer (3 for decimals, 2 for money and percents), never taken from the answer (spec §8.2). */
+  maxPlaces: 2 | 3
+  /** Canonical text of what is typed, or null while it cannot be sent. */
+  entry: (typed: string) => string | null
+  disabled: boolean
+  onAnswer: (given: string) => void
+}
+
+/**
+ * Big digit keys, one decimal point key and a fixed sign (Stage 3 spec §8.2): money, decimal and percent answers.
+ * Enter and Space are left to the focused button; only digits, the point and Backspace are taken from a keyboard.
+ */
+export function NumberPad({ sign, maxPlaces, entry, disabled, onAnswer }: Props) {
+  const [typed, setTyped] = useState('')
+  const canonical = entry(typed)
+
+  const type = (key: string): void => setTyped(t => addKey(t, key, maxPlaces))
+  const erase = (): void => setTyped(t => t.slice(0, -1))
+  const submit = (): void => { if (!disabled && canonical !== null) onAnswer(canonical) }
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (disabled) return
+    if (/^[\d.]$/.test(e.key)) type(e.key)
+    else if (e.key === 'Backspace') erase()
+    else return
+    e.preventDefault()
+  }
+  const signEl = sign && <span class={`number-sign number-sign-${sign.side}`}>{sign.text}</span>
+  const money = sign?.text === '$'
+
+  return (
+    <div class={`answers typed number-pad${money ? ' money-pad' : ''}`} onKeyDown={onKeyDown}>
+      <div class="entry-label" id="number-entry-label">Your answer</div>
+      <output class="number-entry" data-number-entry data-money-entry={money ? '' : undefined} aria-labelledby="number-entry-label">
+        {sign?.side === 'before' && signEl}{typed}{sign?.side === 'after' && signEl}
+      </output>
+      <div class="pad">
+        {DIGITS.map(k => <button key={k} type="button" class="pad-key" disabled={disabled} onClick={() => type(k)}>{k}</button>)}
+        <button type="button" class="pad-key" aria-label="Delete last digit" disabled={disabled} onClick={erase}>⌫</button>
+        <button type="button" class="pad-key" disabled={disabled} onClick={() => type('0')}>0</button>
+        <button type="button" class="pad-key" aria-label="Decimal point" disabled={disabled} onClick={() => type('.')}>.</button>
+      </div>
+      <button type="button" class="primary done" disabled={disabled || canonical === null} onClick={submit}>Done</button>
+    </div>
+  )
+}

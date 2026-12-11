@@ -5,6 +5,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { ANSWER_GUARD_MS, App } from '../../src/ui/app'
 import { Question } from '../../src/ui/student/Question'
 import { Visual } from '../../src/ui/student/Visual'
+import { decimalEntry, moneyEntry, percentEntry } from '../../src/ui/student/NumberPad'
+import { Calculator } from '../../src/ui/student/Calculator'
 import { speakMath } from '../../src/domain/speakMath'
 import { fracValueEq } from '../../src/domain/fractions'
 import { BLOCK_TEXT, contrastRatio, fadedColor } from '../../src/ui/blocks/Block'
@@ -85,6 +87,12 @@ function answer(item: Item, right: boolean): void {
     return
   }
   const truth = answerText(item)
+  if (a.kind === 'decimal') {
+    const digits = truth.replace('%', '')
+    typeMoney(right ? digits : digits === '1' ? '2' : '1')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    return
+  }
   const typed = right ? truth : truth === '1' ? '2' : '1'
   for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
@@ -940,8 +948,79 @@ describe('money pad and time entry (spec §8.2)', () => {
     expect(box('Minutes').textContent).toContain('3')
   })
 
+  const decimalItem: Item = {
+    id: 'dec-add-sub.symbolic:5', skillId: 'dec-add-sub', templateId: 'dec-add-sub.symbolic', seed: 5, format: 'symbolic',
+    prompt: '0.2 + 0.3 = ?', speak: 'zero point two plus zero point three equals what?',
+    answer: { kind: 'decimal', units: 5, places: 1 },
+  }
+  const percentItem: Item = {
+    id: 'dec-frac-convert.symbolic:7', skillId: 'dec-frac-convert', templateId: 'dec-frac-convert.symbolic', seed: 7, format: 'symbolic',
+    prompt: 'Write 0.125 as a percent.', speak: 'Write zero point one two five as a percent.',
+    answer: { kind: 'decimal', units: 125, places: 1, percent: true },
+  }
+  const shownNumber = (): string => document.querySelector('[data-number-entry]')!.textContent ?? ''
+
+  test('a decimal answer gets the shared pad with a point key, not the whole-number pad', async () => {
+    await launchWith(decimalItem)
+    expect(document.querySelector('.typed-input')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Decimal point' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: ',' })).toBeNull()
+    expect(shownNumber()).toBe('')
+    expect(document.querySelector('[data-money-entry]')).toBeNull()
+  })
+
+  test('decimal pad: no sign, refuses a 4th place and a second point; .5 then Done submits "0.5"', async () => {
+    const repo = await launchWith(decimalItem)
+    typeMoney('1.234')
+    expect(shownNumber()).toBe('1.234')
+    typeMoney('5')
+    expect(shownNumber()).toBe('1.234')
+    typeMoney('.')
+    expect(shownNumber()).toBe('1.234')
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    expect(shownNumber()).toBe('')
+    expect(done().disabled).toBe(true)
+    typeMoney('.')
+    expect(done().disabled).toBe(true)
+    typeMoney('5')
+    expect(shownNumber()).toBe('.5')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, decimalItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0.5', correct: true })
+  })
+
+  test('decimal pad takes typed keys from a keyboard too', async () => {
+    const repo = await launchWith(decimalItem)
+    const pad = document.querySelector('.number-pad') as HTMLElement
+    for (const key of ['0', '.', '5', '0']) fireEvent.keyDown(pad, { key })
+    expect(shownNumber()).toBe('0.50')
+    fireEvent.keyDown(pad, { key: 'Backspace' })
+    expect(shownNumber()).toBe('0.5')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, decimalItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0.5', correct: true })
+  })
+
+  test('percent pad: % after the number, 2 places at most; 12.5 submits "12.5%"', async () => {
+    const repo = await launchWith(percentItem)
+    expect(shownNumber()).toBe('%')
+    expect(done().disabled).toBe(true)
+    typeMoney('12.505')
+    expect(shownNumber()).toBe('12.50%')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    expect(shownNumber()).toBe('12.5%')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, percentItem.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '12.5%', correct: true })
+  })
+
   for (const [name, item, type] of [
     ['money pad', moneyItem, () => typeMoney('12.50')],
+    ['decimal pad', decimalItem, () => typeMoney('0.5')],
+    ['percent pad', percentItem, () => typeMoney('12.5')],
     ['clock entry', clockItem, () => typeTime('2', '45')],
     ['duration entry', durationItem, () => typeTime('1', '30')],
   ] as const) {
@@ -971,6 +1050,9 @@ describe('money pad and time entry (spec §8.2)', () => {
         ['unlabelled dial', { kind: 'gauge', label: 'Bathroom scale', min: 0, max: 300, step: 10, labelEvery: 50, value: 170, unit: '' }],
         ['measuring cup', { kind: 'measuringCup', cups: 3, ticksPerCup: 4, level: 9 }],
         ['money', { kind: 'money', bills: [2000, 500, 100], coins: [25, 10, 5, 1] }],
+        ['hundred grid', { kind: 'grid100', shaded: 37 }],
+        ['two hundred grids', { kind: 'grid100', shaded: 145, grids: 2 }],
+        ['decimal line', { kind: 'decimalLine', min: { units: 23, places: 1 }, max: { units: 24, places: 1 }, ticks: 10, mark: 6 }],
       ]
       for (const [name, v] of pictures) {
         const { container, unmount } = render(<Visual v={v!} />)
@@ -1028,4 +1110,58 @@ describe('money pad and time entry (spec §8.2)', () => {
     expect(clock.querySelector('[data-hand="minute"]')!.getAttribute('transform')).toBe('rotate(270 100 100)')
     expect(clock.querySelector('[data-hand="hour"]')!.getAttribute('transform')).toBe('rotate(82.5 100 100)')
   })
+
+  test('decimal pictures draw what the item says', () => {
+    const { container } = render(<div>
+      <Visual v={{ kind: 'grid100', shaded: 37 }} />
+      <Visual v={{ kind: 'grid100', shaded: 145, grids: 2 }} />
+      <Visual v={{ kind: 'decimalLine', min: { units: 23, places: 1 }, max: { units: 24, places: 1 }, ticks: 10, mark: 6 }} />
+      <Visual v={{ kind: 'decimalLine', min: { units: 1249, places: 0 }, max: { units: 1250, places: 0 }, ticks: 10, mark: 3 }} />
+    </div>)
+    const [grid, grids, line, big] = [...container.querySelectorAll('svg')]
+    const texts = (svg: Element): string[] => [...svg.querySelectorAll('text')].map(t => t.textContent ?? '')
+    // Squares shade a column (one tenth) at a time: 37 is three full columns and 7 more squares.
+    expect(grid.querySelectorAll('[data-cell]')).toHaveLength(100)
+    expect(grid.querySelectorAll('[data-part="shaded"]')).toHaveLength(37)
+    const shadedCols = [...grid.querySelectorAll('[data-part="shaded"]')].map(c => c.getAttribute('data-col'))
+    expect(shadedCols.filter(c => c === '3')).toHaveLength(7)
+    expect(shadedCols.filter(c => c === '4')).toHaveLength(0)
+    expect(grids.querySelectorAll('[data-cell]')).toHaveLength(200)
+    expect(grids.querySelectorAll('[data-part="shaded"]')).toHaveLength(145)
+    // Only the ends are labelled; the marked tick never is.
+    expect(line.querySelectorAll('[data-tick]')).toHaveLength(11)
+    expect(texts(line)).toEqual(['2.3', '2.4'])
+    expect(line.querySelector('[data-arrow]')!.getAttribute('data-arrow')).toBe('6')
+    expect(texts(big)).toEqual(['1,249', '1,250'])
+  })
+})
+
+describe('number pad entries (Stage 3 §8.2)', () => {
+  test('canonical text, or null while the entry cannot be sent', () => {
+    expect(moneyEntry('12.5')).toBe('12.50')
+    expect(moneyEntry('.')).toBeNull()
+    expect(decimalEntry('.5')).toBe('0.5')
+    expect(decimalEntry('0.50')).toBe('0.5')
+    expect(decimalEntry('007.250')).toBe('7.25')
+    expect(decimalEntry('3.')).toBe('3')
+    expect(decimalEntry('.')).toBeNull()
+    expect(decimalEntry('')).toBeNull()
+    expect(percentEntry('12.5')).toBe('12.5%')
+    expect(percentEntry('.5')).toBe('0.5%')
+    expect(percentEntry('')).toBeNull()
+    expect(percentEntry('.')).toBeNull()
+  })
+})
+
+test('the on-screen calculator keys are wired to calcStep and do not clash with the answer pad keys', () => {
+  render(<Calculator />)
+  const tap = (name: string): boolean => fireEvent.click(screen.getByRole('button', { name }))
+  const shown = (): string => document.querySelector('[data-calc-display]')!.textContent ?? ''
+  expect(screen.queryByRole('button', { name: '5' })).toBeNull()
+  for (const k of ['Calculator 5', 'Calculator divide', 'Calculator 0', 'Calculator equals']) tap(k)
+  expect(shown()).toBe('Can’t divide by 0')
+  for (const k of ['Calculator 1', 'Calculator point', 'Calculator 2', 'Calculator times', 'Calculator 3', 'Calculator minus', 'Calculator 1', 'Calculator plus', 'Calculator 4', 'Calculator equals']) tap(k)
+  expect(shown()).toBe('6.6')
+  tap('Clear')
+  expect(shown()).toBe('0')
 })

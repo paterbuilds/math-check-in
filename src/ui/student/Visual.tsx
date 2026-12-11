@@ -1,10 +1,11 @@
-import type { VisualSpec } from '../../domain/types'
+import type { Dec, VisualSpec } from '../../domain/types'
+import { decLabel } from '../../domain/decimals'
 import { formatNumber } from '../../domain/items/distractors'
 
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
- * or measurement pictures (clock, ruler, gauge, measuring cup, money). Every SVG draws in currentColor, and its
- * aria-label says what the picture is, never the reading.
+ * measurement pictures (clock, ruler, gauge, measuring cup, money) or decimal pictures (hundred grid, decimal line).
+ * Every SVG draws in currentColor, and its aria-label says what the picture is, never the reading.
  */
 export function Visual({ v }: { v: VisualSpec }) {
   switch (v.kind) {
@@ -67,9 +68,11 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <MeasuringCup {...v} />
     case 'money':
       return <MoneyPicture bills={v.bills} coins={v.coins} />
-    // Stage 3 pictures: drawn from Task 8 (grid100, decimalLine) and Task 12 (ratioTable, percentBar). Nothing until then.
     case 'grid100':
+      return <HundredGrids shaded={v.shaded} count={v.grids ?? 1} />
     case 'decimalLine':
+      return <DecimalLine min={v.min} max={v.max} ticks={v.ticks} mark={v.mark} />
+    // Stage 3 pictures drawn from Task 12 (ratioTable, percentBar). Nothing until then.
     case 'ratioTable':
     case 'percentBar':
       return null
@@ -143,6 +146,55 @@ function FractionLine({ max, parts, mark }: { max: number; parts: number; mark: 
         <text key={n} x={x(n * parts)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{n}</text>
       ))}
       <path d={`M ${x(mark)} 50 l -10 -22 h 20 z`} fill="currentColor" />
+    </svg>
+  )
+}
+
+// ---------- Decimal pictures ----------
+
+/**
+ * `count` grids of 10 × 10 equal squares. The first `shaded` squares (counting on from grid to grid) are shaded a
+ * column at a time, so each full column is one tenth: 0.37 is three full columns and 7 squares of the fourth.
+ */
+function HundredGrids({ shaded, count }: { shaded: number; count: number }) {
+  const cell = 20
+  const side = cell * 10
+  const gap = 24
+  return (
+    <svg class="visual hundred-grid" viewBox={`0 0 ${count * side + (count - 1) * gap + 8} ${side + 8}`} role="img"
+      aria-label={count > 1 ? 'Square grids split into equal small squares, some shaded' : 'A square grid split into equal small squares, some shaded'}>
+      {Array.from({ length: count }, (_, g) => {
+        const left = 4 + g * (side + gap)
+        return (
+          <g key={g}>
+            {Array.from({ length: 100 }, (_, k) => {
+              const col = Math.floor(k / 10)
+              const row = k % 10
+              return <rect key={k} data-cell data-col={col} x={left + col * cell} y={4 + row * cell} width={cell} height={cell}
+                stroke="currentColor" stroke-width="1" {...shadeProps(g * 100 + k < shaded)} />
+            })}
+            <rect x={left} y="4" width={side} height={side} fill="none" stroke="currentColor" stroke-width="3" />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/** A number line from `min` to `max` in `ticks` equal steps: only the ends are labelled, an arrow points at tick `mark`. */
+function DecimalLine({ min, max, ticks, mark }: { min: Dec; max: Dec; ticks: number; mark: number }) {
+  const x = (i: number): number => 50 + (i / ticks) * 500
+  // A longer middle tick (when there is one) helps count the steps, like a ruler's half-inch mark.
+  const long = (i: number): boolean => i === 0 || i === ticks || (ticks % 2 === 0 && i === ticks / 2)
+  return (
+    <svg class="visual number-line decimal-line" viewBox="0 0 600 110" role="img" aria-label="A number line split into equal steps, with an arrow">
+      <line x1={x(0)} y1="70" x2={x(ticks)} y2="70" stroke="currentColor" stroke-width="3" />
+      {Array.from({ length: ticks + 1 }, (_, i) => (
+        <line key={i} data-tick={i} x1={x(i)} y1={long(i) ? 54 : 60} x2={x(i)} y2={long(i) ? 86 : 80} stroke="currentColor" stroke-width="3" />
+      ))}
+      <text x={x(0)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{decLabel(min)}</text>
+      <text x={x(ticks)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{decLabel(max)}</text>
+      <path data-arrow={mark} d={`M ${x(mark)} 50 l -10 -22 h 20 z`} fill="currentColor" />
     </svg>
   )
 }
