@@ -1,6 +1,5 @@
 import type { Dec, VisualSpec } from '../../domain/types'
-import { dec, decLabel } from '../../domain/decimals'
-import { moneyLabel } from '../../domain/items/decimalBasics'
+import { dec, decLabel, moneyLabel } from '../../domain/decimals'
 import { formatNumber } from '../../domain/items/distractors'
 
 /**
@@ -206,11 +205,12 @@ function DecimalLine({ min, max, ticks, mark }: { min: Dec; max: Dec; ticks: num
 
 /**
  * A ratio table as a real HTML table, so a screen reader reads every known number by row. The blank shows "?" and is
- * read as "blank", never its value (Stage 2 Ruling R19).
+ * read as "blank", never its value (Stage 2 Ruling R19). Its accessible name is a screen-reader caption, "Ratio table".
  */
 function RatioTable({ rows }: { rows: { label: string; values: (number | null)[] }[] }) {
   return (
     <table class="visual ratio-table">
+      <caption class="sr-only">Ratio table</caption>
       <tbody>
         {rows.map((r, ri) => (
           <tr key={ri}>

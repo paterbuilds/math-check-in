@@ -391,3 +391,24 @@ describe('checkpoint sample review regressions', () => {
     }
   })
 })
+
+describe('read-aloud: a fraction of a unit is spoken "of a" (three fourths of a pound, not three fourths pound)', () => {
+  const FRACTION = '(?:half|halves|thirds?|fourths?|fifths?|sixths?|eighths?|tenths?|twelfths?|hundredths?|sixteenths?)'
+  const UNIT = '(?:pound|inch|cup|hour|gallon|foot|yard|mile|ounce|pint|quart)'
+  const bare = new RegExp(`\\b${FRACTION} ${UNIT}\\b`, 'i')
+  const stage3 = SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').flatMap(s => templatesFor(s.id))
+  test.each(stage3.map(t => [t.id, t] as const))('%s', (_id, t) => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const item = build(t, seed)
+      expect(item.speak, `${t.id} seed=${seed}`).not.toMatch(bare)
+    }
+  })
+  test('deli and drill conversions say "of a pound" and "of an inch"', () => {
+    const deli = templatesFor('dec-frac-convert').find(t => t.id.endsWith('.story.deli'))!
+    const drill = templatesFor('dec-frac-convert').find(t => t.id.endsWith('.story.drill'))!
+    for (let seed = 1; seed <= 50; seed++) {
+      expect(build(deli, seed).speak).toMatch(/ of a pound of ham\./)
+      expect(build(drill, seed).speak).toMatch(/ of an inch\./)
+    }
+  })
+})

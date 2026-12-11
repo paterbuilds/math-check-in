@@ -608,6 +608,19 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'pct-convert').every(x => x.correct)).toBe(true)
   })
 
+  test('knows-everything, several seeds: pct-meaning (two levels below the waiting entry pct-of-number) is not asked before it', () => {
+    // pct-of-number waits on dec-multiply and dec-frac-convert; the sweep defers its whole same-strand closure, not only
+    // pct-convert, so pct-meaning is assumed below it or only asked after the entry.
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+      const diag = r.state.responses.filter(x => x.context === 'diagnostic')
+      const firstEntry = diag.findIndex(x => x.item.skillId === 'pct-of-number')
+      const firstMeaning = diag.findIndex(x => x.item.skillId === 'pct-meaning')
+      expect([seed, firstEntry >= 0]).toEqual([seed, true])
+      expect([seed, firstMeaning === -1 || firstMeaning > firstEntry]).toEqual([seed, true])
+    }
+  })
+
   test('gating: no Ratios and percent item before the cross-strand prerequisites below it (its Decimals ones included) are resolved', () => {
     // Ruling S7: a skill waits on the other-strand prerequisites of every same-strand skill below it, so unit-rate waits on
     // dec-divide and on frac-equivalent (through ratio-meaning).

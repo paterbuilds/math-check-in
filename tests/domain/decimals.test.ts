@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
 import {
-  dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decShift, decSub, decText, decToFrac, fracToDec,
+  centsOf, dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decShift, decSub, decText, decToFrac, fracToDec, moneyLabel,
 } from '../../src/domain/decimals'
 import type { Dec, Frac } from '../../src/domain/types'
 
@@ -113,4 +113,11 @@ test('every operation agrees with BigInt rational arithmetic', () => {
     expect(fracToDec(f, 6)).toEqual(n)
     expect(decText(a)).toBe(decText(n))
   }))
+})
+
+test.each([
+  ['12.3', 1230, '$12.30'], ['0.05', 5, '$0.05'], ['1250', 125000, '$1,250.00'], ['1234567.8', 123456780, '$1,234,567.80'],
+])('centsOf(%s) is %s and moneyLabel is %s (next to decLabel)', (s, cents, label) => {
+  expect(centsOf(d(s))).toBe(cents)
+  expect(moneyLabel(d(s))).toBe(label)
 })

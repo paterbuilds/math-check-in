@@ -104,8 +104,8 @@ function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
  * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
  * already started there. Neither the walk nor the sweep enters a skill whose cross-strand prerequisites are not ready,
- * and the sweep does not start a same-strand prerequisite of an entry skill that is waiting on them (it is left for the
- * walk down from that entry, so it can be assumed: money-count below money-change).
+ * and the sweep does not start any same-strand skill below an entry skill that is waiting on them (it is left for the
+ * walk down from that entry, so it can be assumed: money-count below money-change, pct-meaning below pct-of-number).
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
   return walkStrand(strand, a, []).unit
@@ -139,9 +139,10 @@ function walkStrand(strand: StrandId, a: Analysis, stack: readonly StrandId[]): 
     const first = explore(entry, false)
     if (first) return { unit: first, blocked }
   }
-  // Same-strand prerequisites of an entry skill still waiting on cross-strand gating: the sweep leaves them untouched,
-  // so the entry is asked first once it is ready, and they can be assumed below it (money-count below money-change).
-  const waitingBelow = new Set(entries.filter(e => !ready(e, a, stack)).flatMap(e => GRAPH.get(e).prereqs))
+  // Every same-strand skill below an entry still waiting on cross-strand gating (its whole same-strand closure, not only
+  // its direct prerequisites): the sweep leaves them untouched, so the entry is asked first once it is ready, and they can
+  // be assumed below it (money-count below money-change; pct-convert and pct-meaning below pct-of-number).
+  const waitingBelow = new Set(entries.filter(e => !ready(e, a, stack)).flatMap(e => sameStrandClosure(e).filter(id => id !== e)))
   for (const id of GRAPH.topo()) {
     const s = GRAPH.get(id)
     if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly || a.skipped.has(id)) continue

@@ -29,7 +29,6 @@ export function parseMoney(raw: string): number | null {
   return Number(m[1] || '0') * 100 + Number((m[2] ?? '').padEnd(2, '0'))
 }
 
-
 /**
  * A typed decimal: digits with at most one point ("0.5", ".5", "5", "5.", "007.5"), commas only in correct thousands
  * groups ("1,250.75"), at most 6 places, and on percent items an optional trailing "%". No signs, spaces or letters

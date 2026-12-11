@@ -1196,6 +1196,15 @@ describe('ratio and percent pictures (Stage 3 §8.4)', () => {
     }
   })
 
+  test('a ratio table has an accessible name (a screen-reader caption) that never contains the answer', () => {
+    const { container } = render(<Visual v={table!} />)
+    const caption = container.querySelector('table > caption')!
+    expect(caption).not.toBeNull()
+    expect(caption.textContent).toBe('Ratio table')
+    expect(caption.classList.contains('sr-only')).toBe(true)
+    expect(caption.textContent).not.toMatch(/\d/)
+  })
+
   test('a percent bar draws 0% to 100% over 0 to the total, split and shaded as the item says, never labelling the answer', () => {
     const { container } = render(<div>
       <Visual v={{ kind: 'percentBar', parts: 10, shaded: 8, total: 150, money: true }} />

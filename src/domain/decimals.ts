@@ -106,3 +106,15 @@ export function decLabel(d: Dec): string {
   const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',')
   return frac ? `${grouped}.${frac}` : grouped
 }
+
+/** The value in whole cents (at most 2 places): centsOf(12.3) is 1230. */
+export function centsOf(x: Dec): number {
+  const n = decNorm(x)
+  return n.units * 10 ** (2 - n.places)
+}
+
+/** Dollars to the cent: "$12.30", "$1,250.00". */
+export function moneyLabel(x: Dec): string {
+  const c = centsOf(x)
+  return `$${String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+$)/g, ',')}.${String(c % 100).padStart(2, '0')}`
+}

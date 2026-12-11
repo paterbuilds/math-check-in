@@ -2,7 +2,7 @@ import type { Rng } from '../rng'
 import type { Dec, Frac, Item, Op } from '../types'
 import { parseMoney } from '../answers'
 import { gcd } from '../math'
-import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, fracToDec } from '../decimals'
+import { centsOf, dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, fracToDec, moneyLabel } from '../decimals'
 import { fracText } from '../fractions'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
@@ -11,7 +11,7 @@ import {
   ignorePoint, placesOf, randDec,
 } from './decimalCommon'
 import type { DecWrong } from './decimalCommon'
-import { capital, centsOf, moneyLabel, namingWrongs, roundDec, roundWrongs, toDecWrongs, wordsToDec } from './decimalBasics'
+import { capital, namingWrongs, roundDec, roundWrongs, toDecWrongs, wordsToDec } from './decimalBasics'
 import { coprimeNum } from './fractionCommon'
 import type { Made } from './wholeOpsCommon'
 
@@ -334,22 +334,28 @@ function divideOut(text: string): Dec {
   throw new Error(`${text} does not end within 3 places`)
 }
 
-/** Fraction to decimal: typed, or multiple choice with the usual slips (toDecWrongs). */
-function toDecItem(rng: Rng, n: ChoiceCount, prompt: string, f: Frac): Made {
+/**
+ * Fraction to decimal: typed, or multiple choice with the usual slips (toDecWrongs). `spoken`: the prompt as read aloud,
+ * when it differs (a fraction of a unit is said "three fourths of a pound", not "three fourths pound").
+ */
+function toDecItem(rng: Rng, n: ChoiceCount, prompt: string, f: Frac, spoken = prompt): Made {
   const v = fracToDec(f, 3)!
   const wrongs: DecWrong[] = toDecWrongs(f)
-  return rng.next() < 0.5 ? decTypedMade(base(CONVERT, prompt), v) : decChoiceMade(base(CONVERT, prompt), rng, v, wrongs, n)
+  const b = { ...base(CONVERT, prompt), speak: speakMath(spoken) }
+  return rng.next() < 0.5 ? decTypedMade(b, v) : decChoiceMade(b, rng, v, wrongs, n)
 }
 const solveToDec = (item: Item): string => answerFor(item, divideOut(/(\d+\/\d+)/.exec(item.prompt)![1]))
 
 const convertDeli = story(CONVERT, 'deli', (rng, { choices }) => {
   const f = properFrac(rng, [2, 4, 8])
-  return toDecItem(rng, choices, `You ask the deli for ${fracText(f)} pound of ham. The scale shows decimals. What should the scale read?`, f)
+  const say = (unit: string) => `You ask the deli for ${fracText(f)} ${unit} of ham. The scale shows decimals. What should the scale read?`
+  return toDecItem(rng, choices, say('pound'), f, say('of a pound'))
 }, solveToDec)
 
 const convertDrill = story(CONVERT, 'drill', (rng, { choices }) => {
   const f = properFrac(rng, [4, 8])
-  return toDecItem(rng, choices, `A drill bit is marked ${fracText(f)} inch. Your digital caliper shows decimals. What should the caliper read, in inches?`, f)
+  const say = (unit: string) => `A drill bit is marked ${fracText(f)} ${unit}. Your digital caliper shows decimals. What should the caliper read, in inches?`
+  return toDecItem(rng, choices, say('inch'), f, say('of an inch'))
 }, solveToDec)
 
 /** Decimal to fraction, typed: 0.75 hour of overtime -> 3/4. */

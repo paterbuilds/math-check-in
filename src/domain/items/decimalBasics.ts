@@ -2,7 +2,7 @@ import type { Rng } from '../rng'
 import type { Choice, Dec, Frac, Item, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { gcd } from '../math'
-import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, decToFrac, fracToDec } from '../decimals'
+import { centsOf, dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, decToFrac, fracToDec, moneyLabel } from '../decimals'
 import { fracText, fracValueEq } from '../fractions'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
@@ -14,7 +14,6 @@ import {
   placesOf, randDec, shiftWrong, withPlaces, workedMade,
 } from './decimalCommon'
 import type { DecWrong } from './decimalCommon'
-import { formatNumber } from './distractors'
 
 const F = (num: number, den: number): Frac => ({ whole: 0, num, den })
 const pow = (k: number): number => 10 ** k
@@ -255,10 +254,6 @@ export function roundWrongs(x: Dec, p: number): DecWrong[] {
   for (let q = 0; q <= 2; q++) if (q !== p && q < placesOf(x)) out.push({ value: roundDec(x, q), error: 'placeValue' })
   return out
 }
-
-export const centsOf = (x: Dec): number => withPlaces(x, 2).units
-/** Dollars to the cent: "$12.30". */
-export const moneyLabel = (x: Dec): string => { const c = centsOf(x); return `$${formatNumber(Math.floor(c / 100))}.${String(c % 100).padStart(2, '0')}` }
 
 const roundSymbolic: ItemTemplate = {
   id: `${ROUND}.symbolic`, skillId: ROUND, format: 'symbolic',
