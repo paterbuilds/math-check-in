@@ -7,7 +7,10 @@ import { Question } from '../../src/ui/student/Question'
 import { Visual } from '../../src/ui/student/Visual'
 import { decimalEntry, moneyEntry, percentEntry } from '../../src/ui/student/NumberPad'
 import { Calculator } from '../../src/ui/student/Calculator'
-import { speakMath } from '../../src/domain/speakMath'
+import { hasSpokenSymbols, speakMath } from '../../src/domain/speakMath'
+import { STAGE3_STRANDS } from '../helpers/speakSnapshot'
+import { instantiate, templatesFor } from '../../src/domain/items/generator'
+import { createRng } from '../../src/domain/rng'
 import { fracValueEq } from '../../src/domain/fractions'
 import { BLOCK_TEXT, contrastRatio, fadedColor } from '../../src/ui/blocks/Block'
 import { openDb } from '../../src/storage/db'
@@ -1238,5 +1241,62 @@ describe('ratio and percent pictures (Stage 3 §8.4)', () => {
     expect(show('pct-change')).toBe(true)
     expect(show('pct-of-number')).toBe(false)
     expect(show('pct-find')).toBe(false)
+  })
+})
+
+describe('powers, roots, signs and absolute value on screen (Stage 4 §8.3)', () => {
+  const base: Item = {
+    id: 'exp-evaluate.symbolic:1', skillId: 'exp-evaluate', templateId: 'exp-evaluate.symbolic', seed: 1, format: 'symbolic',
+    prompt: 'What is 3⁴?', speak: speakMath('What is 3⁴?'), answer: { kind: 'number', value: 81 },
+  }
+  const show = (item: Item) => render(<Question item={item} settings={mkProfile().settings} busy={false} tower={[]} speechUnavailable={false}
+    saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+
+  test('a power is drawn as a superscript with normal digits; screen readers hear the words', () => {
+    show({ ...base, prompt: 'Is 3⁴ more than 10⁻⁴?', speak: speakMath('Is 3⁴ more than 10⁻⁴?') })
+    const heading = screen.getByRole('heading', { level: 1 })
+    const sups = [...heading.querySelectorAll('sup.math-sup')]
+    expect(sups.map(s => s.textContent)).toEqual(['4', '−4'])
+    expect(sups[0].previousSibling?.textContent).toMatch(/3$/)
+    expect(heading.innerHTML).toContain('3<sup class="math-sup">4</sup>')
+    expect(heading.innerHTML).toContain('10<sup class="math-sup">−4</sup>')
+    expect(heading.textContent).not.toMatch(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/)
+    let name = ''
+    screen.getByRole('heading', { level: 1, name: n => { name = n; return true } })
+    expect(name).toBe('Is three to the fourth power more than ten to the negative fourth power?')
+  })
+
+  test('a root, an absolute value and a sign are read in words by screen readers', () => {
+    const prompt = 'What is √49 + |−8|?'
+    show({ ...base, prompt, speak: speakMath(prompt) })
+    let name = ''
+    const heading = screen.getByRole('heading', { level: 1, name: n => { name = n; return true } })
+    expect(name).toBe('What is the square root of forty-nine plus the absolute value of negative eight?')
+    expect(heading.querySelector('[aria-hidden="true"]')!.textContent).toBe(prompt)
+  })
+
+  test('a choice button and a worked line use the same drawing', () => {
+    const choiceItem: Item = { ...base, answer: { kind: 'choice', choiceId: 'c1' },
+      choices: [{ id: 'c1', label: '3 × 3 × 3 × 3' }, { id: 'c2', label: '2⁵' }] }
+    const { unmount } = show(choiceItem)
+    const button = document.querySelector('button[data-choice="c2"]')!
+    expect(button.innerHTML).toContain('2<sup class="math-sup">5</sup>')
+    expect(screen.getByRole('button', { name: 'two to the fifth power' })).toBe(button)
+    unmount()
+    const lines = ['1. Start: 10⁻² = 0.01', '2. Then: −3 + 5 = 2']
+    render(<Visual v={{ kind: 'worked', lines }} />)
+    const worked = [...document.querySelectorAll('.worked-text')]
+    expect(worked[0].innerHTML).toContain('10<sup class="math-sup">−2</sup>')
+    expect(worked[1].querySelector('.sr-only')!.textContent).toBe('Then: negative three plus five equals two')
+  })
+
+  test('Stage 1–3 prompts, choices and worked lines have none of these symbols, so they render as before', () => {
+    for (const skill of SKILLS.filter(s => STAGE3_STRANDS.includes(s.strand))) {
+      for (const tpl of templatesFor(skill.id)) for (let seed = 1; seed <= 40; seed++) {
+        const item = instantiate(tpl, createRng(seed), seed, 4)
+        const texts = [item.prompt, ...(item.choices ?? []).map(c => c.label), ...(item.visual?.kind === 'worked' ? item.visual.lines : [])]
+        for (const t of texts) expect(hasSpokenSymbols(t), t).toBe(false)
+      }
+    }
   })
 })

@@ -1,6 +1,7 @@
 import type { Dec, VisualSpec } from '../../domain/types'
 import { dec, decLabel, moneyLabel } from '../../domain/decimals'
 import { formatNumber } from '../../domain/items/distractors'
+import { MathText } from './MathText'
 
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
@@ -441,7 +442,7 @@ export function WorkedLines({ lines, pick, disabled }: {
         const id = `line${i + 1}`
         // Some generators already number their lines ("1. ..."); the "Line N" label replaces that number.
         const shown = text.startsWith(`${i + 1}. `) ? text.slice(`${i + 1}. `.length) : text
-        const body = <><span class="worked-num">Line {i + 1}</span><span class="worked-text">{shown}</span></>
+        const body = <><span class="worked-num">Line {i + 1}</span><span class="worked-text"><MathText text={shown} fractions={false} /></span></>
         return (
           <li key={id}>
             {pick?.ids.has(id)

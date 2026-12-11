@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import type { Item } from '../../domain/types'
 import { FractionPad } from './FractionPad'
+import { MathText } from './MathText'
 import { decimalEntry, moneyEntry, NumberPad, percentEntry } from './NumberPad'
 import { TimeEntry } from './TimeEntry'
 import { WorkedLines } from './Visual'
@@ -26,7 +27,7 @@ export function AnswerInputs({ item, disabled, onAnswer }: Props) {
     return (
       <div class="answers choices">
         {choices.map(c => (
-          <button key={c.id} type="button" class="choice" data-choice={c.id} disabled={disabled} onClick={() => onAnswer(c.id)}>{c.label}</button>
+          <button key={c.id} type="button" class="choice" data-choice={c.id} disabled={disabled} onClick={() => onAnswer(c.id)}><MathText text={c.label} fractions={false} /></button>
         ))}
       </div>
     )
