@@ -10,6 +10,7 @@ import { TABLE_ROWS, additiveProportion, invertedRatio, wrongUnitRate } from '..
 import { toWords } from '../../../src/domain/items/numberSense'
 import { addedPercent, partWholeSwapped, percentAsAmount, pointMoved, wrongBase } from '../../../src/domain/items/percent'
 import type { Dec, Item } from '../../../src/domain/types'
+import { speakMath } from '../../../src/domain/speakMath'
 
 registerAllTemplates()
 
@@ -162,6 +163,20 @@ describe('ratio-meaning', () => {
       const ans = Number(correctText(item).replace(/,/g, ''))
       const filled = top.values.map((t, k) => [t ?? ans, bottom.values[k] ?? ans] as const)
       for (const [t, b] of filled) expect(t * filled[0][1], item.id).toBe(b * filled[0][0])
+    }
+  })
+  test('read aloud gives the table: each row label and its known numbers in words, and "blank" for the question mark', () => {
+    for (const item of items.filter(i => i.visual?.kind === 'ratioTable')) {
+      if (item.visual?.kind !== 'ratioTable') continue
+      const table = item.speak.slice(item.speak.indexOf('ratio.') + 'ratio.'.length, item.speak.indexOf(' What number'))
+      // The prompt is read in full around the table, and the question comes last.
+      expect(item.speak.replace(table, ''), item.id).toBe(speakMath(item.prompt))
+      expect(table, item.id).not.toMatch(/\d/)
+      expect(table.match(/\bblank\b/g), item.id).toHaveLength(1)
+      for (const row of item.visual.rows) {
+        const words = row.values.map(v => (v === null ? 'blank' : toWords(v))).join(', ')
+        expect(table, item.id).toContain(`${row.label}: ${words}.`)
+      }
     }
   })
   test('every table ratio is a realistic one for its labels (no $9 a pound of apples, no more rice than water)', () => {

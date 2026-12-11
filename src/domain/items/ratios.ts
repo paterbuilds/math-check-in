@@ -155,6 +155,13 @@ function tableAnswer(item: Item): number {
   return v.units
 }
 
+/**
+ * The table read aloud, row by row: "Cups of rice: two, eight, blank." The blank is read as "blank",
+ * never its value (Stage 2 Ruling R19), so a student who cannot read the table can still hear it.
+ */
+export const speakTable = (rows: { label: string; values: (number | null)[] }[]): string =>
+  rows.map(r => `${r.label}: ${r.values.map(v => (v === null ? 'blank' : toWords(v))).join(', ')}.`).join(' ')
+
 const meaningTable: ItemTemplate = {
   id: `${MEANING}.visual.table`, skillId: MEANING, format: 'visual',
   make(rng, { choices }) {
@@ -167,15 +174,18 @@ const meaningTable: ItemTemplate = {
     const answer = (inTop ? top : bottom)[j]!
     if (inTop) top[j] = null; else bottom[j] = null
     const visual = { kind: 'ratioTable' as const, rows: [{ label: row.top, values: top }, { label: row.bottom, values: bottom }] as [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
-    const prompt = 'The table shows amounts in the same ratio. What number goes where the question mark is?'
+    const [intro, question] = ['The table shows amounts in the same ratio.', 'What number goes where the question mark is?']
+    const prompt = `${intro} ${question}`
+    // Read aloud: the table between the two sentences, so the question still comes last.
+    const speak = `${speakMath(intro)} ${speakTable(visual.rows)} ${speakMath(question)}`
     // From the first column: the known amount in the blank's column, scaled by the ratio of the other row to its own.
     const [own, other, known] = inTop ? [b * ks[0], a * ks[0], bottom[j]!] : [a * ks[0], b * ks[0], top[j]!]
     const ratioPctOperands = { kind: 'proportion' as const, a: W(own), b: W(other), c: W(known) }
-    if (rng.next() < 0.5) return typedMade(MEANING, 'visual', prompt, speakMath(prompt), answer, { visual, ratioPctOperands })
+    if (rng.next() < 0.5) return typedMade(MEANING, 'visual', prompt, speak, answer, { visual, ratioPctOperands })
     // The concept wrongs only: ten times the blank is no slip anyone makes in a table.
     const wrongs: Wrong[] = keep(proportionWrongs(W(own), W(other), W(known)).filter(w => w.error === 'concept'), 0)
       .map(w => ({ value: w.value.units, error: w.error }))
-    return { skillId: MEANING, format: 'visual', prompt, speak: speakMath(prompt), visual, answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices), ratioPctOperands }
+    return { skillId: MEANING, format: 'visual', prompt, speak, visual, answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices), ratioPctOperands }
   },
   solve: item => (item.answer.kind === 'choice' ? choiceIdFor(tableAnswer(item)) : String(tableAnswer(item))),
 }

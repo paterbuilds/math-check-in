@@ -1053,6 +1053,8 @@ describe('money pad and time entry (spec §8.2)', () => {
         ['hundred grid', { kind: 'grid100', shaded: 37 }],
         ['two hundred grids', { kind: 'grid100', shaded: 145, grids: 2 }],
         ['decimal line', { kind: 'decimalLine', min: { units: 23, places: 1 }, max: { units: 24, places: 1 }, ticks: 10, mark: 6 }],
+        ['money percent bar', { kind: 'percentBar', parts: 10, shaded: 8, total: 150, money: true }],
+        ['plain percent bar', { kind: 'percentBar', parts: 4, shaded: 3, total: 112, money: false }],
       ]
       for (const [name, v] of pictures) {
         const { container, unmount } = render(<Visual v={v!} />)
@@ -1162,6 +1164,70 @@ test('the on-screen calculator keys are wired to calcStep and do not clash with 
   expect(shown()).toBe('Can’t divide by 0')
   for (const k of ['Calculator 1', 'Calculator point', 'Calculator 2', 'Calculator times', 'Calculator 3', 'Calculator minus', 'Calculator 1', 'Calculator plus', 'Calculator 4', 'Calculator equals']) tap(k)
   expect(shown()).toBe('6.6')
-  tap('Clear')
+  tap('Calculator clear')
   expect(shown()).toBe('0')
+  for (const k of ['Calculator 2', 'Calculator minus', 'Calculator 9', 'Calculator equals']) tap(k)
+  expect(shown()).toBe('−7')
+})
+
+describe('ratio and percent pictures (Stage 3 §8.4)', () => {
+  const table: Item['visual'] = { kind: 'ratioTable', rows: [{ label: 'Cups of rice', values: [2, 8, null, 1200] }, { label: 'Cups of water', values: [3, 12, 30, 1800] }] }
+
+  test('a ratio table is an HTML table: labelled rows, the blank shown as ? and read as "blank", no hard-coded colours', () => {
+    document.body.classList.add('contrast-high')
+    try {
+      const { container } = render(<Visual v={table!} />)
+      const t = container.querySelector('table')!
+      expect(t).not.toBeNull()
+      const rows = [...t.querySelectorAll('tr')]
+      expect(rows).toHaveLength(2)
+      expect(rows.map(r => r.querySelector('th[scope="row"]')!.textContent)).toEqual(['Cups of rice', 'Cups of water'])
+      const cells = (r: Element): string[] => [...r.querySelectorAll('td')].map(c => c.textContent ?? '')
+      // Screen readers get every known value, and "blank" (never the answer, 20) for the question mark.
+      expect(cells(rows[0])).toEqual(['2', '8', '?blank', '1,200'])
+      expect(cells(rows[1])).toEqual(['3', '12', '30', '1,800'])
+      const blank = t.querySelector('[data-blank]')!
+      expect(blank.querySelector('[aria-hidden="true"]')!.textContent).toBe('?')
+      expect(blank.querySelector('.sr-only')!.textContent).toBe('blank')
+      expect(t.outerHTML).not.toMatch(/20(?!0)/)
+      expect(t.outerHTML).not.toMatch(/style=|#[0-9a-f]{3}|rgb/i)
+    } finally {
+      document.body.classList.remove('contrast-high')
+    }
+  })
+
+  test('a percent bar draws 0% to 100% over 0 to the total, split and shaded as the item says, never labelling the answer', () => {
+    const { container } = render(<div>
+      <Visual v={{ kind: 'percentBar', parts: 10, shaded: 8, total: 150, money: true }} />
+      <Visual v={{ kind: 'percentBar', parts: 4, shaded: 3, total: 112, money: false }} />
+    </div>)
+    const [money, plain] = [...container.querySelectorAll('svg')]
+    const texts = (svg: Element): string[] => [...svg.querySelectorAll('text')].map(t => t.textContent ?? '')
+    expect(texts(money)).toEqual(['0%', '80%', '100%', '$0', '$150.00'])
+    expect(texts(plain)).toEqual(['0%', '75%', '100%', '0', '112'])
+    // Each bar is split into its parts; the same parts are shaded in both bars.
+    expect(money.querySelectorAll('[data-bar="percent"] [data-part]')).toHaveLength(10)
+    expect(money.querySelectorAll('[data-bar="amount"] [data-part]')).toHaveLength(10)
+    expect(money.querySelectorAll('[data-bar="percent"] [data-part="shaded"]')).toHaveLength(8)
+    expect(money.querySelectorAll('[data-bar="amount"] [data-part="shaded"]')).toHaveLength(8)
+    expect(plain.querySelectorAll('[data-bar="amount"] [data-part="shaded"]')).toHaveLength(3)
+    // The answers (120 and 84) are nowhere in the picture.
+    expect(money.outerHTML).not.toMatch(/>\$?120/)
+    expect(plain.outerHTML).not.toMatch(/>84</)
+  })
+
+  test('the Calculator button shows on a pct-applications item and not on a pct-of-number item', () => {
+    const show = (skillId: string): boolean => {
+      const item = generateItem(skillId, { seed: 3, choices: 3 })
+      const { unmount } = render(<Question item={item} settings={mkProfile().settings} busy={false} tower={[]} speechUnavailable={false}
+        saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+      const found = screen.queryByRole('button', { name: 'Calculator' }) !== null
+      unmount()
+      return found
+    }
+    expect(show('pct-applications')).toBe(true)
+    expect(show('pct-change')).toBe(true)
+    expect(show('pct-of-number')).toBe(false)
+    expect(show('pct-find')).toBe(false)
+  })
 })

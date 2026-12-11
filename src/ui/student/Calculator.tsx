@@ -8,7 +8,12 @@ type Op = '+' | '−' | '×' | '÷'
 export interface CalcState {
   /** The number shown, at most MAX_DISPLAY characters ("0", "1.23", "-2", "5." while typing). */
   display: string
-  /** The running total and the operator waiting for its second number. */
+  /**
+   * The full value behind a shown result (null while a number is being typed). Chaining uses it, so 100 ÷ 3 × 3 = gives
+   * 100 rather than working on the rounded 33.333333333.
+   */
+  exact: number | null
+  /** The running total (full value) and the operator waiting for its second number. */
   acc: number | null
   op: Op | null
   /** The next digit starts a new number (after an operator, = or a message). */
@@ -17,15 +22,15 @@ export interface CalcState {
   message: string | null
 }
 
-export const CALC_START: CalcState = { display: '0', acc: null, op: null, fresh: true, message: null }
+export const CALC_START: CalcState = { display: '0', exact: null, acc: null, op: null, fresh: true, message: null }
 
 const DIV_ZERO = 'Can’t divide by 0'
 const TOO_BIG = 'Too big to show'
 const OPS: Record<Op, (a: number, b: number) => number> = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b }
 const isOp = (k: string): k is Op => k in OPS
 
-/** What the calculator shows: the message, if there is one, or the number. */
-export const calcShown = (s: CalcState): string => s.message ?? s.display
+/** What the calculator shows: the message, if there is one, or the number (with a real minus sign, "−7"). */
+export const calcShown = (s: CalcState): string => s.message ?? s.display.replace('-', '−')
 
 /**
  * `n` as display text of at most MAX_DISPLAY characters: rounded to 12 significant digits (so 0.1 + 0.2 shows 0.3),
@@ -43,7 +48,7 @@ function fit(n: number): string | null {
 
 /** Works out `acc op shown`: the new state showing the result, or a message (divide by 0, too big). */
 function compute(s: CalcState): { value: number } | { message: string } {
-  const b = Number(s.display)
+  const b = s.exact ?? Number(s.display)
   if (s.acc === null || s.op === null) return { value: b }
   if (s.op === '÷' && b === 0) return { message: DIV_ZERO }
   return { value: OPS[s.op](s.acc, b) }
@@ -57,7 +62,7 @@ export function calcStep(s: CalcState, key: string): CalcState {
   if (key === 'Clear') return CALC_START
   if (/^\d$/.test(key) || key === '.') {
     const start = s.message !== null ? CALC_START : s
-    if (start.fresh) return { ...start, display: key === '.' ? '0.' : key, fresh: false, message: null }
+    if (start.fresh) return { ...start, display: key === '.' ? '0.' : key, exact: null, fresh: false, message: null }
     if (key === '.') return start.display.includes('.') || start.display.length >= MAX_DISPLAY ? start : { ...start, display: start.display + '.' }
     if (start.display.length >= MAX_DISPLAY) return start
     return { ...start, display: start.display === '0' ? key : start.display + key }
@@ -71,7 +76,7 @@ export function calcStep(s: CalcState, key: string): CalcState {
     if ('message' in r) return { ...CALC_START, message: r.message }
     const shown = fit(r.value)
     if (shown === null) return { ...CALC_START, message: TOO_BIG }
-    return { display: shown, acc: key === '=' ? null : Number(shown), op: key === '=' ? null : key, fresh: true, message: null }
+    return { display: shown, exact: r.value, acc: key === '=' ? null : r.value, op: key === '=' ? null : key, fresh: true, message: null }
   }
   return s
 }
@@ -90,7 +95,7 @@ export function Calculator() {
         {KEYS.map(k => (
           <button key={k} type="button" aria-label={KEY_LABEL[k] ? `Calculator ${KEY_LABEL[k].toLowerCase()}` : `Calculator ${k}`} onClick={() => press(k)}>{k}</button>
         ))}
-        <button type="button" class="calc-clear" onClick={() => press('Clear')}>Clear</button>
+        <button type="button" class="calc-clear" aria-label="Calculator clear" onClick={() => press('Clear')}>Clear</button>
       </div>
     </div>
   )

@@ -5,7 +5,8 @@ once it is installed. Everything a student does stays on that Chromebook. Nothin
 
 ## What it checks
 
-Four strands, in this order. The calculator is never offered for these skills.
+Six strands, in this order. A basic calculator is offered only for discounts, sales tax, tips and interest, and
+for percent increase and decrease, where the GED allows one.
 
 - **Number sense:** read numbers aloud (a teacher check), write numbers from spoken form, place value, compare and
   order numbers, rounding, number line.
@@ -18,8 +19,14 @@ Four strands, in this order. The calculator is never offered for these skills.
   numbers, multiply fractions, divide fractions.
 - **Measurement:** tell time, elapsed time, count money, make change, pick a sensible unit,
   customary conversions, metric conversions, read a ruler, read scales and gauges.
+- **Decimals:** what a decimal means, compare and order decimals, round decimals, add and subtract
+  decimals, multiply decimals, divide decimals, fractions and decimals.
+- **Ratios and percents:** ratios, rates and unit price, proportions, what a percent means, percent,
+  decimal and fraction, percent of a number, find the percent or the whole, discounts, sales tax,
+  tips and interest (calculator), percent increase and decrease (calculator).
 
 Students type fractions on a fraction pad, money on a pad with a fixed `$` and a decimal point,
+decimals and percents on the same number pad (percents with a fixed `%`),
 and times in hour and minute boxes (`__ : __` for a clock time, `__ hours __ minutes` for a length
 of time).
 

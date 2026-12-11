@@ -1,10 +1,12 @@
 import type { Dec, VisualSpec } from '../../domain/types'
-import { decLabel } from '../../domain/decimals'
+import { dec, decLabel } from '../../domain/decimals'
+import { moneyLabel } from '../../domain/items/decimalBasics'
 import { formatNumber } from '../../domain/items/distractors'
 
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
- * measurement pictures (clock, ruler, gauge, measuring cup, money) or decimal pictures (hundred grid, decimal line).
+ * measurement pictures (clock, ruler, gauge, measuring cup, money), decimal pictures (hundred grid, decimal line) or
+ * ratio and percent pictures (ratio table, percent bar).
  * Every SVG draws in currentColor, and its aria-label says what the picture is, never the reading.
  */
 export function Visual({ v }: { v: VisualSpec }) {
@@ -72,10 +74,10 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <HundredGrids shaded={v.shaded} count={v.grids ?? 1} />
     case 'decimalLine':
       return <DecimalLine min={v.min} max={v.max} ticks={v.ticks} mark={v.mark} />
-    // Stage 3 pictures drawn from Task 12 (ratioTable, percentBar). Nothing until then.
     case 'ratioTable':
+      return <RatioTable rows={v.rows} />
     case 'percentBar':
-      return null
+      return <PercentBar {...v} />
   }
 }
 
@@ -170,8 +172,9 @@ function HundredGrids({ shaded, count }: { shaded: number; count: number }) {
             {Array.from({ length: 100 }, (_, k) => {
               const col = Math.floor(k / 10)
               const row = k % 10
+              // 1.5 wide so the lines still show through the shading (≥ 3:1 in high contrast, theme.css).
               return <rect key={k} data-cell data-col={col} x={left + col * cell} y={4 + row * cell} width={cell} height={cell}
-                stroke="currentColor" stroke-width="1" {...shadeProps(g * 100 + k < shaded)} />
+                stroke="currentColor" stroke-width="1.5" {...shadeProps(g * 100 + k < shaded)} />
             })}
             <rect x={left} y="4" width={side} height={side} fill="none" stroke="currentColor" stroke-width="3" />
           </g>
@@ -195,6 +198,59 @@ function DecimalLine({ min, max, ticks, mark }: { min: Dec; max: Dec; ticks: num
       <text x={x(0)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{decLabel(min)}</text>
       <text x={x(ticks)} y="106" text-anchor="middle" font-size="18" fill="currentColor">{decLabel(max)}</text>
       <path data-arrow={mark} d={`M ${x(mark)} 50 l -10 -22 h 20 z`} fill="currentColor" />
+    </svg>
+  )
+}
+
+// ---------- Ratio and percent pictures ----------
+
+/**
+ * A ratio table as a real HTML table, so a screen reader reads every known number by row. The blank shows "?" and is
+ * read as "blank", never its value (Stage 2 Ruling R19).
+ */
+function RatioTable({ rows }: { rows: { label: string; values: (number | null)[] }[] }) {
+  return (
+    <table class="visual ratio-table">
+      <tbody>
+        {rows.map((r, ri) => (
+          <tr key={ri}>
+            <th scope="row">{r.label}</th>
+            {r.values.map((v, i) => (v === null
+              ? <td key={i} data-blank class="ratio-blank"><span aria-hidden="true">?</span><span class="sr-only">blank</span></td>
+              : <td key={i}>{formatNumber(v)}</td>))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/**
+ * A 0%–100% bar over a 0-to-total bar, both in `parts` equal parts with the first `shaded` shaded, joined by a dashed
+ * line where the shading ends. Labelled: 0%, the shaded percent (it is in the prompt) and 100% above; 0 and the total
+ * below. The amount at the dashed line (the answer) is never labelled. A plain total has no unit: the prompt names it.
+ */
+function PercentBar({ parts, shaded, total, money }: { parts: number; shaded: number; total: number; money: boolean }) {
+  const x = (i: number): number => 40 + (i / parts) * 520
+  const bar = (name: string, y: number) => (
+    <g data-bar={name}>
+      {Array.from({ length: parts }, (_, i) => (
+        <rect key={i} x={x(i)} y={y} width={520 / parts} height="46" stroke="currentColor" stroke-width="3" {...shadeProps(i < shaded)} />
+      ))}
+    </g>
+  )
+  const amount = (n: number): string => (money ? (n === 0 ? '$0' : moneyLabel(dec(Math.round(n * 100), 2))) : formatNumber(n))
+  return (
+    <svg class="visual percent-bar" viewBox="0 0 600 196" role="img"
+      aria-label="Two bars split into equal parts, some shaded: percents on the top bar, amounts on the bottom bar">
+      <text x={x(0)} y="24" text-anchor="middle" font-size="18" fill="currentColor">0%</text>
+      <text x={x(shaded)} y="24" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">{formatNumber((100 * shaded) / parts)}%</text>
+      <text x={x(parts)} y="24" text-anchor="middle" font-size="18" fill="currentColor">100%</text>
+      {bar('percent', 34)}
+      {bar('amount', 112)}
+      <line x1={x(shaded)} y1="30" x2={x(shaded)} y2="162" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" />
+      <text x={x(0)} y="186" text-anchor="middle" font-size="18" fill="currentColor">{amount(0)}</text>
+      <text x={x(parts)} y="186" text-anchor="middle" font-size="18" fill="currentColor">{amount(total)}</text>
     </svg>
   )
 }

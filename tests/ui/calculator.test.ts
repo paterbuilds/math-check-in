@@ -31,7 +31,7 @@ describe('calcStep (Stage 3 §12: first real use of the calculator)', () => {
   test('0.1 + 0.2 = shows 0.3', () => {
     expect(shows('0 . 1 + 0 . 2 =')).toBe('0.3')
     expect(shows('1 . 1 × 1 . 1 =')).toBe('1.21')
-    expect(shows('3 − 5 =')).toBe('-2')
+    expect(shows('3 − 5 =')).toBe('−2')
   })
 
   test('5 ÷ 0 = shows "Can\'t divide by 0", and the next digit starts fresh', () => {
@@ -71,8 +71,23 @@ describe('calcStep (Stage 3 §12: first real use of the calculator)', () => {
   test('results are rounded to fit: 1 ÷ 3 = and 2 ÷ 3 =', () => {
     expect(shows('1 ÷ 3 =')).toBe('0.3333333333')
     expect(shows('2 ÷ 3 =')).toBe('0.6666666667')
-    expect(shows('0 − 1 ÷ 3 =')).toBe('-0.333333333')
+    expect(shows('0 − 1 ÷ 3 =')).toBe('−0.333333333')
     expect(shows('1 2 3 4 5 6 . 7 8 9 × 1 . 0 0 0 0 1 =')).toBe('123458.02357')
+  })
+
+  test('chaining keeps the full value, not the rounded display: 100 ÷ 3 × 3 = and 100 ÷ 3 = × 3 = show 100', () => {
+    expect(shows('1 0 0 ÷ 3 ×')).toBe('33.333333333')
+    expect(shows('1 0 0 ÷ 3 × 3 =')).toBe('100')
+    expect(shows('1 0 0 ÷ 3 = × 3 =')).toBe('100')
+    expect(shows('2 ÷ 3 = × 3 =')).toBe('2')
+    // A number typed after = replaces the kept value.
+    expect(shows('1 0 0 ÷ 3 = 5 × 3 =')).toBe('15')
+    expect(shows('1 0 0 ÷ 3 = + 0 =')).toBe('33.333333333')
+  })
+
+  test('negative results show a real minus sign', () => {
+    expect(shows('2 − 9 =')).toBe('−7')
+    expect(shows('2 − 9 = × 2 =')).toBe('−14')
   })
 
   test('a result too big for the display shows a message', () => {

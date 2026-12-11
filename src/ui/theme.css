@@ -120,6 +120,15 @@ button.time-box[aria-pressed='true'] { outline: 4px solid var(--accent); outline
 .hundred-grid { height: 14rem; width: auto; max-width: 100%; }
 .fraction-circle { height: 10rem; width: auto; max-width: 100%; }
 body.contrast-high .frac-shade, body.contrast-high .shade { fill-opacity: 0.6; }
+/* Lighter shading in the hundred grid, so its thin lines stay ≥ 3:1 against shaded squares in high contrast. */
+body.contrast-high .hundred-grid .frac-shade { fill-opacity: 0.5; }
+.percent-bar { width: 100%; max-width: 36rem; }
+.ratio-table { border-collapse: collapse; font-size: 1.25rem; }
+.ratio-table th, .ratio-table td { border: 2px solid var(--muted); padding: 0.5rem 0.9rem; }
+.ratio-table th { text-align: left; font-weight: 700; }
+.ratio-table td { text-align: center; min-width: 3.5rem; font-variant-numeric: tabular-nums; }
+.ratio-blank { font-weight: 700; }
+body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-width: 3px; }
 .clock { width: 15rem; max-width: 100%; height: auto; }
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
