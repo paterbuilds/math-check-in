@@ -69,7 +69,8 @@ function calc(a: Dec, op: Op, b: Dec): Dec {
  * A one-operation story: half typed, half multiple choice. decOperands are always set, as written (money with 2
  * places), so the classifier sees the slips a student makes on the numbers shown. Wrong choices come from decOpWrongs
  * (money: only whole cents; decimals: at most 3 places; never 0). On money items the point-ignored total ($71,750.00
- * for a Saturday shift) is not offered as a choice; typed, it still classifies as wholeNumberThinking.
+ * for a Saturday shift) is not offered as a choice; typed, it still classifies as wholeNumberThinking. Nor, on a money
+ * sum or difference, is the point lined up on the right ($181.26 − $92.00 as 18126 − 92): both amounts show 2 places.
  */
 function opItem(rng: Rng, n: ChoiceCount, skillId: string, prompt: string, a: Dec, op: Op, b: Dec, money: boolean): Made {
   const value = calc(a, op, b)
@@ -78,9 +79,10 @@ function opItem(rng: Rng, n: ChoiceCount, skillId: string, prompt: string, a: De
     return money ? { ...b0, speak: speakMath(prompt), answer: { kind: 'money', cents: centsOf(value) } } : decTypedMade(b0, value)
   }
   const pointIgnored = money ? ignorePoint(a, b, op) : null
-  const wrongs = decOpWrongs(a, b, op).filter(w => w.value.units > 0 && placesOf(w.value) <= (money ? 2 : 3) &&
+  const misaligned = (w: DecWrong): boolean => money && (op === '+' || op === '-') && w.error === 'placeValue'
+  const wrongs = decOpWrongs(a, b, op).filter(w => w.value.units > 0 && placesOf(w.value) <= (money ? 2 : 3) && !misaligned(w) &&
     !(pointIgnored && w.error === 'wholeNumberThinking' && decEq(w.value, pointIgnored.value)))
-  return decChoiceMade(b0, rng, value, wrongs, n, money ? moneyLabel : decLabel)
+  return decChoiceMade(b0, rng, value, wrongs, n, money ? moneyLabel : decLabel, money ? 2 : 0)
 }
 
 // ---------- dec-meaning ----------
@@ -195,7 +197,7 @@ const roundGas = story(ROUND, 'gas', (rng, { choices }) => {
   const prompt = `Your gas comes to ${decLabel(x)} dollars before the pump rounds to the nearest cent. How much do you pay?`
   const r = roundDec(x, 2)
   if (rng.next() < 0.5) return { ...base(ROUND, prompt), speak: speakMath(prompt), answer: { kind: 'money', cents: centsOf(r) } }
-  return decChoiceMade(base(ROUND, prompt), rng, r, roundWrongs(x, 2), choices, moneyLabel)
+  return decChoiceMade(base(ROUND, prompt), rng, r, roundWrongs(x, 2), choices, moneyLabel, 2)
 }, item => answerFor(item, halfUp(/comes to ([\d,.]+) dollars/.exec(item.prompt)![1], 2)))
 
 /** A typed-or-choice rounding story: x rounded to p places. */

@@ -85,3 +85,9 @@ test.each([
 test('a sentence-ending period after a whole number is not a decimal point', () => {
   expect(speakMath('You have 5. Then you get 3.')).toBe(speakText('You have 5. Then you get 3.'))
 })
+
+test('a comma right after a number is kept, so the pause is read', () => {
+  expect(speakText('1 is less than 5, so round down.')).toBe('one is less than five, so round down.')
+  expect(speakText('Packs of 12, 15 and 18')).toBe('Packs of twelve, fifteen and eighteen')
+  expect(speakText('It costs 1,250 dollars')).toBe('It costs one thousand two hundred fifty dollars')
+})

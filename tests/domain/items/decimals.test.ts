@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import fc from 'fast-check'
-import { isCorrect, parseDecimal } from '../../../src/domain/answers'
+import { isCorrect, parseDecimal, parseFraction } from '../../../src/domain/answers'
+import { gcd } from '../../../src/domain/math'
+import { wordsToDec } from '../../../src/domain/items/decimalBasics'
 import { decEq, decNorm } from '../../../src/domain/decimals'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
@@ -329,6 +331,63 @@ describe('spot-the-mistake', () => {
     for (const t of allTemplates.filter(x => x.format === 'spotMistake')) {
       const bad = new Set(Array.from({ length: 200 }, (_, i) => { const it = build(t, i + 1); return it.answer.kind === 'choice' ? it.answer.choiceId : '' }))
       expect(bad.size, t.id).toBeGreaterThanOrEqual(2)
+    }
+  })
+})
+
+describe('checkpoint sample review regressions', () => {
+  const choiceItems = allTemplates.flatMap(t => [2, 3, 4].flatMap(n => Array.from({ length: 300 }, (_, i) => build(t, i + 1, n as 2 | 3 | 4))))
+    .filter(i => i.choices && i.format !== 'spotMistake')
+  const valueOf = (label: string): Dec | null => parseDecimal(label.replace(/^about |^\$/, '').replace(/,/g, ''))
+
+  test('a repeated wrong value keeps its first tag, whatever the shuffle', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const cs = buildDecChoices(createRng(seed), d(5, 1), [{ value: d(5, 0), error: 'wholeNumberThinking' }, { value: d(5, 0), error: 'placeValue' }, { value: d(6, 1), error: 'concept' }], 3)
+      expect(cs.find(c => c.label === '5')!.error).toBe('wholeNumberThinking')
+    }
+  })
+
+  test('naming a decimal: the digits read as a whole number (0.7 -> seven) are always whole-number thinking', () => {
+    const named = choiceItems.filter(i => i.skillId === 'dec-meaning' && i.format !== 'visual' && !/What is the \d worth/.test(i.prompt))
+    const choiceValue = (label: string): Dec => valueOf(label) ?? wordsToDec(label.toLowerCase())
+    let seen = 0
+    for (const i of named) {
+      const right = decNorm(choiceValue(i.choices!.find(c => i.answer.kind === 'choice' && c.id === i.answer.choiceId)!.label))
+      if (right.places !== 1) continue
+      for (const c of i.choices!) {
+        if (decEq(choiceValue(c.label), d(right.units, 0))) { seen++; expect(c.error, `${i.id} ${c.label}`).toBe('wholeNumberThinking') }
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+
+  test('money choices: a near-miss filler is a cent or a few cents away, never a dollar', () => {
+    for (const i of choiceItems.filter(x => x.choices!.every(c => c.label.startsWith('$')))) {
+      const right = correctDec(i)!
+      for (const c of i.choices!.filter(x => x.error === 'unknown')) {
+        const cents = (x: Dec): number => decNorm(x).units * 10 ** (2 - decNorm(x).places)
+        const diff = Math.abs(cents(valueOf(c.label)!) - cents(right))
+        expect(diff, `${i.id} ${c.label}`).toBeLessThanOrEqual(5)
+      }
+    }
+  })
+
+  test('money + and −: no "point lined up on the right" choice, since both amounts show 2 places', () => {
+    const money = choiceItems.filter(i => i.decOperands && ['+', '-'].includes(i.decOperands.op) && i.choices!.every(c => c.label.startsWith('$')))
+    expect(money.length).toBeGreaterThan(0)
+    for (const i of money) expect(i.choices!.filter(c => c.error === 'placeValue').map(c => c.label), i.id).toEqual([])
+  })
+
+  test('fraction choices for a shaded grid are in lowest terms (digit misreadings aside) and fillers are less than 1', () => {
+    const grids = choiceItems.filter(i => i.skillId === 'dec-frac-convert' && i.visual?.kind === 'grid100')
+    expect(grids.length).toBeGreaterThan(0)
+    for (const i of grids) {
+      for (const c of i.choices!) {
+        const f = parseFraction(c.label)!
+        if (c.error === 'placeValue' || c.error === 'wholeNumberThinking') continue // the misreading as written: 0.86 -> 8/6, 86/10
+        expect(gcd(f.num, f.den), `${i.id} ${c.label}`).toBe(1)
+        if (c.error === 'unknown' || c.error === undefined) expect(f.num, `${i.id} ${c.label}`).toBeLessThan(f.den)
+      }
     }
   })
 })

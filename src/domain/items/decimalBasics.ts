@@ -3,7 +3,7 @@ import type { Choice, Dec, Frac, Item, VisualSpec } from '../types'
 import { parseFraction } from '../answers'
 import { gcd } from '../math'
 import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, decToFrac, fracToDec } from '../decimals'
-import { fracText } from '../fractions'
+import { fracText, fracValueEq } from '../fractions'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import { fromWords } from './numberSense'
@@ -50,12 +50,15 @@ const meaningVisual: ItemTemplate = {
 /** A value to name in words: 1–3 places, sometimes with a whole part. */
 const meaningValue = (rng: Rng): Dec => randDec(rng, 0, rng.next() < 0.3 ? 9 : 0, rng.int(1, 3))
 
-/** Wrong values for naming a decimal: a place off either way (only up to thousandths), and the digits read as a whole number. */
+/**
+ * Wrong values for naming a decimal: the digits read as a whole number, and a place off either way (only up to
+ * thousandths). The whole-number reading is listed first, so for one place (0.7 -> seven, also 0.7 × 10) it keeps
+ * that tag on every seed.
+ */
 export function namingWrongs(v: Dec): DecWrong[] {
   const n = decNorm(v)
-  const out: DecWrong[] = [shiftWrong(n, 1)]
+  const out: DecWrong[] = [{ value: dec(n.units, 0), error: 'wholeNumberThinking' }, shiftWrong(n, 1)]
   if (n.places < 3) out.push(shiftWrong(n, -1))
-  out.push({ value: dec(n.units, 0), error: 'wholeNumberThinking' })
   return out
 }
 
@@ -267,7 +270,7 @@ const roundSymbolic: ItemTemplate = {
       const speak = speakMath(`Round ${decLabel(x)} dollars to the nearest cent.`)
       const r = roundDec(x, 2)
       if (rng.next() < 0.5) return { skillId: ROUND, format: 'symbolic', prompt, speak, answer: { kind: 'money', cents: centsOf(r) } }
-      return decChoiceMade({ skillId: ROUND, format: 'symbolic', prompt, speak }, rng, r, roundWrongs(x, 2), choices, moneyLabel)
+      return decChoiceMade({ skillId: ROUND, format: 'symbolic', prompt, speak }, rng, r, roundWrongs(x, 2), choices, moneyLabel, 2)
     }
     const p = rng.int(0, 2)
     const x = roundCase(rng, p)
@@ -383,6 +386,13 @@ const convertVisual: ItemTemplate = {
       { value: F(k, 10), error: 'placeValue' }, // hundredths read as tenths
       { value: decToFrac(dec(100 - k, 2)), error: 'concept' }, // the unshaded part
     ].filter(w => w.value.num > 0 && w.value.den > 0) as FracWrong[]
+    // Too few distinct wrongs (1/2 and n/10 lose their digit reading to the answer): one row of 10 miscounted, in
+    // lowest terms, so the fillers are never 2/2, 3/2 or 4/10.
+    const answer = decToFrac(dec(k, 2))
+    const real = wrongs.filter((w, i) => !fracValueEq(w.value, answer) && !wrongs.slice(0, i).some(o => fracValueEq(o.value, w.value)))
+    if (real.length < choices - 1) {
+      for (const r of [k + 10, k - 10]) if (r > 0 && r < 100) wrongs.push({ value: decToFrac(dec(r, 2)), error: 'unknown' })
+    }
     return fracChoiceMade({ skillId: CONVERT, format: 'visual', prompt, visual: { kind: 'grid100', shaded: k } }, rng, decToFrac(dec(k, 2)), wrongs, choices)
   },
   solve: item => {

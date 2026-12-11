@@ -45,20 +45,22 @@ export const decimalsIn = (text: string): Dec[] =>
 
 /**
  * n choices: the correct decimal plus n-1 wrong ones. Wrongs equal in value to the answer or to each other are dropped;
- * if too few remain, near misses one step away in the answer's last place, tagged 'unknown', fill the rest.
- * Labels are decLabel (or `label`); order is shuffled.
+ * if too few remain, near misses one step away in the answer's last place (at least `minPlaces`: 2 for money, so a
+ * filler is a cent off, not a dollar), tagged 'unknown', fill the rest. A value listed twice keeps its first tag, so a
+ * choice's tag never depends on the shuffle. Labels are decLabel (or `label`); order is shuffled.
  */
-export function buildDecChoices(rng: Rng, correct: Dec, wrongs: DecWrong[], n: ChoiceCount, label: (x: Dec) => string = decLabel): Choice[] {
+export function buildDecChoices(rng: Rng, correct: Dec, wrongs: DecWrong[], n: ChoiceCount, label: (x: Dec) => string = decLabel, minPlaces = 0): Choice[] {
   const used: Dec[] = [correct]
   const isUsed = (v: Dec): boolean => used.some(u => decEq(u, v))
+  const distinct = wrongs.filter((w, i) => !wrongs.slice(0, i).some(o => decEq(o.value, w.value)))
   const picked: DecWrong[] = []
-  for (const w of rng.shuffle(wrongs)) {
+  for (const w of rng.shuffle(distinct)) {
     if (picked.length >= n - 1 || isUsed(w.value)) continue
     used.push(w.value)
     picked.push(w)
   }
   const c = decNorm(correct)
-  const unit = dec(1, c.places)
+  const unit = dec(1, Math.max(c.places, minPlaces))
   for (let k = 1; picked.length < n - 1; k++) {
     const step = decMul(unit, dec(k, 0))
     const near = [decAdd(c, step), ...(decCmp(c, step) > 0 ? [decSub(c, step)] : [])]
@@ -78,10 +80,10 @@ export function buildDecChoices(rng: Rng, correct: Dec, wrongs: DecWrong[], n: C
 /** A decimal multiple-choice item; spoken from the prompt unless speak is given. */
 export function decChoiceMade(
   base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'decOperands'>>,
-  rng: Rng, correct: Dec, wrongs: DecWrong[], n: ChoiceCount, label?: (x: Dec) => string,
+  rng: Rng, correct: Dec, wrongs: DecWrong[], n: ChoiceCount, label?: (x: Dec) => string, minPlaces?: number,
 ): Made {
   const { speak, ...rest } = base
-  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: decChoiceId(correct) }, choices: buildDecChoices(rng, correct, wrongs, n, label) }
+  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: decChoiceId(correct) }, choices: buildDecChoices(rng, correct, wrongs, n, label, minPlaces) }
 }
 
 /** A typed-decimal item; spoken from the prompt unless speak is given. */
