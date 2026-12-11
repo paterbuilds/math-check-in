@@ -472,6 +472,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
 describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)', () => {
   const misses = (rs: Response[], unit: string): number => rs.filter(r => unitOf(r.item) === unit && (r.idk || !r.correct)).length
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('knows-everything, 20 seeds: no notYet with < 2 misses; notYet share of tested units ≤ 2%', () => {
     let tested = 0
     let notYet = 0
@@ -488,7 +489,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
     expect(tested).toBeGreaterThan(500)
     expect(notYet / tested).toBeLessThanOrEqual(0.02)
-  })
+  }, 60_000)
 
   const spotChecks = (r: Run, id: string): number => r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === id).length
 
@@ -541,6 +542,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
   })
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no dec-add-sub item is asked before money-count, add-multidigit and sub-multidigit are resolved', () => {
     const gates = ['money-count', 'add-multidigit', 'sub-multidigit']
     expect(skillOf('dec-add-sub').prereqs).toContain('money-count')
@@ -565,7 +567,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       }
     }
     expect(seen).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
   test('Ruling S7: knows decimals, fails frac-equivalent (fractions slowed by failed multiplication facts): frac-meaning is asked, not assumed via dec-add-sub', () => {
     // dec-add-sub waits until frac-meaning (a Fractions prerequisite of dec-meaning, below dec-add-sub) is resolved, so
@@ -634,6 +636,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'pct-convert').every(x => x.correct)).toBe(true)
   })
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('knows-everything, several seeds: pct-meaning (two levels below the waiting entry pct-of-number) is not asked before it', () => {
     // pct-of-number waits on dec-multiply and dec-frac-convert; the sweep defers its whole same-strand closure, not only
     // pct-convert, so pct-meaning is assumed below it or only asked after the entry.
@@ -645,8 +648,9 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       expect([seed, firstEntry >= 0]).toEqual([seed, true])
       expect([seed, firstMeaning === -1 || firstMeaning > firstEntry]).toEqual([seed, true])
     }
-  })
+  }, 60_000)
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no Ratios and percent item before the cross-strand prerequisites below it (its Decimals ones included) are resolved', () => {
     // Ruling S7: a skill waits on the other-strand prerequisites of every same-strand skill below it, so unit-rate waits on
     // dec-divide and on frac-equivalent (through ratio-meaning).
@@ -682,8 +686,9 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
     expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate', 'pct-of-number', 'pct-change']))
     expect(decimalGates).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
     let seen = 0
     for (let seed = 1; seed <= 6; seed++) {
@@ -703,8 +708,9 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       }
     }
     expect(seen).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
     // The final sweep defers a same-strand prerequisite of an entry skill still waiting on cross-strand gating, so
     // money-change (waiting on sub-across-zeros) is asked first and money-count below it is assumed once it is mastered.
@@ -724,5 +730,5 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     const r = run(knowsEverything())
     expect(skillStatuses(r.diagnosticState).get('money-count')).toBe('assumed')
     expect(spotChecks(r, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
-  })
+  }, 60_000)
 })
