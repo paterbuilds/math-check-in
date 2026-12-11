@@ -1,11 +1,13 @@
+import type { SDec } from './signedDec'
+
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
-export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'unknown'
+export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'sign' | 'unknown'
 /** Every ErrorType value, in teacher display order; the check below fails to compile if ErrorType gains a member missing here. */
-export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'unknown'] as const satisfies readonly ErrorType[]
+export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'unknown'] as const satisfies readonly ErrorType[]
 const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
 void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent' | 'negatives' | 'exponents'
 
 /** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
 export interface Frac { whole: number; num: number; den: number }
@@ -31,14 +33,19 @@ export interface Skill {
 export interface Choice { id: string; label: string; error?: ErrorType }
 
 export type Answer =
+  /** value may be negative (Stage 4 signed items only). */
   | { kind: 'number'; value: number; keepLeadingZeros?: false }
   | { kind: 'digits'; value: string }
   | { kind: 'choice'; choiceId: string }
   | { kind: 'fraction'; value: Frac; mustSimplify?: true; form?: 'mixed' | 'improper' }
-  | { kind: 'money'; cents: number }
+  /** cents stays non-negative; negative marks a value below zero (Stage 4 signed items only). */
+  | { kind: 'money'; cents: number; negative?: true }
   | { kind: 'time'; hours: number; minutes: number; mode: 'clock' | 'duration' }
-  /** The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%). */
-  | { kind: 'decimal'; units: number; places: number; percent?: true }
+  /**
+   * The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%).
+   * negative: the value is below zero (Stage 4 signed items only; units stays non-negative).
+   */
+  | { kind: 'decimal'; units: number; places: number; percent?: true; negative?: true }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -70,6 +77,10 @@ export type VisualSpec =
   | { kind: 'ratioTable'; rows: [{ label: string; values: (number | null)[] }, { label: string; values: (number | null)[] }] }
   /** A 0%–100% bar over a 0-to-total bar, in `parts` equal parts with `shaded` of them shaded; money: the total is dollars. */
   | { kind: 'percentBar'; parts: 2 | 4 | 5 | 10; shaded: number; total: number; money: boolean }
+  /** A vertical thermometer scale; value is on a tick ((value − min) / step is whole). Values may be negative. */
+  | { kind: 'thermometer'; unit: 'F' | 'C'; min: number; max: number; step: number; labelEvery: number; value: number }
+  /** A side × side square of tiles (a cube of side³ when cube). */
+  | { kind: 'tileSquare'; side: number; cube?: true }
 
 /** The kind of percent application in a pct-applications item. */
 export type PctAppKind = 'discount' | 'tax' | 'tip' | 'interest'
@@ -131,6 +142,15 @@ export interface Item {
    * generic decimal, money and fraction rules.
    */
   ratioPctOperands?: RatioPctOperands
+  /**
+   * Stage 4 (spec §8.1): the answer may be negative. Typed answers take one leading sign ("-" or "−"), are graded with
+   * the signed parsers and sent in signed canonical form. Items without it parse and grade exactly as in Stage 3.
+   */
+  signed?: true
+  /** Single-operation signed items (Negatives strand; used to classify typed errors). */
+  signedOperands?: { a: SDec; b: SDec; op: Op }
+  /** Exponent items (used to classify typed errors): a power base^exp, or scientific notation mantissa × 10^exp. */
+  expOperands?: { base: number; exp: number } | { mantissa: Dec; exp: number }
   seed: number
   templateId: string
 }

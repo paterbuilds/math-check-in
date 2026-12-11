@@ -77,6 +77,9 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <RatioTable rows={v.rows} />
     case 'percentBar':
       return <PercentBar {...v} />
+    case 'thermometer':
+    case 'tileSquare':
+      return null // Drawn in Stage 4 Tasks 7 and 11.
   }
 }
 

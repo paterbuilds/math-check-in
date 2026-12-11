@@ -303,6 +303,11 @@ describe('classifyError: decimals', () => {
   test('unparsable or empty is lostTrack', () => {
     for (const s of ['', '  ', 'abc', '1.2.3', '$']) expect(classifyError(decOp('2.5', '1.25', '+'), s), s).toBe('lostTrack')
   })
+  test('Stage 4 guard: a typed sign on an unsigned Stage 3 item is still lostTrack (Dec stays non-negative)', () => {
+    expect(classifyError(decOp('2.5', '1', '-'), '-1.5')).toBe('lostTrack')
+    expect(classifyError(decOp('2.5', '1', '-'), '−1.5')).toBe('lostTrack')
+    expect(classifyError(moneyOp('20', '13.45', '-'), '-6.55')).toBe('lostTrack')
+  })
   test('the point ignored is wholeNumberThinking', () => {
     expect(classifyError(decOp('0.3', '0.2', '×'), '6')).toBe('wholeNumberThinking')
     expect(classifyError(decOp('12.4', '3.75', '+'), '499')).toBe('wholeNumberThinking')
