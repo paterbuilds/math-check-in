@@ -139,7 +139,7 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
-.thermometer { width: 13rem; max-width: 100%; height: auto; }
+.thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
 .money { width: 100%; max-width: 36rem; max-height: 22rem; }
 .base-ten { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; }
 .bt-group { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; max-width: 16rem; }

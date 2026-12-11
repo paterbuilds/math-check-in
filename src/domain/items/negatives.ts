@@ -185,7 +185,8 @@ const meaningVisual: ItemTemplate = {
     const top = unit === 'F' ? 100 : 40
     const [step, labelEvery] = rng.pick([[1, 10], [2, 10], [5, 20]])
     const min = -labelEvery * rng.int(1, Math.floor(30 / labelEvery))
-    const max = min + labelEvery * rng.int(Math.max(3, -min / labelEvery + 1), Math.min(7, (top - min) / labelEvery))
+    // At most 40 ticks, so the picture fits a Chromebook screen beside the pad (steps of 1 span at most 40 degrees).
+    const max = min + labelEvery * rng.int(Math.max(3, -min / labelEvery + 1), Math.min(7, (top - min) / labelEvery, Math.floor((40 * step) / labelEvery)))
     const zeroAt = -min / step, ticks = (max - min) / step
     let j: number
     do j = above ? rng.int(zeroAt, ticks - 1) : rng.int(1, zeroAt - 1)

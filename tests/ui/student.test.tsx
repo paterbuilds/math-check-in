@@ -1520,3 +1520,25 @@ describe('the "−" key, number-line zero and thermometer (Stage 4 §8.2, §8.5)
     }
   })
 })
+
+describe('thermometer size (Task 7 review)', () => {
+  test('every generated thermometer fits a Chromebook screen: at 13rem (208 px) wide it is at most 460 px tall', () => {
+    const tpl = templatesFor('neg-meaning').find(t => t.format === 'visual')!
+    let seen = 0
+    let tallest = 0
+    for (let seed = 1; seed <= 600; seed++) {
+      const item = instantiate(tpl, createRng(seed), seed, 4)
+      if (item.visual?.kind !== 'thermometer') continue
+      seen++
+      const { container, unmount } = render(<Visual v={item.visual} />)
+      const [, , w, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+      tallest = Math.max(tallest, (h * 208) / w)
+      // Ticks stay at least 8 px apart on screen.
+      const ys = [...container.querySelectorAll('[data-tick]')].map(t => Number(t.getAttribute('y1')))
+      expect(((ys[0] - ys[1]) * 208) / w, JSON.stringify(item.visual)).toBeGreaterThanOrEqual(8)
+      unmount()
+    }
+    expect(seen).toBeGreaterThan(100)
+    expect(tallest).toBeLessThanOrEqual(460)
+  })
+})

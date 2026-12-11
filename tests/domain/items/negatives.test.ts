@@ -331,7 +331,11 @@ describe('skill-specific coverage', () => {
       if (v.kind !== 'thermometer') continue
       expect(v.min, JSON.stringify(v)).toBeGreaterThanOrEqual(-30)
       expect(v.max, JSON.stringify(v)).toBeLessThanOrEqual(v.unit === 'F' ? 100 : 40)
+      // At most 40 ticks, so the picture fits a Chromebook screen beside the pad.
+      expect((v.max - v.min) / v.step, JSON.stringify(v)).toBeLessThanOrEqual(40)
     }
+    // Every step pair is drawn (step 1 included).
+    expect(new Set(ts.map(v => (v.kind === 'thermometer' ? v.step : 0)))).toEqual(new Set([1, 2, 5]))
   })
   test('neg-compare: the picture is read, not the prompt: no arrow value in the words, every choice on an arrow, arrows on ticks', () => {
     const vis = itemsOf('neg-compare', 300, 'visual')

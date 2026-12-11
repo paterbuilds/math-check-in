@@ -95,9 +95,10 @@ const signedLabel = (n: number): string => (n < 0 ? `−${formatNumber(-n)}` : f
  */
 function Thermometer({ unit, min, max, step, labelEvery, value }: { unit: 'F' | 'C'; min: number; max: number; step: number; labelEvery: number; value: number }) {
   const ticks = Math.round((max - min) / step)
-  // At least 12 units between ticks, so a scale of many small steps grows taller rather than cramming its ticks.
+  // 10 units between ticks at least (8 px at 13rem wide), so a scale of many small steps grows taller rather than cramming
+  // its ticks; the generator keeps to 40 ticks, so the tallest drawing is 566 units (about 453 px at 13rem wide).
   const top = 80
-  const bottom = top + Math.max(280, ticks * 12)
+  const bottom = top + Math.max(280, ticks * 10)
   const y = (i: number): number => Number(round2(bottom - (i * (bottom - top)) / ticks))
   const on = (i: number, every: number): boolean => { const q = (i * step) / every; return Math.abs(q - Math.round(q)) < 1e-9 }
   const level = y(Math.round((value - min) / step))
