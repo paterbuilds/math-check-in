@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && !s.id.startsWith('pct-')) // TEMP until Stage 3 Task 10: percent skills have no templates yet
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -461,7 +461,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert'])
   })
 })
 
@@ -595,6 +595,19 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'dec-meaning').every(x => x.correct)).toBe(true)
   })
 
+  test('knows-everything: pct-convert sits below the mastered entry pct-of-number, is assumed and spot-checked (spec §7.4)', () => {
+    // pct-of-number is the percent cluster's entry; once it is mastered, pct-convert below it is assumed without
+    // diagnostic questions, so the spot-check (5% is not 0.5) is the only time it is asked.
+    const r = run(knowsEverything())
+    expect(r.finished).toBe(true)
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('pct-of-number')).toBe('mastered')
+    expect(diag.get('pct-convert')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'pct-convert')).toBe(false)
+    expect(spotChecks(r, 'pct-convert')).toBe(SPOT_CHECK_QUESTIONS)
+    expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'pct-convert').every(x => x.correct)).toBe(true)
+  })
+
   test('gating: no Ratios and percent item before the cross-strand prerequisites below it (its Decimals ones included) are resolved', () => {
     // Ruling S7: a skill waits on the other-strand prerequisites of every same-strand skill below it, so unit-rate waits on
     // dec-divide and on frac-equivalent (through ratio-meaning).
@@ -613,7 +626,9 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       for (let i = 0; i < 400; i++) {
         const step = nextStep(state, 7 + i)
         if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        if (skillOf(step.item.skillId).strand === 'ratiosPercent') {
+        // Gating is navigation (spec §7.3). A queued spot-check (§7.4) is exempt: in seed 6 a dec-meaning spot-check slip
+        // reopens dec-meaning just before the queued pct-convert spot-check, as with money-count (Ruling S5).
+        if (skillOf(step.item.skillId).strand === 'ratiosPercent' && step.context !== 'spotCheck') {
           seenSkills.add(step.item.skillId)
           const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
           for (const g of gatesOf(step.item.skillId)) {
@@ -626,7 +641,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
         state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
       }
     }
-    expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate']))
+    expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate', 'pct-of-number', 'pct-change']))
     expect(decimalGates).toBeGreaterThan(0)
   })
 

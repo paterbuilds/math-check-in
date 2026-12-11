@@ -86,7 +86,7 @@ function readEq(body: string): { x: Dec; op: string; y: Dec; z: Dec } {
 }
 
 /** Distinct by value, positive, with at most maxPlaces places; nulls dropped. */
-const keep = (ws: (DecWrong | null)[], maxPlaces: number): DecWrong[] =>
+export const keep = (ws: (DecWrong | null)[], maxPlaces: number): DecWrong[] =>
   ws.filter((w): w is DecWrong => !!w && w.value.units > 0 && placesOf(w.value) <= maxPlaces)
 
 // ---------- ratio-meaning ----------
