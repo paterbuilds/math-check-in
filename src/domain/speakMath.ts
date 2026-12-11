@@ -69,6 +69,9 @@ const ENDS_NUMBER = /[\d)%°⁰¹²³⁴⁵⁶⁷⁸⁹]/
 function speakSymbols(text: string): string {
   return text
     .replace(/\|([^|]+)\|/g, ' the absolute value of $1 ')
+    // "5 − (−3)" reads "five minus negative three": a parenthesis holding only a signed number is not read. It stays
+    // when a power follows, so "(−2)²" reads differently from "−2²", and after a number ("2(−3)" is a product).
+    .replace(/(?<![\d)])\(([−-]\$?\d[\d,]*(?:\.\d+)?)\)(?![⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/g, ' $1 ')
     .replace(SIGN, (_m, at: number, all: string) => {
       const before = all.slice(0, at).trimEnd()
       return before !== '' && ENDS_NUMBER.test(before[before.length - 1]) ? '−' : ' negative '

@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { speakFrac, speakMath } from '../../src/domain/speakMath'
 import { speakText } from '../../src/domain/items/wholeOpsCommon'
 import type { Frac } from '../../src/domain/types'
-import speakStage3 from '../fixtures/speak-stage3.json'
-import { speakSnapshot } from '../helpers/speakSnapshot'
+import speakStage3 from '../fixtures/speak-stage3.hashes.json'
+import { speakHashes } from '../helpers/speakSnapshot'
 import { expectSpeakClean } from '../helpers/speakClean'
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
@@ -123,8 +123,18 @@ test.each([
   ['6 × −2', 'six times negative two'],
   ['−12 ÷ −3', 'negative twelve divided by negative three'],
   ['x = −4', 'x equals negative four'],
-  ['5 − (−3)', 'five minus open parenthesis negative three close parenthesis'],
-  ['(−3)', 'open parenthesis negative three close parenthesis'],
+  ['5 − (−3)', 'five minus negative three'],
+  ['(−3)', 'negative three'],
+  ['−6 + (−4)', 'negative six plus negative four'],
+  ['7 × (−2)', 'seven times negative two'],
+  ['(−$4.25)', 'negative four dollars and twenty-five cents'],
+  ['(−1.5) + 2', 'negative one point five plus two'],
+  // a parenthesis around more than a signed number stays
+  // after a number ("2(−3)" means times) the parenthesis stays, so the sign is not read as minus
+  ['2(−3)', 'two open parenthesis negative three close parenthesis'],
+  ['(−3 + 5)', 'open parenthesis negative three plus five close parenthesis'],
+  // a power after the parenthesis keeps it: (−2)² and −2² read differently
+  ['−2²', 'negative two squared'],
   ['The low was −12 degrees.', 'The low was negative twelve degrees.'],
   ['The balance is -15 dollars.', 'The balance is negative fifteen dollars.'],
   ['−1.25', 'negative one point two five'],
@@ -165,12 +175,16 @@ test.each([
   expect(speakMath(text)).toBe(words)
 })
 
+test('(−2)² and −2² read differently: the parenthesis stays when a power follows', () => {
+  expect(speakMath('(−2)²')).not.toBe(speakMath('−2²'))
+})
+
 test('every Stage 1–3 template reads aloud exactly as before Stage 4 (200 seeds each)', () => {
-  const now = speakSnapshot()
+  const now = speakHashes()
   const before = speakStage3 as Record<string, string>
   expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
   const changed = Object.keys(before).filter(k => now[k] !== before[k])
-  expect(changed.slice(0, 5).map(k => ({ k, before: before[k], now: now[k] }))).toEqual([])
+  expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
 })
 
 test.each([
