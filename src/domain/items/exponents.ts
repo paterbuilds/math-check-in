@@ -447,7 +447,7 @@ const oooTemplates: ItemTemplate[] = [
   },
 ]
 
-/** exp-meaning, exp-evaluate, sqrt and exp-order-of-ops (non-word formats). sci-notation: Task 9. */
+/** exp-meaning, exp-evaluate, sqrt and exp-order-of-ops (non-word formats). sci-notation: sciNotation.ts. */
 export const EXPONENT_TEMPLATES: ItemTemplate[] = [
   meaningVisual, meaningSymbolic, meaningSpot, evalSymbolic, evalSpot, rootVisual, rootSymbolic, ...oooTemplates,
 ]

@@ -1542,3 +1542,54 @@ describe('thermometer size (Task 7 review)', () => {
     expect(tallest).toBeLessThanOrEqual(460)
   })
 })
+
+describe('scientific notation pad (Stage 4 §8.2: 6 places for small numbers)', () => {
+  const smallSci: Item = {
+    id: 'sci-notation.toStandard:9', skillId: 'sci-notation', templateId: 'sci-notation.toStandard', seed: 9, format: 'symbolic',
+    prompt: 'Write 3.2 × 10⁻⁵ as a regular number.', speak: 'Write three point two times ten to the negative fifth power as a regular number.',
+    answer: { kind: 'decimal', units: 32, places: 6 }, padPlaces: 6, expOperands: { mantissa: { units: 32, places: 1 }, exp: -5 },
+  }
+  const largeSci: Item = {
+    id: 'sci-notation.toStandard:10', skillId: 'sci-notation', templateId: 'sci-notation.toStandard', seed: 10, format: 'symbolic',
+    prompt: 'Write 4.5 × 10⁶ as a regular number.', speak: 'Write four point five times ten to the sixth power as a regular number.',
+    answer: { kind: 'number', value: 4_500_000 }, expOperands: { mantissa: { units: 45, places: 1 }, exp: 6 },
+  }
+  async function launchWith(item: Item): Promise<Repo> {
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    return repo
+  }
+  const done = (): HTMLButtonElement => screen.getByRole('button', { name: 'Done' }) as HTMLButtonElement
+  const shownNumber = (): string => document.querySelector('[data-number-entry]')!.textContent ?? ''
+
+  test('a small-number item opens the decimal pad with 6 places: a 7th is refused; 0.000032 submits and is right', async () => {
+    const repo = await launchWith(smallSci)
+    expect(document.querySelector('.typed-input')).toBeNull()
+    typeMoney('0.000032')
+    expect(shownNumber()).toBe('0.000032')
+    typeMoney('5')
+    expect(shownNumber()).toBe('0.000032')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, smallSci.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0.000032', correct: true })
+  })
+
+  test('a large-number item uses the whole-number pad; 4,500,000 is right', async () => {
+    const repo = await launchWith(largeSci)
+    const box = document.querySelector('.typed-input') as HTMLInputElement
+    expect(box).not.toBeNull()
+    fireEvent.input(box, { target: { value: '4,500,000' } })
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, largeSci.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '4,500,000', correct: true })
+  })
+
+  test('the prompt shows the power of ten as a superscript', async () => {
+    await launchWith(smallSci)
+    expect([...document.querySelectorAll('sup')].some(s => s.textContent === '−5')).toBe(true)
+  })
+})

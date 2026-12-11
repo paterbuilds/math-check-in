@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && s.id !== 'sci-notation') // TEMP (Stage 4 Task 8→9): sci-notation has no templates yet
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -90,6 +90,7 @@ const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
 describe('adaptive engine', () => {
   // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
   // Stage 4 Task 8: four Exponents skills with templates; measured 20-seed max 230 (mean 221.5), still within 245.
+  // Stage 4 Task 9: sci-notation added; measured 20-seed max 233 (mean 223.25, min 209), seed 17 230; still within 245.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
@@ -527,6 +528,26 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
   })
 
+  test('spec §7.3 one entry (Exponents): sqrt, exp-order-of-ops and sci-notation wait only on exp-evaluate, their prerequisite', () => {
+    // All three build on exp-evaluate, the entry. With exp-evaluate solid, failing sqrt still reaches the other two (measured
+    // over seeds 1, 3, 4: exp-order-of-ops first asked at Q131–148, sci-notation at Q173–178). With exp-evaluate not yet,
+    // none of the three is asked: they wait on an unmet prerequisite, the parent design's step-down behaviour, as for
+    // Negatives (Ruling T2), so Exponents keeps the one entry ['exp-evaluate'] (see the Task 9 report).
+    const asked = (r: Run, id: string): boolean => r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)
+    for (const seed of [1, 3, 4]) {
+      const r = run(simStudent(allBut('sqrt'), 0.05, seed))
+      const st = skillStatuses(r.diagnosticState)
+      expect([seed, st.get('exp-evaluate'), st.get('sqrt')]).toEqual([seed, 'mastered', 'notYet'])
+      for (const id of ['exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id)]).toEqual([seed, id, true])
+    }
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(simStudent(allBut('exp-evaluate'), 0.05, seed))
+      const st = skillStatuses(r.diagnosticState)
+      expect([seed, st.get('exp-evaluate')]).toEqual([seed, 'notYet'])
+      for (const id of ['sqrt', 'exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id), st.get(id)]).toEqual([seed, id, false, 'untested'])
+    }
+  }, 60_000)
+
   test('knows-everything: frac-meaning and money-count are spot-checked when assumed', () => {
     // Fresh run: frac-meaning sits below the mastered entry frac-equivalent, so it is assumed and spot-checked. Every
     // priority skill that ends the diagnostic assumed gets its spot-checks.
@@ -722,8 +743,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(seen).toBeGreaterThan(0)
   }, 60_000)
 
-  // TEMP (Stage 4 Task 8→9): vacuous until sci-notation templates exist (ALL_UNITS above omits it); remove the skip in Task 9.
-  test.skip('gating: no sci-notation item before dec-multiply and neg-meaning are resolved (mastered, assumed or done)', () => {
+  test('gating: no sci-notation item before dec-multiply and neg-meaning are resolved (mastered, assumed or done)', () => {
     let seen = 0
     for (let seed = 1; seed <= 6; seed++) {
       const student = simStudent(new Set(ALL_UNITS), 0.05, seed)

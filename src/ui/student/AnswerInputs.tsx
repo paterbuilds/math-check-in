@@ -46,10 +46,10 @@ export function AnswerInputs({ item, disabled, onAnswer }: Props) {
   }
   if (item.answer.kind === 'decimal') {
     // Spec §8.2: the place limit is fixed per kind (3 for decimals, 2 for percents), so it never hints at the answer.
-    // Percent answers never take a sign in this stage.
+    // Percent answers never take a sign in this stage. Small scientific-notation numbers take 6 places (Stage 4 §8.2).
     return item.answer.percent
       ? <NumberPad key={item.id} sign={{ text: '%', side: 'after' }} maxPlaces={2} entry={percentEntry} disabled={disabled} onAnswer={onAnswer} />
-      : <NumberPad key={item.id} maxPlaces={3} entry={signed ? signedDecimal : decimalEntry} signed={signed} disabled={disabled} onAnswer={onAnswer} />
+      : <NumberPad key={item.id} maxPlaces={item.padPlaces ?? 3} entry={signed ? signedDecimal : decimalEntry} signed={signed} disabled={disabled} onAnswer={onAnswer} />
   }
   if (item.answer.kind === 'time') return <TimeEntry key={item.id} mode={item.answer.mode} disabled={disabled} onAnswer={onAnswer} />
   return <WholeNumberPad key={item.id} signed={signed} disabled={disabled} onAnswer={onAnswer} />

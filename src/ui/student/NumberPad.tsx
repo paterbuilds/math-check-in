@@ -42,8 +42,11 @@ function addKey(typed: string, key: string, maxPlaces: number): string {
 interface Props {
   /** A fixed sign shown beside the number: "$" before for money, "%" after for percents, none for plain decimals. */
   sign?: { text: '$' | '%'; side: 'before' | 'after' }
-  /** Fixed per kind of answer (3 for decimals, 2 for money and percents), never taken from the answer (spec §8.2). */
-  maxPlaces: 2 | 3
+  /**
+   * Fixed per kind of answer (3 for decimals, 2 for money and percents; 6 for small scientific-notation numbers), never
+   * taken from the answer (spec §8.2).
+   */
+  maxPlaces: 2 | 3 | 6
   /** Canonical text of what is typed, or null while it cannot be sent. */
   entry: (typed: string) => string | null
   /** Signed items (Negatives strand): a "−" key, also the "-" key on a keyboard; `entry` then reads a leading "−". */

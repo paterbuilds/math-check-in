@@ -8,12 +8,14 @@ import { registerAllTemplates, registerExponents } from '../../../src/domain/ite
 import { addFirstWrong, baseTimesExp, halvedRoot, powerFirstWrong, powerZeros, swappedPower } from '../../../src/domain/items/exponentCommon'
 import { evalExpr, firstFalseLine } from '../../../src/domain/items/wholeOpsCommon'
 import type { Item } from '../../../src/domain/types'
+import { exponentSignIgnored, notNormalised, pointMovedWrong, sciText, standardText } from '../../../src/domain/items/sciNotation'
 import { expectSpeakClean } from '../../helpers/speakClean'
 
 registerAllTemplates()
 
-// sci-notation templates arrive in Task 9.
+// sci-notation (Task 9) has its own checks below: its numbers are decimals and powers of ten, not whole-number powers.
 const skills = SKILLS.filter(x => x.strand === 'exponents' && x.id !== 'sci-notation')
+const expSkills = SKILLS.filter(x => x.strand === 'exponents')
 const allTemplates: ItemTemplate[] = skills.flatMap(x => templatesFor(x.id))
 const build = (t: ItemTemplate, seed: number, n: 2 | 3 | 4 = ((seed % 3) + 2) as 2 | 3 | 4): Item => instantiate(t, createRng(seed), seed, n)
 const itemsOf = (skillId: string, seeds = 200, format?: string, n?: 2 | 3 | 4): Item[] =>
@@ -58,9 +60,9 @@ function steps(src: string): { value: number; seen: number[] } {
 }
 
 describe('registration and coverage', () => {
-  test('every Exponents skill (but sci-notation, Task 9) has a template for every declared non-word format', () => {
-    expect(skills).toHaveLength(4)
-    for (const sk of skills) {
+  test('every Exponents skill has a template for every declared non-word format', () => {
+    expect(expSkills).toHaveLength(5)
+    for (const sk of expSkills) {
       for (const fmt of sk.formats.filter(f => f !== 'word')) expect(templatesFor(sk.id).some(t => t.format === fmt), `${sk.id}/${fmt}`).toBe(true)
       for (const t of templatesFor(sk.id)) expect(sk.formats, t.id).toContain(t.format)
     }
@@ -377,6 +379,272 @@ describe('honest choices (Task 8 review fix round 1)', () => {
       for (const c of i.choices!.filter(x => x.error === 'concept')) {
         const [lo, hi] = c.label.split(' and ').map(Number)
         expect(lo < v / 2 && v / 2 < hi, `${i.prompt} ${c.label}`).toBe(true)
+      }
+    }
+  })
+})
+
+// ---------- scientific notation (Task 9) ----------
+
+/** Independent exact reader: "4.5 × 10⁶" -> { m: 45n, mPlaces: 1, exp: 6 }; null when the text is not m × 10ⁿ. */
+function sci(label: string): { m: bigint; mPlaces: number; mText: string; exp: number } | null {
+  const r = /^(\d+)(?:\.(\d+))? × 10(⁻?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/.exec(label)
+  if (!r) return null
+  return { m: BigInt(r[1] + (r[2] ?? '')), mPlaces: (r[2] ?? '').length, mText: r[2] ? `${r[1]}.${r[2]}` : r[1], exp: (r[3] ? -1 : 1) * supNum(r[4]) }
+}
+/** A value as an exact fraction units / 10^scale (scale may be negative). */
+interface Exact { u: bigint; scale: number }
+const sciExact = (label: string): Exact => { const s = sci(label)!; return { u: s.m, scale: s.mPlaces - s.exp } }
+const stdExact = (text: string): Exact => { const [w, f = ''] = text.replace(/,/g, '').split('.'); return { u: BigInt(w + f), scale: f.length } }
+/** Compares two exact values. */
+function cmpExact(a: Exact, b: Exact): number {
+  const s = Math.max(a.scale, b.scale)
+  const x = a.u * 10n ** BigInt(s - a.scale), y = b.u * 10n ** BigInt(s - b.scale)
+  return x < y ? -1 : x > y ? 1 : 0
+}
+const SCI_IN = /\d+(?:\.\d+)? × 10⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g
+const sciTemplates = (): ItemTemplate[] => templatesFor('sci-notation')
+const sciItems = (id: string, seeds = 500, n: 2 | 3 | 4 = 4): Item[] => {
+  const t = sciTemplates().find(x => x.id === `sci-notation.${id}`)!
+  return Array.from({ length: seeds }, (_, s) => build(t, s + 1, n))
+}
+const keyOf = (i: Item): string => i.choices!.find(c => c.id === (i.answer as { choiceId: string }).choiceId)!.label
+
+describe('scientific notation: templates and answer keys (Task 9)', () => {
+  test('four templates: standard -> scientific, scientific -> standard, compare (symbolic) and spot the mistake', () => {
+    expect(sciTemplates().map(t => t.id).sort()).toEqual(['sci-notation.compare', 'sci-notation.spotMistake', 'sci-notation.toScientific', 'sci-notation.toStandard'])
+  })
+
+  test.each(['toScientific', 'toStandard', 'compare', 'spotMistake'])('%s: answer key, wording and read-aloud over 500 seeds × 2–4 choices', id => {
+    const t = sciTemplates().find(x => x.id === `sci-notation.${id}`)!
+    for (const n of [2, 3, 4] as const) {
+      for (let seed = 1; seed <= 500; seed++) {
+        const item = build(t, seed, n)
+        const where = `${t.id} n=${n} seed=${seed}: ${item.prompt}`
+        expect(item.skillId, where).toBe('sci-notation')
+        expect(item.format, where).toBe(t.format)
+        expect(isCorrect(item, t.solve(item)), where).toBe(true)
+        expect(item.prompt.split(/\s+/).length, where).toBeLessThanOrEqual(40)
+        expect(item.prompt, where).not.toMatch(/!/)
+        expect(item.prompt, where).toMatch(/^[A-Z]/)
+        expectSpeakClean(item.speak) // Ruling P1
+        expect(item.speak, where).not.toMatch(/[0-9+−×÷=$%|√]/)
+        expect(item.speak, where).toMatch(/^[A-Z]/)
+        expect(item.speak, where).not.toMatch(/ten (squared|cubed)/)
+        const ops = item.expOperands as { mantissa: { units: number; places: number }; exp: number }
+        expect(ops.mantissa, where).toBeDefined()
+        expect(item.signed, where).toBeUndefined()
+        if (item.choices) {
+          expect(new Set(item.choices.map(c => c.id)).size, where).toBe(item.choices.length)
+          expect(new Set(item.choices.map(c => c.label)).size, where).toBe(item.choices.length)
+          for (const c of item.choices) {
+            if (item.answer.kind === 'choice' && c.id === item.answer.choiceId) { expect(c.error, where).toBeUndefined(); continue }
+            expect(isCorrect(item, c.id), `${where}: wrong choice ${c.label} graded right`).toBe(false)
+            expect(c.error, where).toBeDefined()
+          }
+          if (item.format !== 'spotMistake') { expect(item.choices.length, where).toBeLessThanOrEqual(n); expect(item.choices.length, where).toBeGreaterThanOrEqual(2) }
+        }
+      }
+    }
+  }, 60_000)
+
+  test('scientific -> standard: the typed answer is the exact value; large on the whole-number pad, small on the decimal pad with 6 places', () => {
+    let large = 0, small = 0
+    for (const i of sciItems('toStandard')) {
+      const label = i.prompt.match(SCI_IN)![0]
+      const s = sci(label)!
+      if (s.exp > 0) {
+        large++
+        expect(i.answer.kind, i.prompt).toBe('number')
+        expect(i.padPlaces, i.prompt).toBeUndefined()
+        expect(cmpExact(stdExact(String((i.answer as { value: number }).value)), sciExact(label)), i.prompt).toBe(0)
+      } else {
+        small++
+        expect(i.answer.kind, i.prompt).toBe('decimal')
+        expect(i.padPlaces, i.prompt).toBe(6)
+        const a = i.answer as { units: number; places: number }
+        expect(cmpExact({ u: BigInt(a.units), scale: a.places }, sciExact(label)), i.prompt).toBe(0)
+      }
+    }
+    expect(large).toBeGreaterThan(150)
+    expect(small).toBeGreaterThan(150)
+  })
+
+  test('standard -> scientific: every choice is written as m × 10ⁿ and exactly one is normalised and right', () => {
+    for (const n of [2, 3, 4] as const) {
+      for (const i of sciItems('toScientific', 500, n)) {
+        const std = /^Write ([\d,.]+) in scientific notation\.$/.exec(i.prompt)![1]
+        const right = i.choices!.filter(c => {
+          const s = sci(c.label)
+          expect(s, `${i.prompt} ${c.label}`).not.toBeNull()
+          const whole = s!.m / 10n ** BigInt(s!.mPlaces)
+          return whole >= 1n && whole < 10n && cmpExact(sciExact(c.label), stdExact(std)) === 0
+        })
+        expect(right.map(c => c.id), i.prompt).toEqual([(i.answer as { choiceId: string }).choiceId])
+      }
+    }
+  })
+
+  test('compare: the key really is the larger (smaller) one; the wrong one has the larger (smaller) front number (concept)', () => {
+    for (const i of sciItems('compare')) {
+      const [x, y] = i.prompt.match(SCI_IN)!
+      const larger = /^Which is larger/.test(i.prompt)
+      const key = keyOf(i)
+      const other = key === x ? y : x
+      expect(cmpExact(sciExact(key), sciExact(other)) * (larger ? 1 : -1), i.prompt).toBe(1)
+      const front = (l: string): Exact => ({ u: sci(l)!.m, scale: sci(l)!.mPlaces })
+      expect(cmpExact(front(other), front(key)) * (larger ? 1 : -1), i.prompt).toBe(1)
+      expect(i.choices!.find(c => c.label === other)!.error, i.prompt).toBe('concept')
+    }
+    const items = sciItems('compare')
+    expect(items.some(i => /larger/.test(i.prompt)) && items.some(i => /smaller/.test(i.prompt))).toBe(true)
+    expect(items.some(i => i.prompt.match(SCI_IN)![0] === keyOf(i)) && items.some(i => i.prompt.match(SCI_IN)![1] === keyOf(i))).toBe(true)
+  })
+
+  test('spot the mistake: lines are "k. standard = m × 10ⁿ"; exactly one does not hold (checked exactly) and it is the key', () => {
+    const bads = new Set<string>()
+    for (const i of sciItems('spotMistake')) {
+      const lines = (i.visual as { lines: string[] }).lines
+      expect(lines).toHaveLength(3)
+      const holds = lines.map(l => { const m = /^\d+\. ([\d,.]+) = (.+)$/.exec(l)!; return cmpExact(stdExact(m[1]), sciExact(m[2])) === 0 })
+      expect(holds.filter(h => !h), lines.join(' | ')).toHaveLength(1)
+      const key = `line${holds.indexOf(false) + 1}`
+      expect((i.answer as { choiceId: string }).choiceId).toBe(key)
+      bads.add(key)
+    }
+    expect(bads.size).toBe(3)
+  })
+})
+
+describe('scientific notation: ranges (spec §7.2)', () => {
+  /** The numbers an item asks about: in the prompt and the key (wrong choices may step outside). */
+  const asked = (i: Item): string[] => [
+    ...(i.prompt.match(SCI_IN) ?? []),
+    ...(i.answer.kind === 'choice' && i.format !== 'spotMistake' ? [keyOf(i)] : []),
+  ]
+  test('exponents 3–8 or −1 to −5; 1 ≤ mantissa < 10; places + |exponent| ≤ 6 for small numbers; every value ≤ 999,999,999', () => {
+    const exps = new Set<number>()
+    for (const t of sciTemplates()) {
+      for (let seed = 1; seed <= 500; seed++) {
+        const i = build(t, seed, 4)
+        const lines = i.visual?.kind === 'worked' ? i.visual.lines : []
+        // In spot-the-mistake items, the line with the mistake is allowed out of range; the true lines are checked.
+        const trueLines = lines.filter(l => { const m = /^\d+\. ([\d,.]+) = (.+)$/.exec(l)!; return cmpExact(stdExact(m[1]), sciExact(m[2])) === 0 })
+        const labels = i.format === 'spotMistake' ? trueLines.map(l => /= (.+)$/.exec(l)![1]) : asked(i)
+        expect(labels.length, i.prompt).toBeGreaterThan(0)
+        for (const l of labels) {
+          const s = sci(l)!
+          exps.add(s.exp)
+          expect(s.exp >= 3 && s.exp <= 8 || s.exp >= -5 && s.exp <= -1, `${t.id}: ${l}`).toBe(true)
+          const whole = s.m / 10n ** BigInt(s.mPlaces)
+          expect(whole >= 1n && whole < 10n, `${t.id}: ${l}`).toBe(true)
+          if (s.exp < 0) expect(s.mPlaces - s.exp, `${t.id}: ${l}`).toBeLessThanOrEqual(6)
+          expect(cmpExact(sciExact(l), { u: 999_999_999n, scale: 0 }), `${t.id}: ${l}`).toBeLessThanOrEqual(0)
+        }
+        // Standard numbers shown (prompts and lines): ≤ 999,999,999 and ≤ 6 places.
+        for (const std of [...(/^Write ([\d,.]+) in/.exec(i.prompt)?.slice(1) ?? []), ...lines.map(l => /^\d+\. ([\d,.]+) =/.exec(l)![1])]) {
+          const e = stdExact(std)
+          expect(e.scale, std).toBeLessThanOrEqual(6)
+          expect(cmpExact(e, { u: 999_999_999n, scale: 0 }), std).toBeLessThanOrEqual(0)
+        }
+      }
+    }
+    expect([...exps].sort((a, b) => a - b)).toEqual([-5, -4, -3, -2, -1, 3, 4, 5, 6, 7, 8])
+  })
+})
+
+describe('scientific notation: tagged builders and honest choices (spec §10)', () => {
+  test('exponentSignIgnored: 3.2 × 10⁻⁴ read as 32,000 (concept)', () => {
+    const w = exponentSignIgnored({ mantissa: { units: 32, places: 1 }, exp: -4 })
+    expect(w).toEqual({ mantissa: { units: 32, places: 1 }, exp: 4, error: 'concept' })
+    expect(standardText(w)).toBe('32,000')
+  })
+  test('pointMovedWrong: 4.5 × 10⁶ -> 450,000 or 45,000,000 (placeValue)', () => {
+    const ws = pointMovedWrong({ mantissa: { units: 45, places: 1 }, exp: 6 })
+    expect(ws.map(standardText)).toEqual(['450,000', '45,000,000'])
+    expect(ws.map(w => w.error)).toEqual(['placeValue', 'placeValue'])
+  })
+  test('notNormalised: 4,500,000 offered as 45 × 10⁵ or 0.45 × 10⁷ (concept), same value', () => {
+    const s = { mantissa: { units: 45, places: 1 }, exp: 6 }
+    expect(sciText(notNormalised(s, -1))).toBe('45 × 10⁵')
+    expect(sciText(notNormalised(s, 1))).toBe('0.45 × 10⁷')
+    expect(notNormalised(s, 1).error).toBe('concept')
+    expect(standardText(notNormalised(s, -1))).toBe('4,500,000')
+  })
+  test('sciText and standardText: 3.2 × 10⁻⁴ = 0.00032; 3.2 × 10⁻⁵ = 0.000032', () => {
+    expect(sciText({ mantissa: { units: 32, places: 1 }, exp: -4 })).toBe('3.2 × 10⁻⁴')
+    expect(standardText({ mantissa: { units: 32, places: 1 }, exp: -5 })).toBe('0.000032')
+  })
+
+  test('standard -> scientific choices carry their tags: point moved (placeValue), not normalised and sign flipped (concept)', () => {
+    const tags = new Map<string, Set<string>>()
+    for (const i of sciItems('toScientific')) {
+      const k = sci(keyOf(i))!
+      for (const c of i.choices!) {
+        if (c.label === keyOf(i)) continue
+        const s = sci(c.label)!
+        const kind = s.m === k.m && s.mPlaces === k.mPlaces ? (s.exp === -k.exp ? 'sign' : Math.abs(s.exp - k.exp) === 1 ? 'moved' : 'other') : 'notNormalised'
+        if (!tags.has(kind)) tags.set(kind, new Set())
+        tags.get(kind)!.add(c.error!)
+      }
+    }
+    expect(Object.fromEntries([...tags].map(([k, v]) => [k, [...v]]))).toEqual({ sign: ['concept'], moved: ['placeValue'], notNormalised: ['concept'] })
+  })
+
+  test('every distractor has one stable tag: the same prompt and choice always carry the same error, whatever the seed', () => {
+    for (const t of sciTemplates().filter(x => x.format !== 'spotMistake')) {
+      const tags = new Map<string, string | undefined>()
+      for (const n of [2, 3, 4] as const) {
+        for (let seed = 1; seed <= 500; seed++) {
+          const i = build(t, seed, n)
+          for (const c of i.choices ?? []) {
+            const key = `${i.prompt} | ${c.label}`
+            if (tags.has(key)) expect(c.error, `${t.id}: ${key}`).toBe(tags.get(key))
+            else tags.set(key, c.error)
+          }
+        }
+      }
+    }
+  })
+
+  test('standard -> scientific: the key is never between adjacent exponents (10ᵉ⁻¹ and 10ᵉ⁺¹ both shown), nor always the largest or smallest exponent', () => {
+    for (const n of [3, 4] as const) {
+      let flanked = 0, max = 0, min = 0
+      const items = sciItems('toScientific', 500, n)
+      for (const i of items) {
+        const k = sci(keyOf(i))!.exp
+        const es = i.choices!.map(c => sci(c.label)!.exp)
+        if (es.includes(k - 1) && es.includes(k + 1)) flanked++
+        if (k === Math.max(...es)) max++
+        if (k === Math.min(...es)) min++
+      }
+      expect({ n, flanked }).toEqual({ n, flanked: 0 })
+      expect(max / items.length, `n=${n} key is the largest exponent`).toBeLessThanOrEqual(0.6)
+      expect(min / items.length, `n=${n} key is the smallest exponent`).toBeLessThanOrEqual(0.6)
+    }
+  })
+})
+
+describe('scientific notation: read-aloud (spec §8.4)', () => {
+  test('powers of ten are read in words: "four point five times ten to the sixth power", "ten to the negative third power"', () => {
+    const all = sciTemplates().flatMap(t => Array.from({ length: 300 }, (_, s) => build(t, s + 1)))
+    const toStd = all.filter(i => i.templateId === 'sci-notation.toStandard')
+    expect(toStd.some(i => /^Write \w+ point \w+ times ten to the \w+ power as a regular number\.$/.test(i.speak))).toBe(true)
+    expect(all.some(i => /times ten to the negative third power/.test(i.speak))).toBe(true)
+    expect(all.some(i => /times ten to the third power/.test(i.speak))).toBe(true)
+    const it = toStd.find(i => i.prompt === 'Write 4.5 × 10⁶ as a regular number.')
+    if (it) expect(it.speak).toBe('Write four point five times ten to the sixth power as a regular number.')
+  })
+  test('standard -> scientific never reads out the answer (no "times ten" in its read-aloud)', () => {
+    for (const i of sciItems('toScientific', 300)) expect(i.speak, i.prompt).not.toMatch(/times|power/)
+  })
+  test('only small scientific-notation items set padPlaces', () => {
+    for (const sk of SKILLS) {
+      for (const t of templatesFor(sk.id)) {
+        for (let seed = 1; seed <= 30; seed++) {
+          const i = build(t, seed)
+          if (i.padPlaces !== undefined) expect([t.id, i.answer.kind]).toEqual(['sci-notation.toStandard', 'decimal'])
+        }
       }
     }
   })
