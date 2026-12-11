@@ -71,13 +71,14 @@ export interface ExprWrong { label: string; error: ErrorType }
 
 /**
  * A multiple-choice item whose choices are expressions ("3 × 3 × 3 × 3", "3⁴"). Wrongs worth the right value (4 × 4 for
- * 2⁴) or repeating a label are dropped, so every wrong choice is wrong; then n − 1 of them, shuffled with the right one.
+ * 2⁴) are dropped, so every wrong choice is wrong, and no two wrongs shown are worth the same ("7 × 2" and "7 + 7": one
+ * of them, at random); then n − 1 of them, shuffled with the right one.
  */
 export function exprChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Made>, rng: Rng, right: string, wrongs: ExprWrong[], n: ChoiceCount): Made {
   const value = evalExpr(right)
-  const seen = new Set([right])
-  const ok = wrongs.filter(w => { if (seen.has(w.label) || evalExpr(w.label) === value) return false; seen.add(w.label); return true })
-  const picked = rng.shuffle(ok).slice(0, n - 1)
+  const seen = new Set([value])
+  const ok = rng.shuffle(wrongs).filter(w => { const v = evalExpr(w.label); if (seen.has(v)) return false; seen.add(v); return true })
+  const picked = ok.slice(0, n - 1)
   const choices: Choice[] = rng.shuffle([{ id: exprId(right), label: right }, ...picked.map(w => ({ id: exprId(w.label), label: w.label, error: w.error }))])
   return { speak: speakPrompt(base.prompt), ...base, answer: { kind: 'choice', choiceId: exprId(right) }, choices }
 }

@@ -308,3 +308,76 @@ describe('skill-specific items', () => {
     expect(powerFirst).toBeGreaterThan(0)
   })
 })
+
+describe('honest choices (Task 8 review fix round 1)', () => {
+  /** The key flanked by both neighbours: x − 1 and x + 1 for numbers; bᵉ⁻¹ and bᵉ⁺¹ for powers of the same base. */
+  function flanked(i: Item): boolean {
+    const key = i.choices!.find(c => c.id === (i.answer as { choiceId: string }).choiceId)!.label
+    const others = i.choices!.map(c => c.label).filter(l => l !== key)
+    const k = num(key)
+    if (k !== null) { const vs = others.map(num); return vs.includes(k - 1) && vs.includes(k + 1) }
+    const p = /^(\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/.exec(key)
+    if (!p) return false
+    const [b, e] = [Number(p[1]), supNum(p[2])]
+    const ps = others.flatMap(l => powersIn(l)).filter(([x]) => x === b).map(([, y]) => y)
+    return ps.includes(e - 1) && ps.includes(e + 1)
+  }
+
+  test.each(allTemplates.filter(t => t.format !== 'spotMistake').map(t => [t.id, t] as const))('%s: the key is not flanked by both neighbours (≤ 10% at 4 choices)', (_id, t) => {
+    const items = Array.from({ length: 500 }, (_, s) => build(t, s + 1, 4)).filter(i => i.answer.kind === 'choice')
+    const rate = items.filter(flanked).length / Math.max(1, items.length)
+    expect([t.id, rate <= 0.1], `${t.id}: ${(rate * 100).toFixed(1)}% of ${items.length}`).toEqual([t.id, true])
+  })
+
+  test('every distractor has one stable tag: the same prompt and choice always carry the same error, whatever the seed', () => {
+    for (const t of allTemplates) {
+      const tags = new Map<string, string | undefined>()
+      for (const n of [2, 3, 4] as const) {
+        for (let seed = 1; seed <= 500; seed++) {
+          const i = build(t, seed, n)
+          for (const c of i.choices ?? []) {
+            if (i.format === 'spotMistake') continue
+            const key = `${i.prompt} | ${c.label}`
+            if (tags.has(key)) expect(c.error, `${t.id}: ${key}`).toBe(tags.get(key))
+            else tags.set(key, c.error)
+          }
+        }
+      }
+    }
+  })
+
+  test('no two choices of an expression item are worth the same (never "7 × 2" with "7 + 7"); b × e is not offered when b = e', () => {
+    for (const i of [...itemsOf('exp-meaning', 300, 'visual', 4), ...itemsOf('exp-meaning', 300, 'symbolic', 4)]) {
+      const vals = i.choices!.map(c => evalExpr(c.label))
+      expect(new Set(vals).size, i.prompt).toBe(vals.length)
+      const { base, exp } = i.expOperands as { base: number; exp: number }
+      if (base === exp) for (const c of i.choices!) expect(c.label, i.prompt).not.toBe(`${base} × ${exp}`)
+    }
+  })
+
+  test('√400 -> 200 is halved (concept), never placeValue; √100 -> 100 is the number itself, not a zero slip', () => {
+    const tagOf = (n: number, v: number): Set<string | undefined> => new Set(itemsOf('sqrt', 500, 'symbolic', 4)
+      .filter(i => i.prompt === `What is √${n.toLocaleString('en-US')}?` && i.choices)
+      .flatMap(i => i.choices!.filter(c => num(c.label) === v).map(c => c.error)))
+    expect(tagOf(400, 200)).toEqual(new Set(['concept']))
+    for (const tag of tagOf(100, 100)) expect(tag).not.toBe('placeValue')
+  })
+
+  test('b(b + 1) fact wrongs only for squares up to 12², never 10²', () => {
+    for (const i of itemsOf('exp-evaluate', 500, 'symbolic', 4)) {
+      const { base, exp } = i.expOperands as { base: number; exp: number }
+      if (exp === 2 && (base > 12 || base === 10)) expect(i.choices?.some(c => c.error === 'fact') ?? false, i.prompt).toBe(false)
+    }
+  })
+
+  test('sqrt pictures do not hint at the side; a halved estimate pair never has v ÷ 2 as an end', () => {
+    for (const i of itemsOf('sqrt', 200, 'visual')) expect(i.prompt, i.prompt).toMatch(/^This square is made of \d+ tiles\. What is √\d+\?$/)
+    for (const i of itemsOf('sqrt', 500, 'symbolic', 4).filter(x => /between/.test(x.prompt))) {
+      const v = Number(/√(\d+)/.exec(i.prompt)![1])
+      for (const c of i.choices!.filter(x => x.error === 'concept')) {
+        const [lo, hi] = c.label.split(' and ').map(Number)
+        expect(lo < v / 2 && v / 2 < hi, `${i.prompt} ${c.label}`).toBe(true)
+      }
+    }
+  })
+})

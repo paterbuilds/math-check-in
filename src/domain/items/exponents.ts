@@ -1,7 +1,7 @@
 import type { Rng } from '../rng'
-import type { Item } from '../types'
+import type { Choice, Item } from '../types'
 import { speakMath } from '../speakMath'
-import { buildChoices, choiceIdFor, formatNumber as fmt } from './distractors'
+import { choiceIdFor, formatNumber as fmt } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import {
@@ -30,11 +30,34 @@ const rootIn = (text: string): number => Number(/√([\d,]+)/.exec(text)![1].rep
 const typed = (skillId: string, format: Made['format'], prompt: string, value: number, extra: Partial<Made>, speak = speakPrompt(prompt)): Made =>
   typedMade(skillId, format, prompt, speak, value, extra)
 
-/** A multiple-choice item over whole (or .5) numbers, read with speakMath. */
+/**
+ * n choices over whole (or .5) numbers: the answer and n − 1 tagged wrongs. A value listed twice keeps its first tag, so
+ * a choice's tag never depends on the seed. Distractors are numbers a student could reach (a swapped power of 6¹⁰, 60
+ * million, is not offered). Only if too few remain, near misses tagged 'unknown' fill in, all on one side of the answer,
+ * so the answer never sits in the middle of a run x − 1, x, x + 1 (a giveaway, R13).
+ */
+export function honestChoices(rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Choice[] {
+  const ws: Wrong[] = []
+  for (const w of wrongs) {
+    if (w === null || w.value === value || w.value <= 0 || w.value > 1_000_000 || ws.some(o => o.value === w.value)) continue
+    ws.push(w)
+  }
+  const picked = rng.shuffle(ws).slice(0, n - 1)
+  const has = (v: number): boolean => v === value || picked.some(w => w.value === v)
+  const side = has(value + 1) ? 1 : has(value - 1) ? -1 : rng.next() < 0.5 ? 1 : -1
+  // A step of 1, then 10 before 2, so the fill does not make a run (14, 15, 16) either.
+  const offsets = [1, 10, 2, 20, 3, 5].map(d => side * d).concat([-10, -2, -20, -3].map(d => side * d))
+  for (const d of offsets) {
+    if (picked.length >= n - 1) break
+    const v = value + d
+    if (v > 0 && Number.isInteger(v) && !has(v)) picked.push({ value: v, error: 'unknown' })
+  }
+  return rng.shuffle([{ id: choiceIdFor(value), label: fmt(value) }, ...picked.map(w => ({ id: choiceIdFor(w.value), label: fmt(w.value), error: w.error }))])
+}
+
+/** A multiple-choice item over numbers (honestChoices), read with speakMath. */
 function numberChoices(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Made>, rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Made {
-  // Distractors are honest numbers a student could reach; a swapped power of 6¹⁰ (60 million) is not offered.
-  const ws = wrongs.filter((w): w is Wrong => w !== null && w.value !== value && w.value > 0 && w.value <= 1_000_000)
-  return { speak: speakPrompt(base.prompt), ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices: buildChoices(rng, value, ws, n) }
+  return { speak: speakPrompt(base.prompt), ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices: honestChoices(rng, value, wrongs, n) }
 }
 
 /** solve() answer: the id of the choice worth v, or v as typed text. */
@@ -47,12 +70,17 @@ function answerFor(item: Item, v: number): string {
 
 // ---------- exp-meaning ----------
 
-/** The wrong readings of b^e as expressions: b × e, repeated addition, the swapped power written out. */
-function meaningWrongs(b: number, e: number): ExprWrong[] {
+/**
+ * The wrong readings of b^e as expressions: b × e (not when b = e, where it would read "5 × 5"), repeated addition (worth
+ * the same as b × e, so exprChoiceMade shows only one of the two), the swapped power written out (up to eight factors),
+ * and, unless `conceptOnly`, one factor too many ('unknown').
+ */
+function meaningWrongs(b: number, e: number, conceptOnly = false): ExprWrong[] {
   return [
-    { label: `${b} × ${e}`, error: 'concept' },
+    ...(b !== e ? [{ label: `${b} × ${e}`, error: 'concept' as const }] : []),
     { label: plusText(b, e), error: 'concept' },
-    ...(b <= 6 ? [{ label: timesText(e, b), error: 'concept' as const }] : []),
+    ...(b <= (e === 2 ? 8 : 6) ? [{ label: timesText(e, b), error: 'concept' as const }] : []),
+    ...(conceptOnly ? [] : [{ label: timesText(b, e + 1), error: 'unknown' as const }]),
   ]
 }
 
@@ -89,9 +117,10 @@ const meaningSymbolic: ItemTemplate = {
     // The other way round: a product of equal factors as a power. Wrongs: swapped, base × count, one factor off.
     const wrongs: ExprWrong[] = [
       { label: powerText(e, b), error: 'concept' },
-      { label: `${b} × ${e}`, error: 'concept' },
-      { label: powerText(b, e + 1), error: 'unknown' },
-      ...(e > 2 ? [{ label: powerText(b, e - 1), error: 'unknown' as const }] : []),
+      ...(b !== e ? [{ label: `${b} × ${e}`, error: 'concept' as const }] : []),
+      // One factor off, on one side only, so the right exponent is not the middle of e − 1, e, e + 1.
+      { label: powerText(b, e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
+      { label: plusText(b, e), error: 'concept' },
     ]
     return exprChoiceMade({ ...base, prompt: `Which is the same as ${timesText(b, e)}?` }, rng, pw, wrongs, choices)
   },
@@ -119,7 +148,7 @@ const meaningSpot: ItemTemplate = {
       }
       const bad = rng.int(1, 3)
       const p = pairs[bad - 1]
-      const wrong = rng.pick(meaningWrongs(p.b, p.e)).label
+      const wrong = rng.pick(meaningWrongs(p.b, p.e, true)).label
       const lines = pairs.map((q, k) => `${k + 1}. ${powerText(q.b, q.e)} = ${k === bad - 1 ? wrong : timesText(q.b, q.e)}`)
       // A wrong reading that happens to be worth the same (2⁴ written 4 × 4) is not a mistake: draw again.
       let found: string
@@ -143,9 +172,15 @@ function evalPower(rng: Rng): { b: number; e: number } {
   }
 }
 
-/** The tagged wrongs for b^e: base × exponent and swapped (concept), a zero off for powers of 10 (placeValue), b(b + 1) for a square (fact). */
-const evalWrongs = (b: number, e: number): (Wrong | null)[] => [
-  baseTimesExp(b, e), swappedPower(b, e), ...(b === 10 ? powerZeros(e) : []), e === 2 ? { value: b * (b + 1), error: 'fact' } : null,
+/**
+ * The tagged wrongs for b^e, first tag wins: base × exponent and swapped (concept), a zero off for powers of 10
+ * (placeValue), b(b + 1) for a square in the times table (fact), and one factor too many or too few, one side only
+ * ('unknown').
+ */
+const evalWrongs = (rng: Rng, b: number, e: number): (Wrong | null)[] => [
+  baseTimesExp(b, e), swappedPower(b, e), ...(b === 10 ? powerZeros(e) : []),
+  e === 2 && b <= 12 && b !== 10 ? { value: b * (b + 1), error: 'fact' } : null,
+  { value: b ** (e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
 ]
 
 const evalSymbolic: ItemTemplate = {
@@ -154,7 +189,7 @@ const evalSymbolic: ItemTemplate = {
     const { b, e } = evalPower(rng)
     const base = { skillId: EVAL, format: 'symbolic' as const, prompt: `What is ${powerText(b, e)}?`, expOperands: { base: b, exp: e } }
     if (rng.next() < 0.5) return typed(EVAL, 'symbolic', base.prompt, b ** e, { expOperands: base.expOperands })
-    return numberChoices(base, rng, b ** e, evalWrongs(b, e), choices)
+    return numberChoices(base, rng, b ** e, evalWrongs(rng, b, e), choices)
   },
   solve: item => { const { base, exp } = powerIn(item.prompt); return answerFor(item, base ** exp) },
 }
@@ -190,9 +225,16 @@ const evalSpot: ItemTemplate = {
 
 // ---------- sqrt ----------
 
-/** Tagged wrongs for √n (n = k²): halved (concept); for 20, 30, 50, 100 a zero too many or few (placeValue). */
-const rootWrongs = (n: number, k: number): Wrong[] => [
-  halvedRoot(n), ...(k % 10 === 0 ? [{ value: k * 10, error: 'placeValue' as const }, { value: k / 10, error: 'placeValue' as const }] : []),
+/**
+ * Tagged wrongs for √n (n = k²), first tag wins: halved and the number itself, the root not taken (concept); for 10, 20,
+ * 30, 50, 100 a zero too many or too few (placeValue; k × 10 only when it is not n ÷ 2 or n, as for √400 -> 200, which
+ * is halved); one neighbouring root, one side only ('unknown').
+ */
+const rootWrongs = (rng: Rng, n: number, k: number): Wrong[] => [
+  halvedRoot(n), { value: n, error: 'concept' },
+  ...(k % 10 === 0 && k * 10 !== n / 2 && k * 10 !== n ? [{ value: k * 10, error: 'placeValue' as const }] : []),
+  ...(k % 10 === 0 ? [{ value: k / 10, error: 'placeValue' as const }] : []),
+  { value: k > 2 && rng.next() < 0.5 ? k - 1 : k + 1, error: 'unknown' },
 ]
 
 /** Which two consecutive whole numbers √n lies between: "7 and 8" (id "b7_8"). */
@@ -202,15 +244,18 @@ const floorRoot = (n: number): number => { let k = 1; while ((k + 1) ** 2 <= n) 
 
 /**
  * "Which two whole numbers is √50 between?" The right pair sits at a random place in a run of three consecutive pairs
- * (so it is not always the middle one); the halved pair (25 and 26) is the concept wrong.
+ * (so it is not always the middle one). For an odd number the halved pair (√51: 25 and 26, around 25.5) is the concept
+ * wrong; an even number's half (25 for √50) would be a pair's end, so it gets none.
  */
 function estimateMade(rng: Rng, n: ChoiceCount): Made {
   const k = rng.int(2, 14)
   const v = rng.int(k * k + 1, (k + 1) ** 2 - 1)
   const start = rng.int(Math.max(1, k - 2), k)
-  const window = [start, start + 1, start + 2].filter(x => x !== k).map(x => ({ x, error: 'unknown' as const }))
-  const h = Math.floor(v / 2)
-  const wrongs = [...(h > start + 2 ? [{ x: h, error: 'concept' as const }] : []), ...window]
+  const h = Math.floor((v - 1) / 2)
+  const halved = v % 2 === 1 && h !== k ? [{ x: h, error: 'concept' as const }] : []
+  // The halved pair keeps its tag when it falls inside the run.
+  const window = [start, start + 1, start + 2].filter(x => x !== k && !halved.some(w => w.x === x)).map(x => ({ x, error: 'unknown' as const }))
+  const wrongs = [...halved, ...window]
   const picked = rng.shuffle(wrongs).slice(0, n - 1)
   const prompt = `Which two whole numbers is √${v} between?`
   return {
@@ -228,7 +273,7 @@ const rootSymbolic: ItemTemplate = {
     const n = k * k
     const base = { skillId: ROOT, format: 'symbolic' as const, prompt: `What is √${fmt(n)}?`, expOperands: { base: k, exp: 2 } }
     if (rng.next() < 0.5) return typed(ROOT, 'symbolic', base.prompt, k, { expOperands: base.expOperands })
-    return numberChoices(base, rng, k, rootWrongs(n, k), choices)
+    return numberChoices(base, rng, k, rootWrongs(rng, n, k), choices)
   },
   solve: item => {
     const n = rootIn(item.prompt)
@@ -245,11 +290,11 @@ const rootVisual: ItemTemplate = {
     const k = rng.int(3, 10)
     const n = k * k
     const base = {
-      skillId: ROOT, format: 'visual' as const, prompt: `This square is made of ${n} tiles, with the same number in each row and column. What is √${n}?`,
+      skillId: ROOT, format: 'visual' as const, prompt: `This square is made of ${n} tiles. What is √${n}?`,
       visual: { kind: 'tileSquare' as const, side: k }, expOperands: { base: k, exp: 2 },
     }
     if (rng.next() < 0.5) return typed(ROOT, 'visual', base.prompt, k, { visual: base.visual, expOperands: base.expOperands })
-    return numberChoices(base, rng, k, rootWrongs(n, k), choices)
+    return numberChoices(base, rng, k, rootWrongs(rng, n, k), choices)
   },
   solve: item => answerFor(item, floorRoot(rootIn(item.prompt))),
 }
@@ -292,7 +337,22 @@ function firstPower(t: Tok[]): { base: number; exp: number } {
   return { base: reduce(t.slice(t.lastIndexOf('(', i) + 1, i - 1))!, exp }
 }
 
-/** Tagged wrongs (concept): the operation done before the power, and the power taken of each bracketed number first. */
+/** The value worked strictly left to right, ignoring which operation comes first (brackets still first). */
+function leftToRight(t: Tok[]): number | null {
+  try {
+    let cur = t
+    while (cur.length > 1) { const i = leftmostIndex(cur); cur = applyAt(cur, i < 0 ? nextOpIndex(cur) : i) }
+    return cur[0] as number
+  } catch { return null }
+}
+
+/** The value with every power b^e worked as b × e. */
+const powersAsTimes = (t: Tok[]): number | null => reduce(t.map(x => (x === '^' ? '×' : x)))
+
+/**
+ * Tagged wrongs (concept), first tag wins: the operation done before the power, the power taken of each bracketed number
+ * first, every power worked as base × exponent, and the whole expression worked left to right.
+ */
 function oooWrongs(t: Tok[]): (Wrong | null)[] {
   const out: (Wrong | null)[] = []
   // "a op b^e" anywhere: (a op b)^e.
@@ -311,6 +371,7 @@ function oooWrongs(t: Tok[]): (Wrong | null)[] {
     const w = powerFirstWrong(t[i + 1] as number, op, t[i + 3] as number, t[i + 6] as number)
     if (w) out.push(firstStepWrong(t, i, i + 6, w))
   }
+  for (const v of [powersAsTimes(t), leftToRight(t)]) if (v !== null) out.push({ value: v, error: 'concept' })
   return out
 }
 
