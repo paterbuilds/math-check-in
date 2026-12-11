@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { answerText, isCorrect, parseDecimal, parseMoney } from '../../../src/domain/answers'
-import { decEq, decMul, decNorm } from '../../../src/domain/decimals'
+import { answerText, isCorrect, parseDecimal, parseFraction, parseMoney } from '../../../src/domain/answers'
+import { decCmp, decEq, decMul, decNorm, decShift } from '../../../src/domain/decimals'
 import { ignorePoint } from '../../../src/domain/items/decimalCommon'
 import { moneyLabel as moneyLabelOf } from '../../../src/domain/items/decimalBasics'
 import { fracText } from '../../../src/domain/fractions'
@@ -13,7 +13,7 @@ import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords
 import { MEASUREMENT_WORD_TEMPLATES } from '../../../src/domain/items/measurementWords'
 import { RATIO_PERCENT_WORD_TEMPLATES } from '../../../src/domain/items/ratioPercentWords'
 import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
-import type { Item } from '../../../src/domain/types'
+import type { Dec, Item } from '../../../src/domain/types'
 
 registerAllTemplates()
 const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES, ...RATIO_PERCENT_WORD_TEMPLATES]
@@ -323,5 +323,49 @@ describe('ratio and percent word problems: sample-review regressions', () => {
     for (const id of ['pct-find.story.budget', 'pct-find.story.deposit']) {
       for (const it of items(id)) for (const m of it.prompt.match(/\$[\d,]+\.\d{2}/g)!) expect(m, it.prompt).toMatch(/\.00$/)
     }
+  })
+})
+
+describe('ratio and percent word problems: review fix round 1', () => {
+  const items = (id: string, seeds = 300): Item[] => {
+    const t = RATIO_PERCENT_WORD_TEMPLATES.find(x => x.id === id)!
+    return Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  }
+  const value = (label: string): Dec | null => parseDecimal(label.replace(/^\$/, ''), true)
+  const rightOf = (it: Item): Dec => value(it.choices!.find(c => c.id === (it.answer as { choiceId: string }).choiceId)!.label)!
+  test('"What fraction of the price comes off?" never offers 1 or more', () => {
+    for (const it of items('pct-convert.story.fraction').filter(i => i.choices)) {
+      for (const c of it.choices!) { const f = parseFraction(c.label)!; expect(f.whole === 0 && f.num < f.den, `${it.prompt} ${c.label}`).toBe(true) }
+    }
+  })
+  test('a deposit story never offers the deposit itself', () => {
+    for (const it of items('pct-find.story.deposit').filter(i => i.choices)) {
+      const shown = it.prompt.match(/\$[\d,]+\.\d{2}/g)!
+      for (const c of it.choices!) expect(shown, it.prompt).not.toContain(c.label)
+    }
+  })
+  test('stories never offer a placeValue choice ten times the answer or more (no ÷ 100, × 10)', () => {
+    const ids = ['unit-rate.story.paycheck', 'unit-rate.story.mileage', 'unit-rate.story.ounce', 'proportion.story.recipe', 'proportion.story.scale',
+      'proportion.story.crew', 'pct-of-number.story.savings', 'pct-of-number.story.rent', 'pct-of-number.story.boxes', 'pct-find.story.deposit']
+    for (const id of ids) {
+      for (const it of items(id).filter(i => i.choices)) {
+        const ten = decShift(rightOf(it), 1)
+        for (const c of it.choices!.filter(x => x.error === 'placeValue')) expect(decCmp(value(c.label)!, ten) < 0, `${id}: ${it.prompt} ${c.label}`).toBe(true)
+      }
+    }
+  })
+  test('unit-rate stories divide by a friendly number (no calculator)', () => {
+    const friendly: Record<string, number[]> = { 'unit-rate.story.paycheck': [10, 20, 25, 30, 40], 'unit-rate.story.mileage': [5, 10, 12, 15], 'unit-rate.story.ounce': [10, 12, 16, 20] }
+    for (const [id, set] of Object.entries(friendly)) {
+      for (const it of items(id)) {
+        const b = it.decOperands!.b
+        expect(b.places, it.prompt).toBe(0)
+        expect(set, it.prompt).toContain(b.units)
+        expect(it.decOperands!.a.places === 0 || /\$/.test(it.prompt), it.prompt).toBe(true) // whole miles
+      }
+    }
+  })
+  test('the benchmark story never offers digits run together (34% for three quarters)', () => {
+    for (const it of items('pct-meaning.story.benchmark').filter(i => i.choices)) expect(it.choices!.some(c => c.error === 'wholeNumberThinking'), it.prompt).toBe(false)
   })
 })

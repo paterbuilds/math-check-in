@@ -735,11 +735,15 @@ export const pctToDecWrongs = (p: Dec): DecWrong[] => [...pointMoved(decShift(p,
 /** A decimal as the percent q: one place off (0.25 -> 2.5% or 250%), or the decimal kept with a % (0.25%). */
 export const decToPctWrongs = (q: Dec): DecWrong[] => [...pointMoved(q), { value: decShift(q, -2), error: 'placeValue' }]
 
-/** p% as a fraction: over 10 or over 1,000 (the point moved), and 1/40 for 40% (the percent as the bottom number). */
+/**
+ * p% as a fraction: over 10 or over 1,000 (the point moved); 1/40 for 40% (the percent as the bottom number); the rest
+ * of the whole (3/5 for 40%).
+ */
 export const pctToFracWrongs = (p: Dec): FracWrong[] => [
   { value: decToFrac(decShift(p, -1)), error: 'placeValue' },
   { value: decToFrac(decShift(p, -3)), error: 'placeValue' },
   ...(placesOf(p) === 0 ? [{ value: F(1, p.units), error: 'concept' as const }] : []),
+  ...(decCmp(p, W(100)) < 0 ? [{ value: decToFrac(decShift(decSub(W(100), p), -2)), error: 'concept' as const }] : []),
 ]
 
 /** n/d as a percent: 3/4 -> 34% (digits run together), 0.75% (the decimal with a %), 3% (the top), 7.5% or 750%. */

@@ -1,7 +1,8 @@
 import type { Rng } from '../rng'
 import type { Dec, Frac, Item, RatioPctOperands } from '../types'
+import type { DecWrong } from './decimalCommon'
 import { gcd } from '../math'
-import { dec, decAdd, decDiv, decLabel, decMul, decShift, decSub } from '../decimals'
+import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decShift, decSub } from '../decimals'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import { buildChoices, choiceIdFor } from './distractors'
@@ -48,6 +49,12 @@ const plainIn = (text: string): Dec[] => decimalsIn(text.replace(/\$\d[\d,]*\.\d
 const percentIn = (text: string): Dec => decimalsIn(/([\d.]+)%/.exec(text)![1])[0]
 /** x ÷ y exactly (solve() only). */
 const div = (x: Dec, y: Dec): Dec => decDiv(x, y, 6)!
+
+/**
+ * A story's wrong choices without the ones a reader rules out at a glance: ten times the answer or more (4,500 miles
+ * apart, $13,000.00 of a $650.00 rent). Typed, they still classify by their tag (the classifier keeps the full list).
+ */
+const plausible = (right: Dec, ws: DecWrong[]): DecWrong[] => ws.filter(w => decCmp(w.value, decShift(right, 1)) < 0 || w.error === 'concept')
 
 /** solve() answer for a fraction item: the fraction typed, or the id of the choice worth it. */
 function fracAnswer(item: Item, num: number, den: number): string {
@@ -148,43 +155,49 @@ const RATE = 'unit-rate'
  * total ÷ amount, half typed, half choices: the wrong-way division (rateWrongs) and decOpWrongs, as in the symbolic
  * rate items. decOperands and ratioPctOperands hold the numbers as written (money with 2 places). Not offered, though
  * typed they still classify (wholeNumberThinking, concept): on money the point-ignored quotient ($3.84 ÷ 24 as 384 ÷ 24 =
- * $16.00 an ounce), and the two numbers multiplied ($17,152.00 an hour), which no one would pick in a story.
+ * $16.00 an ounce), the two numbers multiplied ($17,152.00 an hour) and ten times the rate ($150.00 an hour), which
+ * no one would pick in a story.
  */
 function rateMade(rng: Rng, n: ChoiceCount, prompt: string, total: Dec, amount: Dec, money: boolean): Made {
   const rate = div(total, amount)
   const b0 = { ...base(RATE, prompt, { kind: 'rate', total, amount }), decOperands: { a: total, b: amount, op: '÷' as const } }
   if (rng.next() < 0.5) return money ? { ...b0, speak: speakMath(prompt), answer: { kind: 'money', cents: centsOf(rate) } } : decTypedMade(b0, rate)
-  const wrongs = keep([...rateWrongs(total, amount), ...decOpWrongs(total, amount, '÷').filter(w => w.error !== 'concept' && !(money && w.error === 'wholeNumberThinking'))], money ? 2 : 3)
+  const wrongs = keep(plausible(rate, [...rateWrongs(total, amount), ...decOpWrongs(total, amount, '÷').filter(w => w.error !== 'concept' && !(money && w.error === 'wholeNumberThinking'))]), money ? 2 : 3)
   return decChoiceMade(b0, rng, rate, wrongs, n, money ? moneyLabel : decLabel, money ? 2 : 0)
 }
 
-/** "Your paycheck shows $612.00 for 36 hours of work. What is your pay per hour?" */
+/** Friendly divisors for the unit-rate stories (no calculator): hours worked, gallons used, ounces in a package. */
+export const RATE_DIVISORS = { hours: [10, 20, 25, 30, 40], gallons: [5, 10, 12, 15], ounces: [10, 12, 16, 20] }
+
+/** "Your paycheck shows $600.00 for 40 hours of work. What is your pay per hour?" */
 const ratePay = story(RATE, 'paycheck', (rng, { choices }) => {
-  const hours = rng.pick([20, 24, 25, 30, 32, 35, 36, 40]), cents = rng.int(28, 44) * 50 // $14.00 to $22.00 an hour, in half dollars
+  const hours = rng.pick(RATE_DIVISORS.hours), cents = rng.int(14, 22) * 100 + rng.pick([0, 0, 50]) // $14.00 to $22.50 an hour
   const prompt = `Your paycheck shows ${moneyLabel($c(cents * hours))} for ${hours} hours of work. What is your pay per hour?`
   return rateMade(rng, choices, prompt, $c(cents * hours), W(hours), true)
 }, item => answerFor(item, div(moneyIn(item.prompt)[0], plainIn(item.prompt)[0])))
 
 /** "On a road trip you drive 420 miles and use 15 gallons of gas. How many miles per gallon is that?" */
 const rateMileage = story(RATE, 'mileage', (rng, { choices }) => {
-  const gallons = rng.int(6, 16)
-  const mpg = rng.next() < 0.7 ? W(rng.pick([22, 24, 25, 26, 28, 30, 32, 35])) : dec(rng.pick([225, 245, 265, 285, 315]), 1)
+  // Whole miles and a friendly number of gallons: 300 ÷ 12 = 25.
+  const gallons = rng.pick(RATE_DIVISORS.gallons)
+  const mpg = W(rng.pick([20, 22, 24, 25, 28, 30, 32, 35]))
   const miles = decMul(mpg, W(gallons))
   const prompt = `On a road trip you drive ${decLabel(miles)} miles and use ${gallons} gallons of gas. How many miles per gallon is that?`
   return rateMade(rng, choices, prompt, miles, W(gallons), false)
 }, item => { const [miles, gallons] = plainIn(item.prompt); return answerFor(item, div(miles, gallons)) })
 
+/** Sizes from RATE_DIVISORS.ounces; prices per ounce in 5-cent steps, so the total divides out simply. */
 const JARS: { what: string; sizes: number[]; cents: [number, number] }[] = [
-  { what: 'jar of salsa', sizes: [12, 16, 24], cents: [12, 25] },
-  { what: 'box of cereal', sizes: [12, 18, 24], cents: [15, 30] },
-  { what: 'bottle of olive oil', sizes: [16, 24, 32], cents: [20, 40] },
-  { what: 'bag of coffee', sizes: [10, 12, 24], cents: [40, 70] },
+  { what: 'jar of salsa', sizes: [12, 16], cents: [10, 25] },
+  { what: 'box of cereal', sizes: [10, 12, 16, 20], cents: [15, 30] },
+  { what: 'bottle of olive oil', sizes: [12, 16, 20], cents: [20, 40] },
+  { what: 'bag of coffee', sizes: [10, 12, 16], cents: [40, 70] },
 ]
 
-/** "A 24-ounce jar of salsa costs $3.84. What is the price per ounce?" The answer is whole cents. */
+/** "A 16-ounce jar of salsa costs $3.20. What is the price per ounce?" The answer is whole cents. */
 const rateOunce = story(RATE, 'ounce', (rng, { choices }) => {
   const j = rng.pick(JARS)
-  const size = rng.pick(j.sizes), each = rng.int(j.cents[0], j.cents[1])
+  const size = rng.pick(j.sizes), each = 5 * rng.int(Math.ceil(j.cents[0] / 5), Math.floor(j.cents[1] / 5))
   const prompt = `${capital(aOrAn(W(size)))} ${size}-ounce ${j.what} costs ${moneyLabel($c(each * size))}. What is the price per ounce?`
   return rateMade(rng, choices, prompt, $c(each * size), W(size), true)
 }, item => answerFor(item, div(moneyIn(item.prompt)[0], plainIn(item.prompt)[0])))
@@ -198,7 +211,7 @@ function proportionMade(rng: Rng, n: ChoiceCount, prompt: string, a: number, b: 
   const x = div(decMul(W(b), W(c)), W(a))
   const b0 = base(PROPORTION, prompt, { kind: 'proportion', a: W(a), b: W(b), c: W(c) })
   if (rng.next() < 0.5) return decTypedMade(b0, x)
-  return decChoiceMade(b0, rng, x, keep(proportionWrongs(W(a), W(b), W(c)), 2), n)
+  return decChoiceMade(b0, rng, x, keep(plausible(x, proportionWrongs(W(a), W(b), W(c))), 2), n)
 }
 
 /**
@@ -273,7 +286,8 @@ const pctBenchmark = story(PCT_MEANING, 'benchmark', (rng, { choices }) => {
   const prompt = rng.next() < 0.5
     ? `You put ${words} of your paycheck into savings. What percent of your paycheck is that?`
     : `You have paid off ${words} of your car loan. What percent of the loan have you paid off?`
-  return pctItem(rng, base(PCT_MEANING, prompt, { kind: 'benchmark', pct }), W(pct), benchmarkWrongs(pct), choices)
+  // Not 34% for three quarters: the digits run together only when the amount is written as 3/4.
+  return pctItem(rng, base(PCT_MEANING, prompt, { kind: 'benchmark', pct }), W(pct), benchmarkWrongs(pct).filter(w => w.error !== 'wholeNumberThinking'), choices)
 }, item => answerFor(item, W(AMOUNTS.find(([w]) => new RegExp(`(put|off) ${w} of`).test(item.prompt))![1])))
 
 /**
@@ -330,7 +344,8 @@ const convertSheet = story(CONVERT, 'sheet', (rng, { choices }) => {
 /** "A sign says 25% off. What fraction of the price comes off?" A fraction in lowest terms. */
 const convertSign = story(CONVERT, 'fraction', (rng, { choices }) => {
   const sale = rng.next() < 0.5
-  const p = W(sale ? rng.pick([10, 20, 25, 30, 40, 50, 75]) : rng.pick([20, 25, 30, 40, 50]))
+  // Not 50%: half has too few honest wrong fractions under 1.
+  const p = W(sale ? rng.pick([10, 20, 25, 30, 40, 75]) : rng.pick([20, 25, 30, 40]))
   const prompt = sale
     ? `A store sign says ${pctLabel(p)} off. What fraction of the price comes off?`
     : `Rent takes ${pctLabel(p)} of your take-home pay. What fraction of your take-home pay is that?`
@@ -338,7 +353,8 @@ const convertSign = story(CONVERT, 'fraction', (rng, { choices }) => {
   const g = gcd(p.units, 100)
   const right: Frac = { whole: 0, num: p.units / g, den: 100 / g }
   if (rng.next() < 0.5) return { ...b0, speak: speakMath(prompt), answer: { kind: 'fraction', value: right } }
-  return fracChoiceMade(b0, rng, right, pctToFracWrongs(p), choices)
+  // A fraction of the price is less than 1: no "1" for 10% off or "2 1/2" for 25%.
+  return fracChoiceMade(b0, rng, right, pctToFracWrongs(p).filter(w => w.value.whole === 0 && w.value.num < w.value.den), choices)
 }, item => fracAnswer(item, percentIn(item.prompt).units, 100))
 
 // ---------- pct-of-number (no calculator) ----------
@@ -347,7 +363,7 @@ const OF = 'pct-of-number'
 
 /** p% of a money amount: typed money or money choices (pctOfWrongs). */
 const moneyOf = (rng: Rng, n: ChoiceCount, prompt: string, p: Dec, whole: Dec): Made =>
-  moneyItem(rng, base(OF, prompt, { kind: 'pctOf', p, whole }), pctOf(p, whole), pctOfWrongs(p, whole), n)
+  moneyItem(rng, base(OF, prompt, { kind: 'pctOf', p, whole }), pctOf(p, whole), plausible(pctOf(p, whole), pctOfWrongs(p, whole)), n)
 
 /** A percent and a whole number of dollars (whole in `steps` of `step` dollars) whose part ends in .00 or .50. */
 function easyMoney(rng: Rng, ps: number[], lo: number, hi: number, step: number): { p: Dec; whole: Dec } {
@@ -378,7 +394,7 @@ const ofBoxes = story(OF, 'boxes', (rng, { choices }) => {
     const prompt = `A truck brings ${whole.units} boxes, and ${pctLabel(p)} of them are for your store. How many boxes are for your store?`
     const b0 = base(OF, prompt, { kind: 'pctOf', p, whole })
     // Whole boxes only among the choices.
-    return rng.next() < 0.5 ? decTypedMade(b0, right) : decChoiceMade(b0, rng, right, keep(pctOfWrongs(p, whole), 0), choices)
+    return rng.next() < 0.5 ? decTypedMade(b0, right) : decChoiceMade(b0, rng, right, keep(plausible(right, pctOfWrongs(p, whole)), 0), choices)
   }
 }, item => answerFor(item, pctOf(percentIn(item.prompt), plainIn(item.prompt.replace(/[\d.]+%/, ''))[0])))
 
@@ -408,7 +424,8 @@ const findDeposit = story(FIND, 'deposit', (rng, { choices }) => {
     if (centsOf(part) % 100 !== 0) continue // no calculator: a whole-dollar deposit
     const thing = rng.pick(['couch', 'refrigerator', 'washing machine', 'bed frame'])
     const prompt = `You pay ${aOrAn(q)} ${pctLabel(q)} deposit of ${moneyLabel(part)} to hold a ${thing}. What is the full price of the ${thing}?`
-    return moneyItem(rng, base(FIND, prompt, { kind: 'findWhole', p: q, part: $c(centsOf(part)) }), whole, findWholeWrongs(q, part), choices)
+    // Never the deposit itself as a choice (at 10%, the point moved in the price gives the deposit back).
+    return moneyItem(rng, base(FIND, prompt, { kind: 'findWhole', p: q, part: $c(centsOf(part)) }), whole, plausible(whole, findWholeWrongs(q, part)).filter(w => !decEq(w.value, part)), choices)
   }
 }, item => answerFor(item, div(decShift(moneyIn(item.prompt)[0], 2), percentIn(item.prompt))))
 
