@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && s.id !== 'sci-notation') // TEMP (Stage 4 Task 8→9): sci-notation has no templates yet
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -56,8 +56,10 @@ function simStudent(knows: Set<string>, slip = 0.05, seed = 1): Student {
  * twice in five neg-compare questions (not yet: the model, not navigation), and seeds 4, 6, 8, 9, 17 and 18 (no not-yet
  * unit) each break one of the other premises (a spot-check slip, or a slip that changes which skills are assumed). Seed 11
  * breaks none. The 20-seed tests below cover every seed.
+ * Stage 4 Task 8: the Exponents templates shift the draws again. Seed 11 now has a spot-check slip and asks exp-meaning and
+ * dec-meaning in the diagnostic (no not-yet unit); seed 17 breaks no premise (as does 20), so the student moves to 17.
  */
-const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 11)
+const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 17)
 
 interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState; finished: boolean }
 
@@ -87,6 +89,7 @@ const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
 
 describe('adaptive engine', () => {
   // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
+  // Stage 4 Task 8: four Exponents skills with templates; measured 20-seed max 230 (mean 221.5), still within 245.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
@@ -465,7 +468,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning'])
   })
 })
 
@@ -500,6 +503,15 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(diag.get('neg-meaning')).toBe('assumed')
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'neg-meaning')).toBe(false)
     expect(spotChecks(r, 'neg-meaning')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('knows-everything: exp-meaning sits below the mastered entry exp-evaluate, is assumed and spot-checked', () => {
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('exp-evaluate')).toBe('mastered')
+    expect(diag.get('exp-meaning')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'exp-meaning')).toBe(false)
+    expect(spotChecks(r, 'exp-meaning')).toBe(SPOT_CHECK_QUESTIONS)
   })
 
   test('spec §7.3 one entry: knows Stages 1–3 and neg-meaning, fails neg-add: neg-compare, abs-value and neg-mul-div are asked', () => {
@@ -702,6 +714,30 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
           const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
           const st = an.skills.get('dec-add-sub')
           expect([seed, st === 'mastered' || st === 'assumed' || skillDone('dec-add-sub', an)]).toEqual([seed, true])
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  }, 60_000)
+
+  // TEMP (Stage 4 Task 8→9): vacuous until sci-notation templates exist (ALL_UNITS above omits it); remove the skip in Task 9.
+  test.skip('gating: no sci-notation item before dec-multiply and neg-meaning are resolved (mastered, assumed or done)', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 500; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (step.item.skillId === 'sci-notation' && step.context !== 'spotCheck') {
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          for (const g of ['dec-multiply', 'neg-meaning']) {
+            const st = an.skills.get(g)
+            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
+          }
         }
         const at = state.now + 20_000
         state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))

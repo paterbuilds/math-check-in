@@ -3,35 +3,41 @@ import type { Item } from '../types'
 import { formatNumber as fmt, lineChoices } from './distractors'
 import { registerTemplates } from './generator'
 import type { ItemTemplate } from './generator'
-import { evalExpr, firstFalseLine, speakLines, speakText, typedMade } from './wholeOpsCommon'
+import { evalExpr, firstFalseLine, speakLines, speakText, superscript, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
 const SKILL = 'order-of-ops'
 
-type Tok = number | '+' | '-' | '×' | '÷' | '(' | ')'
+/**
+ * An expression as tokens. '^' is a power (Stage 4 exp-order-of-ops): the number after it is the exponent, drawn as a
+ * superscript ("3 ^ 2" renders "3²"). Order-of-ops expressions never contain it, so they render and step as before.
+ */
+export type Tok = number | '+' | '-' | '×' | '÷' | '(' | ')' | '^'
 const isNum = (t: Tok | undefined): t is number => typeof t === 'number'
 
-const render = (toks: Tok[]): string =>
+export const render = (toks: Tok[]): string =>
   toks.map(t => (t === '-' ? '−' : typeof t === 'number' ? fmt(t) : t)).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')')
+    .replace(/ \^ (\d+)/g, (_m, e: string) => superscript(Number(e)))
 
 function applyOp(l: number, op: Tok, r: number): number {
-  const v = op === '+' ? l + r : op === '-' ? l - r : op === '×' ? l * r : r !== 0 && l % r === 0 ? l / r : NaN
-  if (!Number.isInteger(v) || v < 0) throw new Error('not a whole number')
+  const v = op === '+' ? l + r : op === '-' ? l - r : op === '×' ? l * r : op === '^' ? l ** r : r !== 0 && l % r === 0 ? l / r : NaN
+  if (!Number.isSafeInteger(v) || v < 0) throw new Error('not a whole number')
   return v
 }
 
-/** The operator the rules say to do next: innermost parentheses first, then × ÷, then + − (left to right). */
-function nextOpIndex(t: Tok[]): number {
+/** The operator the rules say to do next: innermost parentheses first, then powers, then × ÷, then + − (left to right). */
+export function nextOpIndex(t: Tok[]): number {
   const close = t.indexOf(')')
   const lo = close < 0 ? 0 : t.lastIndexOf('(', close) + 1
   const hi = close < 0 ? t.length : close
+  for (let i = lo; i < hi; i++) if (t[i] === '^') return i
   for (let i = lo; i < hi; i++) if (t[i] === '×' || t[i] === '÷') return i
   for (let i = lo; i < hi; i++) if (t[i] === '+' || t[i] === '-') return i
   throw new Error('nothing left to do')
 }
 
 /** Do the operator at index i (plus an optional slip), dropping parentheses around a finished number. */
-function applyAt(t: Tok[], i: number, adjust = 0): Tok[] {
+export function applyAt(t: Tok[], i: number, adjust = 0): Tok[] {
   const v = applyOp(t[i - 1] as number, t[i], t[i + 1] as number) + adjust
   if (v < 0) throw new Error('negative')
   const out = [...t.slice(0, i - 1), v, ...t.slice(i + 2)]
@@ -42,8 +48,8 @@ function applyAt(t: Tok[], i: number, adjust = 0): Tok[] {
 }
 
 /** Left-to-right with no priority (the classic mistake): the first operator that sits between two plain numbers. */
-function leftmostIndex(t: Tok[]): number {
-  for (let i = 1; i + 1 < t.length; i++) if ((t[i] === '+' || t[i] === '-' || t[i] === '×' || t[i] === '÷') && isNum(t[i - 1]) && isNum(t[i + 1])) return i
+export function leftmostIndex(t: Tok[]): number {
+  for (let i = 1; i + 1 < t.length; i++) if ((t[i] === '+' || t[i] === '-' || t[i] === '×' || t[i] === '÷' || t[i] === '^') &&isNum(t[i - 1]) && isNum(t[i + 1])) return i
   return -1
 }
 
@@ -71,7 +77,7 @@ const LONG: ((rng: Rng) => Tok[])[] = [
 ]
 
 /** Answer by stepping through the rules (the generator's own route); null if any step is not a whole number. */
-function reduce(t: Tok[]): number | null {
+export function reduce(t: Tok[]): number | null {
   try {
     let cur = t
     while (cur.length > 1) cur = applyAt(cur, nextOpIndex(cur))
