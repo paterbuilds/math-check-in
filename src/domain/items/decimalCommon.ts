@@ -159,9 +159,12 @@ export const shiftWrong = (x: Dec, k: number): DecWrong => ({ value: decShift(x,
 export const longerIsLarger = (a: Dec, b: Dec): DecWrong =>
   ({ value: b.places > a.places ? b : a, error: 'wholeNumberThinking' })
 
-/** The point ignored: the digits worked as whole numbers (2.5 + 1.25 -> 150). Null when the result is not a whole number ≥ 0. */
+/**
+ * The point ignored: the digits worked as whole numbers, as written (2.5 + 1.25 -> 150; $20.50 × 3.5 -> 2050 × 35 =
+ * 71,750, so money keeps its 2 places). Null when the result is not a whole number ≥ 0.
+ */
 export function ignorePoint(a: Dec, b: Dec, op: Op): DecWrong | null {
-  const x = decNorm(a).units, y = decNorm(b).units
+  const x = a.units, y = b.units
   const r = (v: Dec | null): DecWrong | null => (v === null ? null : { value: v, error: 'wholeNumberThinking' })
   switch (op) {
     case '+': return r(dec(x + y, 0))

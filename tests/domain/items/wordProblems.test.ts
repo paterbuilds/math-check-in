@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { answerText, isCorrect, parseDecimal } from '../../../src/domain/answers'
+import { decNorm } from '../../../src/domain/decimals'
+import { ignorePoint } from '../../../src/domain/items/decimalCommon'
+import { moneyLabel as moneyLabelOf } from '../../../src/domain/items/decimalBasics'
 import { fracText } from '../../../src/domain/fractions'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
@@ -195,5 +198,40 @@ describe('decimal word problems: sample-review regressions', () => {
   })
   test('one item from a pack costs at least $1.00', () => {
     for (const it of items('dec-divide.story.unitprice').filter(i => i.answer.kind === 'money')) expect((it.answer as { cents: number }).cents, it.prompt).toBeGreaterThanOrEqual(100)
+  })
+})
+
+describe('decimal word problems: review round 1 regressions', () => {
+  const items = (id: string, seeds = 300): Item[] => {
+    const t = DECIMAL_WORD_TEMPLATES.find(x => x.id === id)!
+    return Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  }
+  const ops = DECIMAL_WORD_TEMPLATES.filter(t => ['dec-add-sub', 'dec-multiply', 'dec-divide'].includes(t.skillId))
+  test('money stories keep 2 written places in decOperands and offer no point-ignored total', () => {
+    for (const t of ops) {
+      for (const it of items(t.id)) {
+        const shown: string[] = it.prompt.match(/\$[\d,]+\.\d{2}/g) ?? []
+        const ops2 = [it.decOperands!.a, it.decOperands!.b].filter(d => d.places === 2 && shown.includes(moneyLabelOf(d)))
+        expect(ops2.length, `${it.id}: ${it.prompt}`).toBe(shown.length)
+        if (it.answer.kind !== 'choice' || !it.choices![0].label.startsWith('$')) continue
+        const pi = ignorePoint(it.decOperands!.a, it.decOperands!.b, it.decOperands!.op)
+        if (pi) for (const c of it.choices!) expect(parseDecimal(c.label.slice(1))!, `${it.id}: ${c.label}`).not.toEqual(decNorm(pi.value))
+      }
+    }
+  })
+  test('no operation story offers 0 as a choice', () => {
+    for (const t of ops) for (const it of items(t.id)) for (const c of it.choices ?? []) expect(c.label, `${it.id}: ${it.prompt}`).not.toMatch(/^\$?0(\.0+)?$/)
+  })
+  test('trip rounding: rounding to a tenth is never the whole-mile answer', () => {
+    for (const it of items('dec-round.story.trip')) {
+      const x = /shows ([\d.]+) miles/.exec(it.prompt)![1]
+      expect(x, it.prompt).toMatch(/\.\d{2}$/)
+      expect(Number(x.slice(-2, -1)) === 9 && Number(x.slice(-1)) >= 5 || Number(x.slice(-2, -1)) === 0 && Number(x.slice(-1)) < 5, it.prompt).toBe(false)
+    }
+  })
+  test('a battery or a drink from a pack costs under $2.00', () => {
+    for (const it of items('dec-divide.story.unitprice').filter(i => /batteries|drinks/.test(i.prompt) && i.answer.kind === 'money')) {
+      expect((it.answer as { cents: number }).cents, it.prompt).toBeLessThan(200)
+    }
   })
 })

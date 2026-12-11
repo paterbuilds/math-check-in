@@ -280,9 +280,11 @@ describe('classifyError: decimals', () => {
     return { id: 'x', skillId: SKILL[op], format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'x',
       answer: { kind: 'decimal', units: v.units, places: v.places }, decOperands: { a: D(a), b: D(b), op } }
   }
+  /** Operands as written, as the money stories store them ($20.50 keeps its 2 places). */
+  const written = (s: string): Dec => ({ units: Number(s.replace('.', '')), places: (s.split('.')[1] ?? '').length })
   const moneyOp = (a: string, b: string, op: Op): Item => {
     const v = calc(D(a), D(b), op)
-    return { ...decOp(a, b, op), answer: { kind: 'money', cents: (v.units * 100) / 10 ** v.places } }
+    return { ...decOp(a, b, op), answer: { kind: 'money', cents: (v.units * 100) / 10 ** v.places }, decOperands: { a: written(a), b: written(b), op } }
   }
 
   test('2.5 + 1.25 typed 1.5: point lined up on the right is placeValue', () => {
@@ -317,9 +319,12 @@ describe('classifyError: decimals', () => {
     expect(classifyError(decOp('2.5', '1.25', '+'), '3.8')).toBe('unknown')
     expect(classifyError(decOp('2.5', '1.25', '+'), '3.750')).toBe('unknown')
   })
+  test('$20.50 × 3.5 with the points ignored as written (2050 × 35) is wholeNumberThinking', () =>
+    expect(classifyError(moneyOp('20.50', '3.5', '×'), '71750')).toBe('wholeNumberThinking'))
   test('money answers with decimal operands get the decimal checks first', () => {
     expect(classifyError(moneyOp('15.50', '6.5', '×'), '1007.50')).toBe('placeValue')
-    expect(classifyError(moneyOp('15.50', '6.5', '×'), '10075')).toBe('wholeNumberThinking')
+    expect(classifyError(moneyOp('15.50', '6.5', '×'), '100750')).toBe('wholeNumberThinking')
+    expect(classifyError(moneyOp('245.60', '38.75', '-'), '20685')).toBe('wholeNumberThinking')
     expect(classifyError(moneyOp('15.50', '6.5', '×'), '22.00')).toBe('concept')
     expect(classifyError(moneyOp('245.60', '38.75', '-'), '213.15')).toBe('regrouping')
   })

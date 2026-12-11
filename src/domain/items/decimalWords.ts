@@ -2,13 +2,13 @@ import type { Rng } from '../rng'
 import type { Dec, Frac, Item, Op } from '../types'
 import { parseMoney } from '../answers'
 import { gcd } from '../math'
-import { dec, decAdd, decCmp, decDiv, decLabel, decMul, decNorm, decSub, fracToDec } from '../decimals'
+import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decSub, fracToDec } from '../decimals'
 import { fracText } from '../fractions'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import {
   PLACE_NAMES, decAnswerFor, decChoiceId, decChoiceMade, decOpWrongs, decShown, decTypedMade, decWords, decimalsIn,
-  placesOf, randDec,
+  ignorePoint, placesOf, randDec,
 } from './decimalCommon'
 import type { DecWrong } from './decimalCommon'
 import { capital, centsOf, moneyLabel, namingWrongs, roundDec, roundWrongs, toDecWrongs, wordsToDec } from './decimalBasics'
@@ -35,8 +35,8 @@ const listText = (xs: string[]): string => (xs.length === 1 ? xs[0] : `${xs.slic
 
 // ---------- money ----------
 
-/** Cents as a decimal number of dollars: 1550 -> 15.5. */
-const cents = (c: number): Dec => decNorm(dec(c, 2))
+/** Cents as dollars, written with 2 places as on a price tag: 1550 -> 15.50 (ignorePoint reads 1550). */
+const cents = (c: number): Dec => dec(c, 2)
 /** Every "$12.35" in a text, as a decimal number of dollars. */
 const moneyIn = (text: string): Dec[] => (text.match(/\$\d[\d,]*\.\d{2}/g) ?? []).map(s => cents(parseMoney(s)!))
 /** A shelf price in cents, lo to hi whole dollars plus cents that end the way store prices do ($4.49, $12.95, $3.00). */
@@ -66,16 +66,20 @@ function calc(a: Dec, op: Op, b: Dec): Dec {
 }
 
 /**
- * A one-operation story: half typed, half multiple choice. decOperands are always set; wrong choices come from
- * decOpWrongs (money: only whole cents; decimals: at most 3 places).
+ * A one-operation story: half typed, half multiple choice. decOperands are always set, as written (money with 2
+ * places), so the classifier sees the slips a student makes on the numbers shown. Wrong choices come from decOpWrongs
+ * (money: only whole cents; decimals: at most 3 places; never 0). On money items the point-ignored total ($71,750.00
+ * for a Saturday shift) is not offered as a choice; typed, it still classifies as wholeNumberThinking.
  */
 function opItem(rng: Rng, n: ChoiceCount, skillId: string, prompt: string, a: Dec, op: Op, b: Dec, money: boolean): Made {
   const value = calc(a, op, b)
-  const b0 = { ...base(skillId, prompt), decOperands: { a: decNorm(a), b: decNorm(b), op } }
+  const b0 = { ...base(skillId, prompt), decOperands: { a, b, op } }
   if (rng.next() < 0.5) {
     return money ? { ...b0, speak: speakMath(prompt), answer: { kind: 'money', cents: centsOf(value) } } : decTypedMade(b0, value)
   }
-  const wrongs = decOpWrongs(a, b, op).filter(w => placesOf(w.value) <= (money ? 2 : 3))
+  const pointIgnored = money ? ignorePoint(a, b, op) : null
+  const wrongs = decOpWrongs(a, b, op).filter(w => w.value.units > 0 && placesOf(w.value) <= (money ? 2 : 3) &&
+    !(pointIgnored && w.error === 'wholeNumberThinking' && decEq(w.value, pointIgnored.value)))
   return decChoiceMade(b0, rng, value, wrongs, n, money ? moneyLabel : decLabel)
 }
 
@@ -173,7 +177,7 @@ const compareDeli = compareStory('deli', true, 'pound', [0, 0],
 const compareRoutes = compareStory('routes', false, 'miles', [6, 24],
   (list, n) => `Your delivery routes today are ${list} miles long. Which route is the ${n === 2 ? 'shorter' : 'shortest'}?`)
 const compareFabric = compareStory('fabric', true, 'yards', [1, 3],
-  (list, n) => `Pieces of one fabric on the sale table are ${list} yards long. Which piece is the ${n === 2 ? 'longer' : 'longest'}?`)
+  (list, n) => `Remnants of the same fabric are ${list} yards long. Which remnant is the ${n === 2 ? 'longer' : 'longest'}?`)
 
 // ---------- dec-round ----------
 
@@ -207,7 +211,9 @@ const roundTimeCard = story(ROUND, 'timecard', (rng, { choices }) => {
 }, item => answerFor(item, halfUp(/shows ([\d,.]+) hours/.exec(item.prompt)![1], 1)))
 
 const roundTrip = story(ROUND, 'trip', (rng, { choices }) => {
-  const x = randDec(rng, 12, 240, rng.int(1, 2))
+  // Two places, and the tenth-rounding differs from the answer (132.01 to a tenth is 132), so it is a real wrong choice.
+  let x = randDec(rng, 12, 240, 2)
+  while (placesOf(roundDec(x, 1)) === 0) x = randDec(rng, 12, 240, 2)
   return roundItem(rng, choices, `Your trip meter shows ${decLabel(x)} miles for a work errand. Your mileage log uses the nearest whole mile. What number do you write in the log?`, x, 0)
 }, item => answerFor(item, halfUp(/shows ([\d,.]+) miles/.exec(item.prompt)![1], 0)))
 
@@ -288,11 +294,12 @@ const mulBulk = story(MUL, 'bulk', (rng, { choices }) => {
 
 const DIV = 'dec-divide'
 
-const PACKS = [['light bulbs', 'bulb'], ['batteries', 'battery'], ['sports drinks', 'drink']] as const
+/** Item, one of it, and the most whole dollars one costs: a battery or a drink is $1.00–$1.99, a bulb up to $4.99. */
+const PACKS = [['light bulbs', 'bulb', 4], ['batteries', 'battery', 1], ['sports drinks', 'drink', 1]] as const
 /** Unit price: money ÷ whole, built from a store price for one. */
 const divUnitPrice = story(DIV, 'unitprice', (rng, { choices }) => {
-  const each = shelfPrice(rng, 1, 4), k = rng.pick([2, 3, 4, 6, 8, 12])
-  const [many, one] = rng.pick([...PACKS])
+  const [many, one, top] = rng.pick([...PACKS])
+  const each = shelfPrice(rng, 1, top), k = rng.pick([2, 3, 4, 6, 8, 12])
   const prompt = `A pack of ${k} ${many} costs ${moneyLabel(cents(each * k))}. What does each ${one} cost?`
   return opItem(rng, choices, DIV, prompt, cents(each * k), '÷', dec(k, 0), true)
 }, item => answerFor(item, decDiv(moneyIn(item.prompt)[0], numberAfter(item.prompt, /pack of (\d+)/), 6)!))
