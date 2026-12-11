@@ -92,18 +92,29 @@ export function scisIn(text: string): Sci[] {
 
 /**
  * "Write 4,500,000 in scientific notation." Every choice is written as m × 10ⁿ and exactly one is normalised and right.
- * Wrongs, first tag per label: the point moved one place (placeValue), the same value not normalised (concept) and the
- * exponent's sign flipped (concept). The first two use the same side (both 10⁵, or both 10⁷), so the key's exponent never
- * sits between e − 1 and e + 1 (a giveaway, R13); the side is random, so the key is not always the largest exponent.
+ * No two choices share an exponent, so the key is never the odd one out (Task 9 review), and among the normalised
+ * choices the key never sits between 10ᵉ⁻¹ and 10ᵉ⁺¹ (R13). On a random side s (kept in range):
+ * - the point moved one place (10ᵉ⁺ˢ) and two places (10ᵉ⁺²ˢ), placeValue;
+ * - then either the same value not normalised, on the other side (45 × 10⁵ beside 4.5 × 10⁷ and 4.5 × 10⁸), concept;
+ * - or a sign flipped (concept): the key's own (10⁻ᵉ) or, half the time, the one-place-off choice's (10⁻⁽ᵉ⁺ˢ⁾), so a
+ *   ±pair of exponents does not point at the key.
+ * Two choices: one of those wrongs.
  */
 function toScientific(rng: Rng, n: ChoiceCount): Made {
   const large = rng.next() < 0.55
   const s = drawSci(rng, large)
   let side: 1 | -1 = rng.next() < 0.5 ? 1 : -1
-  if (!inRange(large, s.exp + side)) side = side === 1 ? -1 : 1
-  const moved = pointMovedWrong(s).find(w => w.exp === s.exp + side)!
-  const wrongs: SciWrong[] = [moved, notNormalised(s, side), exponentSignIgnored(s)]
-  const picked = rng.shuffle(wrongs).slice(0, n - 1)
+  if (!inRange(large, s.exp + 2 * side)) side = side === 1 ? -1 : 1
+  const [one, two] = [1, 2].map(k => ({ mantissa: s.mantissa, exp: s.exp + k * side, error: 'placeValue' as const }))
+  const other = notNormalised(s, side === 1 ? -1 : 1)
+  const flipped = rng.next() < 0.5 ? exponentSignIgnored(s) : { ...exponentSignIgnored(one), error: 'concept' as const }
+  const third = other.exp !== 0 && rng.next() < 0.5 ? other : flipped
+  // Three choices: the two place slips (the key then ends the run), a sign flip with one of them, or (less often, as
+  // it puts the key between two exponents) the unnormalised form with one: the key is the middle exponent about as
+  // often as either end.
+  const r3 = rng.next()
+  const three = r3 < 0.3 ? [one, two] : [r3 < 0.8 || other.exp === 0 ? flipped : other, rng.pick([one, two])]
+  const picked = n === 4 ? [one, two, third] : n === 3 ? three : [rng.pick([one, two, third])]
   const prompt = `Write ${standardText(s)} in scientific notation.`
   return {
     skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: s.mantissa, exp: s.exp },
@@ -132,18 +143,21 @@ function toStandard(rng: Rng): Made {
 // ---------- which is larger or smaller (choices) ----------
 
 /**
- * "Which is larger, 3.2 × 10⁵ or 8 × 10⁴?" The wrong one always has the larger mantissa (for "larger"; the smaller for
- * "smaller") and the other exponent, so comparing the front numbers alone, or reading 10⁻⁴ as more than 10⁻³, picks it
- * (concept). Both numbers are large or both small; the order in the prompt is random. Two choices: the two numbers.
+ * "Which is larger, 3.2 × 10⁵ or 8 × 10⁴?" Two times in three the wrong one has the larger mantissa (for "larger"; the
+ * smaller for "smaller") and the other exponent, so comparing the front numbers alone, or reading 10⁻⁴ as more than
+ * 10⁻³, picks it (concept). The other time the front numbers and the powers agree (5.2 × 10⁶ or 3 × 10⁵), so "pick the
+ * other front number" is not a rule that works; that wrong is tagged unknown. Both numbers are large or both small; the
+ * order in the prompt is random. Two choices: the two numbers.
  */
 function compare(rng: Rng): Made {
   for (;;) {
     const large = rng.next() < 0.6
     const a = drawSci(rng, large), b = drawSci(rng, large)
     if (a.exp === b.exp || decCmp(a.mantissa, b.mantissa) === 0) continue
-    // hi: the larger exponent. Its mantissa must be the smaller one, so the front numbers point the wrong way.
+    // hi: the larger exponent. A trap: its mantissa is the smaller one, so the front numbers point the wrong way.
     const [hi, lo] = a.exp > b.exp ? [a, b] : [b, a]
-    if (decCmp(hi.mantissa, lo.mantissa) >= 0) continue
+    const trap = decCmp(hi.mantissa, lo.mantissa) < 0
+    if (trap !== rng.next() < 2 / 3) continue
     const larger = rng.next() < 0.5
     const key = larger ? hi : lo
     const wrong = larger ? lo : hi
@@ -152,7 +166,7 @@ function compare(rng: Rng): Made {
     return {
       skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: key.mantissa, exp: key.exp },
       answer: { kind: 'choice', choiceId: sciId(key) },
-      choices: rng.shuffle([choiceOf(key), choiceOf(wrong, 'concept')]),
+      choices: rng.shuffle([choiceOf(key), choiceOf(wrong, trap ? 'concept' : 'unknown')]),
     }
   }
 }
@@ -177,6 +191,7 @@ export function firstFalseSciLine(lines: string[]): string {
 /**
  * Three numbers written in scientific notation by a coworker, one with a mistake: the point moved one place too few or
  * too many, or the exponent's sign flipped. (A form that is not normalised still holds, so it is never the mistake.)
+ * The mistake's exponent stays within the item ranges (3–8 or −1 to −5), so no line reads 10⁰ or 10⁹.
  */
 function spot(rng: Rng): Made {
   for (;;) {
@@ -184,7 +199,8 @@ function spot(rng: Rng): Made {
     if (new Set(ss.map(standardText)).size < 3) continue
     const bad = rng.int(1, 3)
     const s = ss[bad - 1]
-    const wrong = rng.pick([...pointMovedWrong(s), exponentSignIgnored(s)])
+    const wrongs = [...pointMovedWrong(s), exponentSignIgnored(s)].filter(w => inRange(w.exp > 0, w.exp))
+    const wrong = rng.pick(wrongs)
     const lines = ss.map((q, k) => `${k + 1}. ${standardText(q)} = ${sciText(k === bad - 1 ? wrong : q)}`)
     const made = workedMade(SCI, 'A coworker wrote three numbers in scientific notation. Which line has a mistake?', lines, bad,
       { expOperands: { mantissa: s.mantissa, exp: s.exp } })

@@ -67,10 +67,12 @@ describe('registration and coverage', () => {
       for (const t of templatesFor(sk.id)) expect(sk.formats, t.id).toContain(t.format)
     }
   })
-  test('is idempotent', () => {
-    const before = allTemplates.length
+  test('is idempotent (scientific notation too)', () => {
+    const before = expSkills.flatMap(x => templatesFor(x.id)).length
+    expect(templatesFor('sci-notation').length).toBe(4)
     registerExponents(); registerAllTemplates()
-    expect(skills.flatMap(x => templatesFor(x.id)).length).toBe(before)
+    expect(expSkills.flatMap(x => templatesFor(x.id)).length).toBe(before)
+    expect(templatesFor('sci-notation').length).toBe(4)
   })
 })
 
@@ -485,7 +487,8 @@ describe('scientific notation: templates and answer keys (Task 9)', () => {
     }
   })
 
-  test('compare: the key really is the larger (smaller) one; the wrong one has the larger (smaller) front number (concept)', () => {
+  test('compare: the key really is the larger (smaller) one; mostly the wrong one has the tempting front number (concept)', () => {
+    let agree = 0
     for (const i of sciItems('compare')) {
       const [x, y] = i.prompt.match(SCI_IN)!
       const larger = /^Which is larger/.test(i.prompt)
@@ -493,9 +496,14 @@ describe('scientific notation: templates and answer keys (Task 9)', () => {
       const other = key === x ? y : x
       expect(cmpExact(sciExact(key), sciExact(other)) * (larger ? 1 : -1), i.prompt).toBe(1)
       const front = (l: string): Exact => ({ u: sci(l)!.m, scale: sci(l)!.mPlaces })
-      expect(cmpExact(front(other), front(key)) * (larger ? 1 : -1), i.prompt).toBe(1)
-      expect(i.choices!.find(c => c.label === other)!.error, i.prompt).toBe('concept')
+      // A trap: the front numbers point the wrong way (concept). Otherwise they agree with the powers (unknown).
+      const trap = cmpExact(front(other), front(key)) * (larger ? 1 : -1) === 1
+      if (!trap) agree++
+      expect(i.choices!.find(c => c.label === other)!.error, i.prompt).toBe(trap ? 'concept' : 'unknown')
     }
+    // About a third agree, so "pick the other front number" is not a rule that works (Task 9 review).
+    expect(agree / 500).toBeGreaterThan(0.25)
+    expect(agree / 500).toBeLessThan(0.42)
     const items = sciItems('compare')
     expect(items.some(i => /larger/.test(i.prompt)) && items.some(i => /smaller/.test(i.prompt))).toBe(true)
     expect(items.some(i => i.prompt.match(SCI_IN)![0] === keyOf(i)) && items.some(i => i.prompt.match(SCI_IN)![1] === keyOf(i))).toBe(true)
@@ -583,7 +591,9 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
       for (const c of i.choices!) {
         if (c.label === keyOf(i)) continue
         const s = sci(c.label)!
-        const kind = s.m === k.m && s.mPlaces === k.mPlaces ? (s.exp === -k.exp ? 'sign' : Math.abs(s.exp - k.exp) === 1 ? 'moved' : 'other') : 'notNormalised'
+        const kind = s.m === k.m && s.mPlaces === k.mPlaces
+          ? (Math.sign(s.exp) !== Math.sign(k.exp) ? 'sign' : [1, 2].includes(Math.abs(s.exp - k.exp)) ? 'moved' : 'other')
+          : 'notNormalised'
         if (!tags.has(kind)) tags.set(kind, new Set())
         tags.get(kind)!.add(c.error!)
       }
@@ -607,20 +617,80 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
     }
   })
 
-  test('standard -> scientific: the key is never between adjacent exponents (10ᵉ⁻¹ and 10ᵉ⁺¹ both shown), nor always the largest or smallest exponent', () => {
+  /**
+   * Test-wise guessing on standard -> scientific (Task 9 review): the chance a strategy finds the key, averaged over 500
+   * seeds (a strategy left with k candidates, the key among them, scores 1/k).
+   * - signOdd (the reviewer's): the right sign of exponent (positive for numbers of 1 or more), a mantissa from 1 to 9.99,
+   *   then the exponent no other choice repeats;
+   * - signPair: the right sign and mantissa, then the one whose exponent's negative is also shown;
+   * - pair: no knowledge, the members of a ±pair of exponents;
+   * - middle: no knowledge, an exponent strictly between the smallest and the largest shown.
+   */
+  function guessRates(n: 3 | 4): Record<'signOdd' | 'signPair' | 'pair' | 'middle' | 'repeated', number> {
+    const acc = { signOdd: 0, signPair: 0, pair: 0, middle: 0, repeated: 0 }
+    const items = sciItems('toScientific', 500, n)
+    for (const i of items) {
+      const large = !/^Write 0\./.test(i.prompt)
+      const cs = i.choices!.map(c => ({ label: c.label, ...sci(c.label)! }))
+      const key = cs.find(c => c.label === keyOf(i))!
+      const es = cs.map(c => c.exp)
+      const score = (set: typeof cs): number => (set.includes(key) ? 1 / set.length : 0)
+      const normal = (c: (typeof cs)[number]): boolean => { const w = c.m / 10n ** BigInt(c.mPlaces); return w >= 1n && w < 10n }
+      const right = cs.filter(c => (c.exp > 0) === large && normal(c))
+      const odd = right.filter(c => es.filter(x => x === c.exp).length === 1)
+      acc.signOdd += score(odd.length ? odd : right)
+      const paired = right.filter(c => es.includes(-c.exp))
+      acc.signPair += score(paired.length ? paired : right)
+      const anyPair = cs.filter(c => es.includes(-c.exp))
+      acc.pair += score(anyPair.length ? anyPair : cs)
+      const mid = cs.filter(c => c.exp > Math.min(...es) && c.exp < Math.max(...es))
+      acc.middle += score(mid.length ? mid : cs)
+      if (new Set(es).size < es.length) acc.repeated++
+    }
+    return Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, v / items.length])) as ReturnType<typeof guessRates>
+  }
+
+  test('standard -> scientific: no choice repeats an exponent, so the key is never the odd one out; guessing stays near 1/n', () => {
+    // Measured (fix round 1): n=4 signOdd 33.3%, signPair 42.9%, pair 25.9%, middle 38.9%; n=3 44.5%, 50.4%, 33.0%, 43.4%.
+    // At n=3, knowing only the sign rule rules out a sign-flipped choice, which leaves two: that is knowledge, not a giveaway.
+    const four = guessRates(4), three = guessRates(3)
+    expect(four.repeated).toBe(0)
+    expect(three.repeated).toBe(0)
+    expect(four.signOdd).toBeLessThanOrEqual(0.4)
+    expect(four.signPair).toBeLessThanOrEqual(0.45)
+    expect(four.pair).toBeLessThanOrEqual(0.35)
+    expect(four.middle).toBeLessThanOrEqual(0.45)
+    expect(three.signOdd).toBeLessThanOrEqual(0.55)
+    expect(three.signPair).toBeLessThanOrEqual(0.55)
+    expect(three.pair).toBeLessThanOrEqual(0.4)
+    expect(three.middle).toBeLessThanOrEqual(0.5)
+  })
+
+  test('standard -> scientific: among the normalised choices the key is never between 10ᵉ⁻¹ and 10ᵉ⁺¹, nor always the largest or smallest exponent', () => {
     for (const n of [3, 4] as const) {
       let flanked = 0, max = 0, min = 0
       const items = sciItems('toScientific', 500, n)
       for (const i of items) {
         const k = sci(keyOf(i))!.exp
-        const es = i.choices!.map(c => sci(c.label)!.exp)
-        if (es.includes(k - 1) && es.includes(k + 1)) flanked++
+        const all = i.choices!.map(c => sci(c.label)!)
+        const es = all.map(c => c.exp)
+        const normal = all.filter(c => { const w = c.m / 10n ** BigInt(c.mPlaces); return w >= 1n && w < 10n }).map(c => c.exp)
+        if (normal.includes(k - 1) && normal.includes(k + 1)) flanked++
         if (k === Math.max(...es)) max++
         if (k === Math.min(...es)) min++
       }
       expect({ n, flanked }).toEqual({ n, flanked: 0 })
       expect(max / items.length, `n=${n} key is the largest exponent`).toBeLessThanOrEqual(0.6)
       expect(min / items.length, `n=${n} key is the smallest exponent`).toBeLessThanOrEqual(0.6)
+    }
+  })
+
+  test('spot the mistake: the wrong line stays in range too (exponents 3–8 or −1 to −5; never 10⁰ or 10⁹)', () => {
+    for (const i of sciItems('spotMistake')) {
+      for (const l of (i.visual as { lines: string[] }).lines) {
+        const e = sci(/= (.+)$/.exec(l)![1])!.exp
+        expect(e >= 3 && e <= 8 || e >= -5 && e <= -1, l).toBe(true)
+      }
     }
   })
 })
@@ -632,8 +702,14 @@ describe('scientific notation: read-aloud (spec §8.4)', () => {
     expect(toStd.some(i => /^Write \w+ point \w+ times ten to the \w+ power as a regular number\.$/.test(i.speak))).toBe(true)
     expect(all.some(i => /times ten to the negative third power/.test(i.speak))).toBe(true)
     expect(all.some(i => /times ten to the third power/.test(i.speak))).toBe(true)
-    const it = toStd.find(i => i.prompt === 'Write 4.5 × 10⁶ as a regular number.')
-    if (it) expect(it.speak).toBe('Write four point five times ten to the sixth power as a regular number.')
+    // Every one-place mantissa with 10⁶ reads exactly so (and there are some).
+    const DIGIT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+    const sixth = toStd.filter(i => /^Write \d\.\d × 10⁶ /.test(i.prompt))
+    expect(sixth.length).toBeGreaterThan(0)
+    for (const i of sixth) {
+      const [a, b] = [Number(i.prompt[6]), Number(i.prompt[8])]
+      expect(i.speak).toBe(`Write ${DIGIT[a]} point ${DIGIT[b]} times ten to the sixth power as a regular number.`)
+    }
   })
   test('standard -> scientific never reads out the answer (no "times ten" in its read-aloud)', () => {
     for (const i of sciItems('toScientific', 300)) expect(i.speak, i.prompt).not.toMatch(/times|power/)
