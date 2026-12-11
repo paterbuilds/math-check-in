@@ -235,7 +235,9 @@ describe('ranges (Global Constraints)', () => {
     expect(items.some(i => !/\$/.test(i.prompt))).toBe(true)
     for (const i of items) {
       for (const v of valuesOf(i)) { expect(v.d.places, i.prompt).toBeLessThanOrEqual(2); expect(sizeOf(v), i.prompt).toBeLessThan(1000) }
-      if (/\$/.test(i.prompt)) expect(i.prompt, i.prompt).toMatch(/^What is −?\$[\d,]+\.\d\d [+−] \(?−?\$[\d,]+\.\d\d\)?\?$/)
+      if (/\$/.test(i.prompt) && i.format === 'symbolic') expect(i.prompt, i.prompt).toMatch(/^What is −?\$[\d,]+\.\d\d [+−] \(?−?\$[\d,]+\.\d\d\)?\?$/)
+      // Word stories: every amount shows dollars and cents ($60.00, −$42.50).
+      for (const m of i.prompt.match(/\$[\d,]*(?:\.\d*)?/g) ?? []) expect(m, i.prompt).toMatch(/^\$[\d,]+\.\d\d$/)
     }
   })
   test('every sign combination appears in neg-add, neg-subtract, neg-mul-div and neg-dec-add-sub', () => {

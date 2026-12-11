@@ -6,6 +6,10 @@ import { parseDecimal, parseFraction, parseMoney } from '../../src/domain/answer
 import { decAdd, decCmp, decDiv, decMul, decSub } from '../../src/domain/decimals'
 import { addF, divF, mulF, subF } from '../../src/domain/fractions'
 import type { Dec, Frac, Item, Op } from '../../src/domain/types'
+import { readSigned, sAbs, sCalc, sExpr, signedTypedMade } from '../../src/domain/items/negativeCommon'
+import type { SKind } from '../../src/domain/items/negativeCommon'
+import { sdec } from '../../src/domain/signedDec'
+import type { SDec } from '../../src/domain/signedDec'
 
 const typed = (a: number, b: number, op: Op, skillId: string): Item => ({
   id: 't', skillId, format: 'symbolic', prompt: `${a} ${op} ${b} = ?`, speak: '',
@@ -499,5 +503,99 @@ describe('classifyError: ratios and percent', () => {
         }
       }
     }
+  })
+})
+
+describe('classifyError: signed items (Negatives, spec §10)', () => {
+  registerAllTemplates()
+  const S = (x: string): SDec => sdec(x.replace('−', '-'))
+  /** A typed signed item for a op b; kind as the stories use it. */
+  const signedOp = (a: string, op: Op, b: string, kind: SKind = 'number'): Item => {
+    const sa = S(a), sb = S(b)
+    const made = signedTypedMade({ skillId: 'neg-add', format: 'symbolic', prompt: `What is ${sExpr(sa, op, sb, kind)}?`, signedOperands: { a: sa, b: sb, op } }, sCalc(sa, op, sb)!, kind)
+    return { ...made, id: 's', seed: 1, templateId: 's' } as Item
+  }
+  const absItem = (x: string): Item => ({ ...signedTypedMade({ skillId: 'abs-value', format: 'symbolic', prompt: `What is |${x}|?` }, sAbs(S(x))), id: 'a', seed: 1, templateId: 'a' }) as Item
+
+  test('exact negation of a non-zero answer is sign', () => {
+    expect(classifyError(signedOp('-3', '-', '5'), '8')).toBe('sign')
+    expect(classifyError(signedOp('-6', '×', '4'), '24')).toBe('sign')
+    expect(classifyError(signedOp('-36', '÷', '-9'), '-4')).toBe('sign')
+    expect(classifyError(absItem('−8'), '-8')).toBe('sign')
+    expect(classifyError(absItem('−8'), '−8')).toBe('sign')
+    expect(classifyError(signedOp('-42.50', '+', '60.00', 'money'), '-17.50')).toBe('sign')
+    expect(classifyError(signedOp('-42.50', '+', '60.00', 'money'), '-$17.50')).toBe('sign')
+    expect(classifyError(signedOp('-3.5', '+', '7.2', 'decimal'), '-3.7')).toBe('sign')
+  })
+  test('sizes combined the wrong way, or the double negative ignored, is concept', () => {
+    expect(classifyError(signedOp('-3', '+', '8'), '-11')).toBe('concept')
+    expect(classifyError(signedOp('-3', '+', '8'), '11')).toBe('concept')
+    expect(classifyError(signedOp('5', '-', '-3'), '2')).toBe('concept')
+    expect(classifyError(signedOp('-6', '+', '-4'), '-2')).toBe('concept')
+  })
+  test('a times-table fact slip is fact; a compound slip (wrong sign and a wrong fact) is never sign', () => {
+    expect(classifyError(signedOp('-7', '×', '8'), '-54')).toBe('fact')
+    expect(classifyError(signedOp('-7', '×', '8'), '54')).not.toBe('sign')
+    expect(classifyError(signedOp('-7', '×', '8'), '54')).toBe('fact')
+    expect(classifyError(signedOp('-7', '×', '8'), '-48')).toBe('fact')
+    expect(classifyError(signedOp('-56', '÷', '8'), '-8')).toBe('fact')
+  })
+  test('on + and −, a size one off is not a times-table fact; a dropped carry or skipped borrow on the sizes is regrouping', () => {
+    expect(classifyError(signedOp('85', '+', '-49'), '37')).not.toBe('fact')
+    expect(classifyError(signedOp('-6', '+', '-4'), '-11')).not.toBe('fact')
+    expect(classifyError(signedOp('85', '+', '-49'), '44')).toBe('regrouping')
+    expect(classifyError(signedOp('-47', '-', '38'), '-75')).toBe('regrouping')
+  })
+  test('the right sign runs the existing rules on the size; the wrong sign is unknown', () => {
+    expect(classifyError(signedOp('-47', '+', '-38'), '-850')).toBe('placeValue')
+    expect(classifyError(signedOp('-47', '+', '-38'), '850')).toBe('unknown')
+    expect(classifyError(signedOp('-1.25', '-', '2.5', 'decimal'), '-1.5')).toBe('placeValue')
+    expect(classifyError(signedOp('-47', '+', '-38'), '-91')).toBe('unknown')
+  })
+  test('unparsable or empty is lostTrack; the right value is never a slip', () => {
+    for (const s of ['', ' ', 'abc', '--5', '5-', '+5', '$-5']) expect(classifyError(signedOp('-3', '-', '5'), s), s).toBe('lostTrack')
+    expect(classifyError(signedOp('-3', '-', '5'), '-8')).toBe('unknown')
+    expect(classifyError(signedOp('-3', '-', '5'), '−8')).toBe('unknown')
+  })
+
+  /** The item as a typed signed item whose answer is the correct choice's value. Null: choices are not values. */
+  function typedSigned(item: Item): Item | null {
+    const label = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    const v = readSigned(label)
+    if (!v || item.choices!.some(c => readSigned(c.label) === null)) return null
+    // A decimal item stays a decimal item when its answer is whole (−46.8 + (−34.2) = −81).
+    const kind: SKind = label.includes('$') ? 'money' : item.choices!.some(c => /\./.test(c.label)) ? 'decimal' : 'number'
+    const made = signedTypedMade({ skillId: item.skillId, format: item.format, prompt: item.prompt, ...(item.signedOperands ? { signedOperands: item.signedOperands } : {}) }, v, kind)
+    return { ...item, ...made, choices: undefined }
+  }
+
+  test('every tagged Negatives distractor, typed as text, classifies to its own tag (300 seeds)', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of ['neg-meaning', 'neg-compare', 'abs-value', 'neg-add', 'neg-subtract', 'neg-dec-add-sub', 'neg-mul-div']) {
+      for (const format of ['visual', 'symbolic', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break }
+          if (item.answer.kind !== 'choice') continue
+          const typedItem = typedSigned(item)
+          if (!typedItem) continue
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            // Without operands the typed classifier sees only the answer: it can know an exact negation, nothing more.
+            if (!item.signedOperands && c.error !== 'sign') continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(typedItem, c.label)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${c.label}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(3000)
+    for (const k of ['neg-add/word/sign', 'neg-add/word/concept', 'neg-add/symbolic/regrouping', 'neg-subtract/word/concept', 'neg-dec-add-sub/word/sign',
+      'neg-mul-div/word/fact', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept', 'neg-meaning/word/sign']) expect(seen, k).toContain(k)
+    expect(unmatched.slice(0, 20)).toEqual([])
   })
 })

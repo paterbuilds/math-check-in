@@ -5,7 +5,7 @@ import { decNorm } from '../decimals'
 import { sAdd, sCmp, sDiv, sEq, sLabel, sMoneyLabel, sMul, sNeg, sSub, sText, sdec } from '../signedDec'
 import type { SDec } from '../signedDec'
 import { speakMath } from '../speakMath'
-import { lineChoices } from './distractors'
+import { lineChoices, noCarry } from './distractors'
 import type { ChoiceCount } from './generator'
 import { toWords } from './numberSense'
 import { SYMBOL } from './wholeOpsCommon'
@@ -110,6 +110,16 @@ export function signedTypedMade(base: Base, value: SDec, kind: SKind = 'number')
   return { ...rest, speak: speak ?? speakMath(base.prompt), answer, signed: true }
 }
 
+/**
+ * A one-operation signed item: half typed, half multiple choice with signedOpWrongs, so a typed wrong answer gets the tag
+ * of the matching choice. signedOperands are always set.
+ */
+export function signedOpMade(rng: Rng, base: Base, a: SDec, op: Op, b: SDec, n: ChoiceCount, kind: SKind = 'number'): Made {
+  const value = sCalc(a, op, b)!
+  const withOps = { ...base, signedOperands: { a, b, op } }
+  return rng.next() < 0.5 ? signedTypedMade(withOps, value, kind) : signedChoiceMade(withOps, rng, value, signedOpWrongs(a, b, op), n, kind)
+}
+
 /** A signed value read from a label or typed text: "−$42.50", "−1,250.75", "8". Null when not a signed value. */
 export function readSigned(text: string): SDec | null {
   return parseSignedDecimal(text.trim().replace(/^([-−]?)\$/, '$1').replace(/,/g, ''))
@@ -175,10 +185,12 @@ export function digitsCompare(a: SDec, b: SDec, want: 'greater' | 'less' = 'grea
 }
 
 /**
- * Right method and sign, a fact wrong. ×: a neighbouring fact in the 12 × 12 table, first (|a| − 1) × (|b| + 1), as
- * 7 × 8 -> 54 (6 × 9); ÷: one more than the quotient; + and −: one more than the size. Whole-number operands only.
+ * Right method and sign, a times-table fact wrong (spec §10). ×: a neighbouring fact in the 12 × 12 table, first
+ * (|a| − 1) × (|b| + 1), as 7 × 8 -> 54 (6 × 9); ÷: one more than the quotient. Whole-number operands only. Null on + and
+ * −: a size one off there is not a times-table fact (Task 6; those slips are carrySlip's 'regrouping' or unknown).
  */
 export function factSlip(a: SDec, b: SDec, op: Op = '×'): SWrong | null {
+  if (op === '+' || op === '-') return null
   const right = sCalc(a, op, b)
   if (!right || right.d.places !== 0 || a.d.places !== 0 || b.d.places !== 0) return null
   const x = a.d.units, y = b.d.units, r = right.d.units
@@ -190,6 +202,32 @@ export function factSlip(a: SDec, b: SDec, op: Op = '×'): SWrong | null {
   }
   else size = r + 1
   return { value: { neg: isNeg(right), d: { units: size, places: 0 } }, error: 'fact' }
+}
+
+/**
+ * The sizes a + b or a − b is worked on, as whole numbers: added when the signs match (after taking the opposite for −),
+ * else the smaller taken from the larger. Null for decimal operands, a zero operand, or × and ÷.
+ */
+export function sizeWork(a: SDec, b: SDec, op: Op): { x: number; y: number; op: '+' | '-' } | null {
+  if ((op !== '+' && op !== '-') || a.d.places !== 0 || b.d.places !== 0 || isZero(a) || isZero(b)) return null
+  const bb = op === '-' ? sNeg(b) : b
+  const x = a.d.units, y = b.d.units
+  if (sameSign(a, bb)) return { x, y, op: '+' }
+  return x >= y ? { x, y, op: '-' } : { x: y, y: x, op: '-' }
+}
+
+/**
+ * a + b or a − b with the sizes worked with the whole-number regrouping slip (noCarry): a carry dropped
+ * (−47 + (−38) -> −75) or the smaller digit taken from the larger instead of borrowing (85 + (−49) -> 44), with the
+ * answer's sign. Null when nothing carries or borrows (the slip is the answer), the slip is 0, or for decimals.
+ */
+export function carrySlip(a: SDec, b: SDec, op: Op): SWrong | null {
+  const w = sizeWork(a, b, op)
+  const right = sCalc(a, op, b)
+  if (!w || !right) return null
+  const size = noCarry(w.x, w.y, w.op)
+  if (size === 0 || size === right.d.units) return null
+  return { value: { neg: isNeg(right), d: { units: size, places: 0 } }, error: 'regrouping' }
 }
 
 /** Drops nulls, values equal to the answer and repeated values (a repeated value keeps its first tag). */
@@ -205,7 +243,8 @@ function firstTagWins(right: SDec | null, ws: (SWrong | null)[]): SWrong[] {
 /**
  * The tagged wrong answers for a op b, in the order a typed answer is matched (spec §10): the sign flipped first (so an
  * exact negation is always 'sign'), then the sizes combined the wrong way and the double negative ignored ('concept'),
- * then a fact slip. + and − are treated as adding the opposite. Shared by the templates and the classifier.
+ * then, on + and −, a carry dropped or a borrow skipped on the sizes ('regrouping'), and on × and ÷ a times-table fact slip
+ * ('fact'). + and − are treated as adding the opposite. Shared by the templates and the classifier.
  */
 export function signedOpWrongs(a: SDec, b: SDec, op: Op): SWrong[] {
   const right = sCalc(a, op, b)
@@ -213,7 +252,7 @@ export function signedOpWrongs(a: SDec, b: SDec, op: Op): SWrong[] {
   if (op === '+' || op === '-') {
     const bb = op === '-' ? sNeg(b) : b
     return firstTagWins(right, [flippedSign(right), ...addedMagnitudes(a, bb), ...subtractedMagnitudes(a, bb),
-      op === '-' ? ignoredDoubleNegative(a, b) : null, factSlip(a, b, op)])
+      op === '-' ? ignoredDoubleNegative(a, b) : null, carrySlip(a, b, op)])
   }
   return firstTagWins(right, [flippedSign(right), factSlip(a, b, op)])
 }

@@ -5,7 +5,7 @@ import type { SDec } from '../signedDec'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import {
-  factSlip, flippedSign, readSigned, sAbs, sCalc, sExpr, sInt, sShow, signedAnswerFor, signedChoiceMade, signedOpWrongs, signedTypedMade, signedWorkedMade,
+  factSlip, flippedSign, readSigned, sAbs, sCalc, sExpr, sInt, sShow, signedAnswerFor, signedChoiceMade, signedOpMade, signedOpWrongs, signedTypedMade, signedWorkedMade,
 } from './negativeCommon'
 import type { SKind, SWrong } from './negativeCommon'
 import { formatNumber } from './distractors'
@@ -66,11 +66,8 @@ function intAddSub(rng: Rng, op: '+' | '-'): { a: SDec; b: SDec } {
 // ---------- shared "What is a op b?" items ----------
 
 /** Half typed (signed), half multiple choice with the tagged wrongs; signedOperands always set. */
-function opMade(rng: Rng, skillId: string, a: SDec, op: Op, b: SDec, n: ChoiceCount, kind: SKind = 'number'): Made {
-  const value = sCalc(a, op, b)!
-  const base = { skillId, format: 'symbolic' as const, prompt: `What is ${sExpr(a, op, b, kind)}?`, signedOperands: { a, b, op } }
-  return rng.next() < 0.5 ? signedTypedMade(base, value, kind) : signedChoiceMade(base, rng, value, signedOpWrongs(a, b, op), n, kind)
-}
+const opMade = (rng: Rng, skillId: string, a: SDec, op: Op, b: SDec, n: ChoiceCount, kind: SKind = 'number'): Made =>
+  signedOpMade(rng, { skillId, format: 'symbolic', prompt: `What is ${sExpr(a, op, b, kind)}?` }, a, op, b, n, kind)
 
 const solveOpPrompt = (item: Item): string => {
   const m = /^What is (.+)\?$/.exec(item.prompt)!
@@ -227,7 +224,7 @@ const COMPARE = 'neg-compare'
  * k distinct whole numbers (all sizes different, none 0) whose largest size is a negative number, so comparing digits
  * picks wrong whether the greatest or the least is asked. At least two negatives.
  */
-function trickySet(k: number, pick: () => number): number[] {
+export function trickySet(k: number, pick: () => number): number[] {
   for (;;) {
     const vs = Array.from({ length: k }, pick)
     const sizes = vs.map(Math.abs)
@@ -333,7 +330,7 @@ function distancePair(rng: Rng, lo: number, step: number): [number, number] {
 }
 
 /** The distance from l to r as a typed item (signedOperands: r − l) or choices. Wrong: sizes combined the other way. */
-function distanceMade(rng: Rng, base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'visual'>>, l: number, r: number, n: ChoiceCount, typed: boolean): Made {
+export function distanceMade(rng: Rng, base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'visual'>>, l: number, r: number, n: ChoiceCount, typed: boolean): Made {
   const a = sInt(r), b = sInt(l)
   const right = sSub(a, b)
   const withOps = { ...base, signedOperands: { a, b, op: '-' as const } }

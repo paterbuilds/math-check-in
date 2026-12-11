@@ -1,9 +1,12 @@
-import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseTime } from '../answers'
+import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseSignedDecimal, parseSignedMoney, parseSignedNumber, parseTime } from '../answers'
 import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decimals'
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
+import { factSlip as signedFactSlip, signedOpWrongs, sizeWork } from '../items/negativeCommon'
 import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
+import { sCmp, sEq, sNeg } from '../signedDec'
+import type { SDec } from '../signedDec'
 import { customaryWrongs, powerOfTenOff } from '../items/units'
 import type { Dec, ErrorType, Frac, Item, Op } from '../types'
 
@@ -289,6 +292,101 @@ function classifyConversion(item: Item, given: string): ErrorType | null {
   return null
 }
 
+// ---------- signed items (Stage 4 Negatives, spec §10) ----------
+
+/** The answer of a signed item as a signed value; null for kinds that cannot be signed. */
+function signedValueOf(a: Item['answer']): SDec | null {
+  if (a.kind === 'number') return { neg: a.value < 0, d: { units: Math.abs(a.value), places: 0 } }
+  if (a.kind === 'decimal') return { neg: !!a.negative, d: decNorm({ units: a.units, places: a.places }) }
+  if (a.kind === 'money') return { neg: !!a.negative, d: decNorm({ units: a.cents, places: 2 }) }
+  return null
+}
+
+/** A typed answer read with the item's own signed parser. Null: unparsable. */
+function readTyped(a: Item['answer'], given: string): SDec | null {
+  if (a.kind === 'number') { const n = parseSignedNumber(given); return n === null ? null : { neg: n < 0, d: { units: Math.abs(n), places: 0 } } }
+  if (a.kind === 'money') { const m = parseSignedMoney(given); return m && { neg: m.neg, d: decNorm({ units: m.cents, places: 2 }) } }
+  const d = parseSignedDecimal(given)
+  return d && { neg: d.neg, d: decNorm(d.d) }
+}
+
+const isNegS = (v: SDec): boolean => v.neg && v.d.units !== 0
+
+/**
+ * A one-off times-table slip in the size (× and ÷, whole operands): the tagged factSlip, or one factor (or the dividend)
+ * one row off, as the whole-number rules read it (7 × 8 -> 48, 63; 56 ÷ 8 -> 8).
+ */
+function timesFactSlip(ops: NonNullable<Item['signedOperands']>, size: Dec): boolean {
+  const { a, b, op } = ops
+  if ((op !== '×' && op !== '÷') || a.d.places !== 0 || b.d.places !== 0 || size.places !== 0) return false
+  const tagged = signedFactSlip(a, b, op)
+  if (tagged && tagged.value.d.units === size.units) return true
+  return oneRowSlips(a.d.units, b.d.units, op).includes(size.units)
+}
+
+/**
+ * The size of a typed answer with the right sign, checked by the Stage 1–3 rules on an unsigned copy of the item: the
+ * sizes as worked (added, or the smaller from the larger, for + and −) as its operands. On + and − a 'fact' there (a sum
+ * one off) is not a times-table fact (spec §10), so it is unknown.
+ */
+function classifySize(item: Item, right: SDec, g: SDec): ErrorType {
+  const ops = item.signedOperands
+  const { signed: _signed, signedOperands: _ops, ...rest } = item
+  const answer = item.answer
+  let work: { a: Dec; b: Dec; op: Op } | undefined
+  if (ops) {
+    const w = sizeWork(ops.a, ops.b, ops.op)
+    if (w) work = { a: { units: w.x, places: 0 }, b: { units: w.y, places: 0 }, op: w.op }
+    else if (ops.op === '×' || ops.op === '÷') work = { a: ops.a.d, b: ops.b.d, op: ops.op }
+    else {
+      // Decimal + and −: the sizes as written, larger first when they are subtracted.
+      const bb = ops.op === '-' ? sNeg(ops.b) : ops.b
+      const add = isNegS(ops.a) === isNegS(bb)
+      const big = sCmp({ neg: false, d: ops.a.d }, { neg: false, d: ops.b.d }) >= 0
+      work = add ? { a: ops.a.d, b: ops.b.d, op: '+' } : big ? { a: ops.a.d, b: ops.b.d, op: '-' } : { a: ops.b.d, b: ops.a.d, op: '-' }
+    }
+  }
+  const size = decNorm(g.d), r = decNorm(right.d)
+  let shadow: Item, text: string
+  if (answer.kind === 'money') {
+    const c = size.units * 10 ** (2 - size.places)
+    shadow = { ...rest, answer: { kind: 'money', cents: r.units * 10 ** (2 - r.places) }, ...(work ? { decOperands: work } : {}) }
+    text = `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`
+  } else if (answer.kind === 'number' && size.places === 0 && (!work || (work.a.places === 0 && work.b.places === 0))) {
+    shadow = { ...rest, answer: { kind: 'number', value: r.units }, ...(work ? { operands: { a: work.a.units, b: work.b.units, op: work.op } } : {}) }
+    text = String(size.units)
+  } else {
+    shadow = { ...rest, answer: { kind: 'decimal', units: r.units, places: r.places }, ...(work ? { decOperands: work } : {}) }
+    text = `${size.units / 10 ** size.places}`
+    if (size.places > 0) text = `${Math.floor(size.units / 10 ** size.places)}.${String(size.units % 10 ** size.places).padStart(size.places, '0')}`
+  }
+  const got = classifyError(shadow, text)
+  return got === 'fact' && (ops?.op === '+' || ops?.op === '-') ? 'unknown' : got
+}
+
+/**
+ * Signed items (spec §10), in order: unparsable or empty -> lostTrack; the right value -> unknown; one of the item's own
+ * tagged wrongs (signedOpWrongs on signedOperands, first tag first, as 3-S8) -> its tag; the exact negation of a
+ * non-zero answer -> sign; a size that is a one-off times-table slip (× and ÷; also with the wrong sign: a compound
+ * slip is fact, never sign) -> fact; the right sign -> the Stage 1–3 rules on the size; else unknown.
+ */
+function classifySigned(item: Item, given: string): ErrorType {
+  const right = signedValueOf(item.answer)
+  if (!right) return 'unknown'
+  const g = readTyped(item.answer, given)
+  if (!g) return 'lostTrack'
+  if (sEq(g, right)) return 'unknown'
+  const ops = item.signedOperands
+  if (ops) {
+    const own = signedOpWrongs(ops.a, ops.b, ops.op).find(w => sEq(w.value, g))
+    if (own) return own.error
+  }
+  if (right.d.units !== 0 && sEq(g, sNeg(right))) return 'sign'
+  if (ops && timesFactSlip(ops, decNorm(g.d))) return 'fact'
+  if (isNegS(g) === isNegS(right) || g.d.units === 0) return isNegS(g) === isNegS(right) ? classifySize(item, right, g) : 'unknown'
+  return 'unknown'
+}
+
 /**
  * What kind of slip a wrong typed answer looks like. Choice items return the chosen choice's error tag.
  * Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
@@ -297,6 +395,7 @@ function classifyConversion(item: Item, given: string): ErrorType | null {
 export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
+  if (item.signed) return classifySigned(item, given)
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
   if (answer.kind === 'decimal') return classifyDecimal(item, given)

@@ -13,18 +13,23 @@ import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords
 import { MEASUREMENT_WORD_TEMPLATES } from '../../../src/domain/items/measurementWords'
 import { RATIO_PERCENT_WORD_TEMPLATES } from '../../../src/domain/items/ratioPercentWords'
 import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
+import { NEGATIVE_WORD_TEMPLATES } from '../../../src/domain/items/negativeWords'
+import { readSigned, sCalc } from '../../../src/domain/items/negativeCommon'
+import { sEq } from '../../../src/domain/signedDec'
 import type { Dec, Item } from '../../../src/domain/types'
+import { expectSpeakClean } from '../../helpers/speakClean'
 
 registerAllTemplates()
-const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES, ...RATIO_PERCENT_WORD_TEMPLATES]
+const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES, ...RATIO_PERCENT_WORD_TEMPLATES, ...NEGATIVE_WORD_TEMPLATES]
 const MEASURABLE = SKILLS.filter(s => !s.teacherCheckOnly && s.formats.includes('word') && WORD_TEMPLATES.some(t => t.skillId === s.id))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
-const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
+const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon', 'test score', 'grade', 'game points', 'video game']
 const words = (s: string): number => s.trim().split(/\s+/).length
 
 describe('word problem coverage', () => {
   test('each measurable skill with word templates has >= 3 distinct word stories', () => {
-    expect(MEASURABLE.length).toBe(51)
+    expect(MEASURABLE.length).toBe(58)
+    expect(MEASURABLE.filter(s => s.strand === 'negatives')).toHaveLength(7)
     expect(MEASURABLE.filter(s => s.strand === 'fractions')).toHaveLength(11)
     expect(MEASURABLE.filter(s => s.strand === 'measurement')).toHaveLength(9)
     expect(MEASURABLE.filter(s => s.strand === 'decimals')).toHaveLength(7)
@@ -367,5 +372,86 @@ describe('ratio and percent word problems: review fix round 1', () => {
   })
   test('the benchmark story never offers digits run together (34% for three quarters)', () => {
     for (const it of items('pct-meaning.story.benchmark').filter(i => i.choices)) expect(it.choices!.some(c => c.error === 'wholeNumberThinking'), it.prompt).toBe(false)
+  })
+})
+
+describe('negative-number word problems', () => {
+  const items = (t: (typeof NEGATIVE_WORD_TEMPLATES)[number], seeds = 300): Item[] => Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  const OPS = ['neg-add', 'neg-subtract', 'neg-dec-add-sub', 'neg-mul-div']
+  const CONTEXT = /temperature|°F|°C|degrees|bank|balance|overdrawn|owe|borrow|pay|sea level|elevation|feet|diver|parking|garage|level|profit|loss|lost|yards|bill|deposit/
+  test('speech reads every sign and symbol in words; signs are true minus; adult contexts; no pictures', () => {
+    for (const t of NEGATIVE_WORD_TEMPLATES) {
+      for (const it of items(t)) {
+        const where = `${it.id}: ${it.prompt}`
+        expectSpeakClean(it.speak)
+        expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/[0-9+−×÷=/$%()°]/)
+        expect(it.prompt, where).not.toMatch(/(?<![A-Za-z])-(?![A-Za-z])/)
+        expect(it.prompt, where).not.toMatch(/\$−|\$-/)
+        expect(it.prompt, where).toMatch(CONTEXT)
+        expect(it.visual, it.id).toBeUndefined()
+        if (it.answer.kind !== 'choice') expect(it.signed, where).toBe(true)
+      }
+    }
+  })
+  test('operation stories carry signedOperands that give the answer; every one shows a negative in the question or answer', () => {
+    let typed = 0
+    for (const t of NEGATIVE_WORD_TEMPLATES.filter(x => OPS.includes(x.skillId))) {
+      for (const it of items(t, 200)) {
+        const where = `${it.id}: ${it.prompt}`
+        const ops = it.signedOperands!
+        expect(ops, where).toBeDefined()
+        const right = sCalc(ops.a, ops.op, ops.b)!
+        expect(isCorrect(it, t.solve(it)), where).toBe(true)
+        if (it.answer.kind === 'choice') {
+          const label = it.choices!.find(c => c.id === (it.answer as { choiceId: string }).choiceId)!.label
+          expect(sEq(readSigned(label)!, right), where).toBe(true)
+        } else typed++
+        expect(right.d.units, where).not.toBe(0)
+        expect(/−/.test(it.prompt) || (right.neg && right.d.units !== 0), where).toBe(true)
+      }
+    }
+    expect(typed).toBeGreaterThan(600)
+  })
+  test('ranges: neg-add and neg-subtract sizes ≤ 99; neg-mul-div factors ≤ 12 with whole quotients; decimals ≤ 2 places under 1,000', () => {
+    const size = (d: Dec): number => d.units / 10 ** d.places
+    for (const t of NEGATIVE_WORD_TEMPLATES.filter(x => OPS.includes(x.skillId))) {
+      for (const it of items(t, 200)) {
+        const { a, b, op } = it.signedOperands!
+        const r = sCalc(a, op, b)!
+        const where = `${it.id}: ${it.prompt}`
+        if (t.skillId === 'neg-add' || t.skillId === 'neg-subtract') for (const v of [a, b, r]) { expect(v.d.places, where).toBe(0); expect(v.d.units, where).toBeLessThanOrEqual(99) }
+        if (t.skillId === 'neg-mul-div') {
+          expect(r.d.places, where).toBe(0)
+          const [f1, f2] = op === '×' ? [a.d.units, b.d.units] : [b.d.units, r.d.units]
+          expect(f1 >= 2 && f1 <= 12 && f2 >= 2 && f2 <= 12, where).toBe(true)
+        }
+        if (t.skillId === 'neg-dec-add-sub') for (const v of [a, b, r]) { expect(v.d.places, where).toBeLessThanOrEqual(2); expect(size(v.d), where).toBeLessThan(1000) }
+      }
+    }
+  })
+  test('sample-review regressions: no "one degrees", "1 levels", "dollars bill", ",?" or a drop under 3 degrees', () => {
+    for (const t of NEGATIVE_WORD_TEMPLATES) {
+      for (const it of items(t)) {
+        const where = `${it.id}: ${it.prompt}`
+        expect(it.speak, where).not.toMatch(/(?<![-\w]|point )one degrees\b/)
+        expect(it.prompt, where).not.toMatch(/(?<![\d.])1 (levels|degrees|feet|yards|plays|hours|minutes|days)\b/)
+        expect(it.speak, where).not.toMatch(/(dollars|cents) bill\b/)
+        expect(it.prompt, where).not.toMatch(/,\?/)
+        if (t.id === 'abs-value.story.temperature') { const o = it.signedOperands!; expect(sCalc(o.a, o.op, o.b)!.d.units, where).toBeGreaterThanOrEqual(3) }
+      }
+    }
+  })
+  test('compare stories are multiple choice and tag exactly one digits pick; other skills show both typed and choice items', () => {
+    for (const t of NEGATIVE_WORD_TEMPLATES.filter(x => x.skillId === 'neg-compare')) {
+      for (const it of items(t)) {
+        expect(it.answer.kind, it.id).toBe('choice')
+        expect(it.choices!.filter(c => c.error === 'wholeNumberThinking'), `${it.id}: ${it.prompt}`).toHaveLength(1)
+      }
+    }
+    for (const skillId of new Set(NEGATIVE_WORD_TEMPLATES.map(t => t.skillId).filter(s => s !== 'neg-compare'))) {
+      const all = NEGATIVE_WORD_TEMPLATES.filter(t => t.skillId === skillId).flatMap(t => items(t, 60))
+      expect(all.some(i => i.answer.kind === 'choice'), skillId).toBe(true)
+      expect(all.some(i => i.answer.kind !== 'choice'), skillId).toBe(true)
+    }
   })
 })
