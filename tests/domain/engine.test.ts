@@ -25,7 +25,7 @@ function emptyState(over: Partial<EngineState> = {}): EngineState {
 }
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
+const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly && s.strand !== 'negatives') // TEMP (Stage 4 Task 4→5): Negatives skills have no templates yet
   .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
@@ -461,7 +461,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning'])
   })
 })
 
@@ -656,6 +656,28 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
     expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate', 'pct-of-number', 'pct-change']))
     expect(decimalGates).toBeGreaterThan(0)
+  })
+
+  // TEMP (Stage 4 Task 4→5): vacuous until Negatives templates exist (ALL_UNITS above omits them); remove the skip in Task 5.
+  test.skip('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 500; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (step.item.skillId === 'neg-dec-add-sub' && step.context !== 'spotCheck') {
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          const st = an.skills.get('dec-add-sub')
+          expect([seed, st === 'mastered' || st === 'assumed' || skillDone('dec-add-sub', an)]).toEqual([seed, true])
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
   })
 
   test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {

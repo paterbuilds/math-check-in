@@ -261,11 +261,11 @@ describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
   test('Stage 2 fixture: every unit keeps its status except oneMissNotYet units, which become unsure', async () => {
     const { profile, responses } = await imported()
     const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
-    // Units the Stage 2 fixture lists are compared in full; every other unit is a Stage 3 one and is untested.
+    // Units the Stage 2 fixture lists are compared in full; every other unit is a Stage 3 or 4 one and is untested.
     const got = Object.fromEntries(all.filter(([k]) => k in expectedStatuses))
     const extra = all.filter(([k]) => !(k in expectedStatuses))
-    const stage3 = new Set(SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').map(s => s.id))
-    for (const [k, status] of extra) expect([k, stage3.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
+    const laterStrands = new Set(SKILLS.filter(s => ['decimals', 'ratiosPercent', 'negatives', 'exponents'].includes(s.strand)).map(s => s.id))
+    for (const [k, status] of extra) expect([k, laterStrands.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
     const want = { ...expectedStatuses }
     for (const u of oneMissNotYet) {
       expect([u, expectedStatuses[u], missesOf(responses, u)]).toEqual([u, 'notYet', 1])
