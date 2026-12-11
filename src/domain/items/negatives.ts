@@ -231,15 +231,18 @@ const COMPARE = 'neg-compare'
 
 /**
  * k distinct whole numbers (all sizes different, none 0) whose largest size is a negative number, so comparing digits
- * picks wrong whether the greatest or the least is asked. At least two negatives.
+ * picks wrong whether the greatest or the least is asked. At least two negatives, except that a pair is a negative and
+ * a positive (−7 vs 3) about one time in three; at most `maxNeg` negatives (a few overdrawn accounts, not all of them).
  */
-export function trickySet(k: number, pick: () => number): number[] {
+export function trickySet(k: number, pick: () => number, rng?: Rng, maxNeg = k): number[] {
+  const mixedPair = k === 2 && rng !== undefined && rng.next() < 1 / 3
   for (;;) {
     const vs = Array.from({ length: k }, pick)
     const sizes = vs.map(Math.abs)
     if (vs.includes(0) || new Set(sizes).size !== k) continue
     const top = vs[sizes.indexOf(Math.max(...sizes))]
-    if (top < 0 && vs.filter(v => v < 0).length >= 2) return vs
+    const negs = vs.filter(v => v < 0).length
+    if (top < 0 && (mixedPair ? negs === 1 : negs >= 2 && negs <= Math.max(maxNeg, 2))) return vs
   }
 }
 
@@ -261,7 +264,7 @@ const compareVisual: ItemTemplate = {
   id: `${COMPARE}.visual`, skillId: COMPARE, format: 'visual',
   make(rng, { choices }) {
     const { min, max, step } = lineThroughZero(rng, [1, 2, 5], [5, 7])
-    const values = trickySet(choices, () => min + rng.int(1, 9) * step)
+    const values = trickySet(choices, () => min + rng.int(1, 9) * step, rng)
     // The arrows are on ticks and the prompt does not list them: the student reads each one off the line (ends and 0 labelled).
     const shown = rng.shuffle(values)
     return pickMade(rng, { skillId: COMPARE, format: 'visual', visual: { kind: 'numberLine', min, max, marks: shown } },
@@ -314,7 +317,7 @@ const compareSymbolic: ItemTemplate = {
   id: `${COMPARE}.symbolic`, skillId: COMPARE, format: 'symbolic',
   make(rng, { choices }) {
     if (choices > 2 && rng.next() < 0.4) return orderMade(rng, choices)
-    const values = trickySet(choices, () => rng.int(-60, 40))
+    const values = trickySet(choices, () => rng.int(-60, 40), rng)
     return pickMade(rng, { skillId: COMPARE, format: 'symbolic' }, '', values, choices)
   },
   solve: solveCompare,

@@ -10,10 +10,11 @@ import {
   addedMagnitudes, buildSignedChoices, digitsCompare, factSlip, flippedSign, ignoredDoubleNegative, readSigned, sChoiceId,
   signedOpWrongs,
 } from '../../../src/domain/items/negativeCommon'
-import { sdec, sEq } from '../../../src/domain/signedDec'
+import { sdec, sEq, sText } from '../../../src/domain/signedDec'
 import type { SDec } from '../../../src/domain/signedDec'
 import type { Item, Op } from '../../../src/domain/types'
 import { expectSpeakClean } from '../../helpers/speakClean'
+import { decNorm } from '../../../src/domain/decimals'
 
 registerAllTemplates()
 
@@ -224,9 +225,10 @@ describe('ranges (Global Constraints)', () => {
     for (const i of opsOf('neg-mul-div')) {
       const { a, b, op } = i.signedOperands!
       const ans = correctValue(i)!
-      expect(ans.d.places, i.prompt).toBe(0)
+      const size = decNorm(ans.d) // a money answer (−$24.00) is checked by its value
+      expect(size.places, i.prompt).toBe(0)
       if (op === '×') { expect(a.d.units).toBeLessThanOrEqual(12); expect(b.d.units).toBeLessThanOrEqual(12) }
-      else { expect(op).toBe('÷'); expect(b.d.units).toBeLessThanOrEqual(12); expect(ans.d.units).toBeLessThanOrEqual(12) }
+      else { expect(op).toBe('÷'); expect(b.d.units).toBeLessThanOrEqual(12); expect(size.units).toBeLessThanOrEqual(12) }
     }
   })
   test('neg-dec-add-sub: ≤ 2 places, |n| < 1,000; money items show cents', () => {
@@ -362,5 +364,96 @@ describe('skill-specific coverage', () => {
       expect(i.visual.min).toBeLessThan(0)
     }
     for (const i of itemsOf('abs-value', 200)) if (i.answer.kind === 'number') expect(i.answer.value).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('checkpoint sample review regressions (Negatives)', () => {
+  const at = (id: string, n: 2 | 3 | 4, seeds = 300): Item[] => {
+    const t = allTemplates.find(x => x.id === id)!
+    return Array.from({ length: seeds }, (_, i) => build(t, i + 1, n))
+  }
+  const valueOf = (i: Item): SDec => correctValue(i)!
+  const all = (n: 2 | 3 | 4 = 4, seeds = 200): Item[] => allTemplates.flatMap(t => Array.from({ length: seeds }, (_, i) => build(t, i + 1, n)))
+
+  test('spoken worked lines start with a capital ("Line three. Ninety-five has …", never "Line three. ninety-five")', () => {
+    for (const i of all().filter(x => x.format === 'spotMistake')) expect(i.speak, i.speak).not.toMatch(/Line \w+\. [a-z]/)
+  })
+
+  test('neg-compare: two-choice items are sometimes a negative and a positive (−7 vs 3), mostly two negatives', () => {
+    for (const t of allTemplates.filter(x => x.skillId === 'neg-compare')) {
+      const val = (label: string): SDec | null => readSigned(label.replace(/°F$| feet$/, ''))
+      const items = at(t.id, 2).filter(i => i.choices!.every(c => val(c.label) !== null))
+      const mixed = items.filter(i => i.choices!.some(c => !isNeg(val(c.label)!))).length
+      expect([t.id, mixed > items.length * 0.15, mixed < items.length * 0.5], `${t.id} ${mixed}/${items.length}`).toEqual([t.id, true, true])
+    }
+  })
+
+  test('factSlip is a near fact: never further from the product than one row (3 × 8 -> 27, not 18)', () => {
+    expect(factSlip(s('-3'), s('8'))!.value).toEqual(s('-27'))
+    for (let x = 2; x <= 12; x++) for (let y = 2; y <= 12; y++) {
+      const w = factSlip(s(String(x)), s(String(-y)))!
+      expect([x, y, Math.abs(w.value.d.units - x * y) <= x], `${x} × ${y} -> ${w.value.d.units}`).toEqual([x, y, true])
+    }
+  })
+
+  test('neg-compare accounts: at most two overdrawn balances, so four accounts are never all overdrawn', () => {
+    for (const n of [2, 3, 4] as const) {
+      for (const i of at('neg-compare.story.accounts', n)) expect(i.choices!.filter(c => /^−/.test(c.label)).length, i.prompt).toBeLessThanOrEqual(2)
+    }
+  })
+
+  test('parking garages run from level −5 to level 6; the elevator goes down at least 2 levels', () => {
+    for (const n of [2, 3, 4] as const) {
+      for (const i of [...at('neg-add.story.garage', n), ...at('neg-subtract.story.garage', n)]) {
+        for (const m of i.prompt.matchAll(/level (−?\d+)/g)) {
+          const v = Number(m[1].replace('−', '-'))
+          expect(v >= -5 && v <= 6, i.prompt).toBe(true)
+        }
+        if (i.templateId === 'neg-add.story.garage') { const v = Number(sText(valueOf(i))); expect(v >= -5 && v <= 6, i.prompt).toBe(true) }
+        else expect(valueOf(i).d.units, i.prompt).toBeGreaterThanOrEqual(2)
+      }
+    }
+  })
+
+  test('temperatures stay everyday weather: readings −35°F or above, a change of at most 40 degrees, a day\'s range at most 45', () => {
+    const temps = allTemplates.filter(t => t.format === 'word' && /temperature/.test(t.id) && t.skillId !== 'neg-dec-add-sub')
+    for (const t of temps) {
+      for (const n of [2, 3, 4] as const) {
+        for (let seed = 1; seed <= 200; seed++) {
+          const i = build(t, seed, n)
+          for (const m of i.prompt.matchAll(/(−?\d+)°F/g)) expect(Number(m[1].replace('−', '-')), i.prompt).toBeGreaterThanOrEqual(-35)
+          for (const m of i.prompt.matchAll(/(?:up|down|changed by|changing by) (−?\d+) degrees|(\d+) degrees colder/g)) {
+            expect(Number((m[1] ?? m[2]).replace('−', '')), i.prompt).toBeLessThanOrEqual(40)
+          }
+          const v = valueOf(i)
+          expect(sizeOf(v), i.prompt).toBeLessThanOrEqual(45)
+          // A reading asked for ("What was the temperature at dawn?") is −35°F or above too.
+          if (/What was the temperature at/.test(i.prompt) && isNeg(v)) expect(sizeOf(v), i.prompt).toBeLessThanOrEqual(35)
+        }
+      }
+    }
+  })
+
+  test('neg-add yards: a play loses at most 12 yards', () => {
+    for (const i of at('neg-add.story.yards', 4, 400)) {
+      for (const m of i.prompt.matchAll(/lost (\d+) yards|−(\d+) yards/g)) expect(Number(m[1] ?? m[2]), i.prompt).toBeLessThanOrEqual(12)
+    }
+  })
+
+  test('neg-mul-div word stories never tell the sign and test every sign rule: −×+, −×−, −÷+, −÷− (positive answers too)', () => {
+    const items = itemsOf('neg-mul-div', 300, 'word')
+    for (const i of items) {
+      expect(i.prompt, i.prompt).not.toMatch(/negative number|Use a/)
+      expect(i.prompt, i.prompt).toMatch(/−/)
+    }
+    const shapes = new Set(items.map(i => { const o = i.signedOperands!; return `${isNeg(o.a) ? '-' : '+'}${o.op}${isNeg(o.b) ? '-' : '+'}` }))
+    for (const k of ['-×+', '+×-', '-×-', '-÷+', '-÷-']) expect(shapes, k).toContain(k)
+    expect(items.some(i => !isNeg(valueOf(i)))).toBe(true)
+    // Story contexts from spec §4: temperatures, elevation, owing.
+    expect(new Set(items.map(i => i.templateId))).toEqual(new Set(['neg-mul-div.story.temperature', 'neg-mul-div.story.diver', 'neg-mul-div.story.fees']))
+  })
+
+  test('whole-dollar money choices are a dollar apart, not a cent ($27.00, never $27.99)', () => {
+    for (const i of at('neg-mul-div.story.fees', 4)) for (const c of i.choices ?? []) expect(c.label, i.prompt).toMatch(/\.00$/)
   })
 })

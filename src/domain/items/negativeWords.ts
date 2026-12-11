@@ -128,15 +128,15 @@ function solvePick(item: Item): string {
 
 const compareTowns = story(COMPARE, 'towns', (rng, { choices }) =>
   pickStory(rng, 'At dawn, the temperatures in nearby towns were', 'temperature', { high: ['warmer', 'the warmest'], low: ['colder', 'the coldest'] },
-    trickySet(choices, () => { let t: number; do t = rng.int(-25, 20); while (!notOne(t)); return t }), v => deg(v)), solvePick)
+    trickySet(choices, () => { let t: number; do t = rng.int(-25, 20); while (!notOne(t)); return t }, rng), v => deg(v)), solvePick)
 
 const compareAccounts = story(COMPARE, 'accounts', (rng, { choices }) =>
   pickStory(rng, 'Your bank accounts have balances of', 'balance', { high: ['higher', 'the highest'], low: ['lower', 'the lowest'] },
-    trickySet(choices, () => rng.int(-150, 120)), v => sMoneyLabel(v)), solvePick)
+    trickySet(choices, () => rng.int(-150, 120), rng, 2), v => sMoneyLabel(v)), solvePick)
 
 const compareTrail = story(COMPARE, 'trail', (rng, { choices }) =>
   pickStory(rng, 'Compared with sea level, the stops on a desert hiking trail are at', 'stop', { high: ['higher', 'the highest'], low: ['lower', 'the lowest'] },
-    trickySet(choices, () => { let t: number; do t = rng.int(-90, 90); while (!notOne(t)); return t }), v => `${sLabel(v)} feet`), solvePick)
+    trickySet(choices, () => { let t: number; do t = rng.int(-90, 90); while (!notOne(t)); return t }, rng), v => `${sLabel(v)} feet`), solvePick)
 
 // ---------- abs-value ----------
 
@@ -153,7 +153,7 @@ const absBill = story(ABS, 'bill', (rng, { choices }) => {
 /** The drop from a high to a low temperature: the distance between them (signedOperands: high − low). */
 const absTemperature = story(ABS, 'temperature', (rng, { choices }) => {
   let hi: number, lo: number
-  do { lo = rng.int(-30, -1); hi = rng.int(-20, 40) } while (hi <= lo || hi === 0 || !notOne(hi) || !notOne(lo) || !fair(hi, lo) || hi - lo < 3 || hi - lo > 99)
+  do { lo = rng.int(-30, -1); hi = rng.int(-20, 40) } while (hi <= lo || hi === 0 || !notOne(hi) || !notOne(lo) || !fair(hi, lo) || hi - lo < 3 || hi - lo > 45)
   const prompt = `At noon it was ${deg(sInt(hi))}. By midnight it was ${deg(sInt(lo))}. How many degrees did the temperature drop?`
   return distanceMade(rng, base(ABS, prompt), lo, hi, choices, rng.next() < 0.5)
 }, item => {
@@ -184,11 +184,11 @@ const ADD = 'neg-add'
 const addTemperature = story(ADD, 'temperature', (rng, { choices }) => {
   for (;;) {
     if (rng.next() < 0.6) {
-      const a = -rng.int(2, 30), k = rng.int(2, 40)
+      const a = -rng.int(2, 30), k = rng.int(2, 40) // a rise of at most 40 degrees
       if (!fair(a, k)) continue
       return signedOpMade(rng, base(ADD, `At dawn it was ${deg(sInt(a))}. By noon the temperature had gone up ${k} degrees. What was the temperature at noon?`), sInt(a), '+', sInt(k), choices)
     }
-    const a = rng.int(2, 30), k = rng.int(a + 1, a + 30)
+    const a = rng.int(2, 25), k = rng.int(a + 1, Math.min(a + 25, 40)) // a fall of at most 40 degrees, ending at −25°F or above
     return signedOpMade(rng, base(ADD, `At noon it was ${deg(sInt(a))}. By midnight the temperature had gone down ${k} degrees. What was the temperature at midnight?`), sInt(a), '+', sInt(-k), choices)
   }
 }, item => {
@@ -199,7 +199,9 @@ const addTemperature = story(ADD, 'temperature', (rng, { choices }) => {
 /** Two plays. Written as signed yards on a stat sheet, or as "lost" and "gained" when the total is a loss. */
 const addYards = story(ADD, 'yards', (rng, { choices }) => {
   for (;;) {
-    const a = rng.int(2, 25) * (rng.next() < 0.7 ? -1 : 1), b = rng.int(2, 25) * (a > 0 || rng.next() < 0.6 ? -1 : 1)
+    // A loss on one play is at most 12 yards (a sack); a gain can be up to 25.
+    const yards = (loss: boolean): number => (loss ? -rng.int(2, 12) : rng.int(2, 25))
+    const a = yards(rng.next() < 0.7), b = yards(a > 0 || rng.next() < 0.6)
     if (!fair(a, b)) continue
     if (rng.next() < 0.5) {
       const prompt = `A team's stat sheet shows two plays: ${sLabel(sInt(a))} yards and ${sLabel(sInt(b))} yards. What was the team's total change in yards over the two plays?`
@@ -220,9 +222,10 @@ const addYards = story(ADD, 'yards', (rng, { choices }) => {
 /** Riding a parking-garage elevator up or down from a level. */
 const addGarage = story(ADD, 'garage', (rng, { choices }) => {
   for (;;) {
-    const a = rng.int(-6, 6), up = rng.next() < 0.55, k = rng.int(2, 9)
+    // A garage runs from level −5 to level 6.
+    const a = rng.int(-5, 6), up = rng.next() < 0.55, k = rng.int(2, 9)
     const b = up ? k : -k
-    if (a === 0 || !fair(a, b) || (a > 0 && a + b > 0) || Math.abs(a + b) > 9) continue
+    if (a === 0 || !fair(a, b) || (a > 0 && a + b > 0) || a + b < -5 || a + b > 6) continue
     const prompt = `In a parking garage, the street is level 0 and the levels below it are negative. You park on level ${sLabel(sInt(a))} and ride the elevator ${up ? 'up' : 'down'} ${k} levels. What level are you on now?`
     return signedOpMade(rng, base(ADD, prompt), sInt(a), '+', sInt(b), choices)
   }
@@ -240,11 +243,11 @@ const subTemperature = story(SUB, 'temperature', (rng, { choices }) => {
   for (;;) {
     if (rng.next() < 0.6) {
       const hi = rng.int(-10, 30), lo = rng.int(-30, -1)
-      if (hi <= lo || hi === 0 || !notOne(hi) || !notOne(lo) || !fair(hi, lo) || hi - lo > 99) continue
+      if (hi <= lo || hi === 0 || !notOne(hi) || !notOne(lo) || !fair(hi, lo) || hi - lo > 45) continue
       const prompt = `The high today was ${deg(sInt(hi))} and the low was ${deg(sInt(lo))}. How many degrees warmer was the high than the low?`
       return signedOpMade(rng, base(SUB, prompt), sInt(hi), '-', sInt(lo), choices)
     }
-    const a = -rng.int(2, 25), k = rng.int(2, 30)
+    const a = -rng.int(2, 20), k = rng.int(2, 15) // colder by at most 15, ending at −35°F or above
     if (!fair(a, -k)) continue
     const prompt = `It was ${deg(sInt(a))} at midnight. By dawn it was ${k} degrees colder. What was the temperature at dawn?`
     return signedOpMade(rng, base(SUB, prompt), sInt(a), '-', sInt(k), choices)
@@ -272,8 +275,8 @@ const subElevation = story(SUB, 'elevation', (rng, { choices }) => {
 /** How many levels a parking-garage elevator travels, from a higher level down to a lower one. */
 const subGarage = story(SUB, 'garage', (rng, { choices }) => {
   for (;;) {
-    const a = rng.int(-4, 8), b = -rng.int(1, 6)
-    if (a === 0 || a <= b || !fair(a, b)) continue
+    const a = rng.int(-4, 6), b = -rng.int(1, 5) // levels −5 to 6, at least 2 levels down
+    if (a === 0 || a - b < 2 || !fair(a, b)) continue
     const prompt = `In a parking garage, the street is level 0 and the levels below it are negative. How many levels does the elevator go down from level ${sLabel(sInt(a))} to level ${sLabel(sInt(b))}?`
     return signedOpMade(rng, base(SUB, prompt), sInt(a), '-', sInt(b), choices)
   }
@@ -357,55 +360,92 @@ const decTemperature = story(DEC, 'temperature', (rng, { choices }) => {
 
 const MD = 'neg-mul-div'
 
-/** A steady change: k each time for n times (×), or a total over n times shared out (÷). Factors 2–12. */
-function steady(rng: Rng): { k: number; n: number; times: boolean } {
-  return { k: rng.int(2, 12), n: rng.int(2, 12), times: rng.next() < 0.5 }
-}
+/**
+ * The neg-mul-div stories state each change as a signed number ("changes by −4 degrees every hour", "late fees of
+ * −$8.00") and never say which sign the answer has, so the story tests the sign rule: a negative times a positive, a
+ * negative shared out (negative ÷ positive), how many times a negative change fits into a negative total (negative ÷
+ * negative, a positive answer) and cancelled fees (negative × negative, a positive answer). Factors 2–12.
+ */
+type MdShape = 'times' | 'share' | 'howMany'
 
+/** "−4 degrees", "−12 feet". */
+const signed = (n: number, unit: string): string => `${sLabel(sInt(n))} ${unit}`
+
+/** Temperatures changing at a steady rate: at most 5 degrees an hour for at most 8 hours. */
 const mdTemperature = story(MD, 'temperature', (rng, { choices }) => {
-  const { k, n, times } = steady(rng)
-  if (times) {
-    const prompt = `The temperature dropped ${k} degrees every hour for ${n} hours. What was the total change in temperature? Use a negative number for a drop.`
+  const k = rng.int(2, 5), n = rng.int(2, 8)
+  const shape = rng.pick<MdShape>(['times', 'share', 'howMany'])
+  if (shape === 'times') {
+    const prompt = `The temperature changed by ${signed(-k, 'degrees')} every hour for ${n} hours. What was the total change in temperature, in degrees?`
     return signedOpMade(rng, base(MD, prompt), sInt(-k), '×', sInt(n), choices)
   }
-  const prompt = `The temperature dropped ${k * n} degrees over ${n} hours, the same amount each hour. What was the change each hour? Use a negative number for a drop.`
-  return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(n), choices)
-}, item => {
-  const m = /dropped (\d+) degrees every hour for (\d+) hours/.exec(item.prompt)
-  if (m) return solveOp(item, sInt(-Number(m[1])), '×', sInt(Number(m[2])))
-  const d = match(item.prompt, /dropped (\d+) degrees over (\d+) hours/)
-  return solveOp(item, sInt(-Number(d[1])), '÷', sInt(Number(d[2])))
-})
-
-const mdYards = story(MD, 'yards', (rng, { choices }) => {
-  const { k, n, times } = steady(rng)
-  if (times) {
-    const prompt = `A team lost ${k} yards on each of ${n} plays. What was its total change in yards? Use a negative number for a loss.`
-    return signedOpMade(rng, base(MD, prompt), sInt(-k), '×', sInt(n), choices)
+  if (shape === 'share') {
+    const prompt = `Over ${n} hours, the temperature changed by ${signed(-k * n, 'degrees')}, the same amount each hour. What was the change each hour, in degrees?`
+    return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(n), choices)
   }
-  const prompt = `A team lost ${k * n} yards over ${n} plays, the same on each play. What was its change in yards on each play? Use a negative number for a loss.`
-  return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(n), choices)
+  const prompt = `The temperature is changing by ${signed(-k, 'degrees')} every hour. How many hours will it take for the temperature to change by ${signed(-k * n, 'degrees')}?`
+  return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(-k), choices)
 }, item => {
-  const m = /lost (\d+) yards on each of (\d+) plays/.exec(item.prompt)
-  if (m) return solveOp(item, sInt(-Number(m[1])), '×', sInt(Number(m[2])))
-  const d = match(item.prompt, /lost (\d+) yards over (\d+) plays/)
-  return solveOp(item, sInt(-Number(d[1])), '÷', sInt(Number(d[2])))
+  let m = /changed by (\S+) degrees every hour for (\d+) hours/.exec(item.prompt)
+  if (m) return solveOp(item, read(m[1]), '×', sInt(Number(m[2])))
+  m = /Over (\d+) hours, the temperature changed by (\S+) degrees/.exec(item.prompt)
+  if (m) return solveOp(item, read(m[2]), '÷', sInt(Number(m[1])))
+  m = match(item.prompt, /changing by (\S+) degrees every hour\. How many hours will it take for the temperature to change by (\S+) degrees/)
+  return solveOp(item, read(m[2]), '÷', read(m[1]))
 })
 
-/** A diver going down at a steady pace: the change in elevation over n minutes (×), or each minute (÷). */
+/** A diver's elevation changing at a steady rate: 2–10 feet a minute for 2–12 minutes. */
 const mdDiver = story(MD, 'diver', (rng, { choices }) => {
-  const { k, n, times } = steady(rng)
-  if (times) {
-    const prompt = `A diver goes down ${k} feet every minute for ${n} minutes. What is the total change in her elevation, in feet? Use a negative number for going down.`
+  const k = rng.int(2, 10), n = rng.int(2, 12)
+  const shape = rng.pick<MdShape>(['times', 'share', 'howMany'])
+  if (shape === 'times') {
+    const prompt = `A diver's elevation changes by ${signed(-k, 'feet')} every minute. What is the total change in her elevation after ${n} minutes, in feet?`
     return signedOpMade(rng, base(MD, prompt), sInt(-k), '×', sInt(n), choices)
   }
-  const prompt = `A diver goes down ${k * n} feet in ${n} minutes at a steady pace. What is the change in her elevation each minute, in feet? Use a negative number for going down.`
-  return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(n), choices)
+  if (shape === 'share') {
+    const prompt = `A diver's elevation changed by ${signed(-k * n, 'feet')} in ${n} minutes, the same amount each minute. What was the change in her elevation each minute, in feet?`
+    return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(n), choices)
+  }
+  const prompt = `A diver's elevation changes by ${signed(-k, 'feet')} every minute. How many minutes will it take for her elevation to change by ${signed(-k * n, 'feet')}?`
+  return signedOpMade(rng, base(MD, prompt), sInt(-k * n), '÷', sInt(-k), choices)
 }, item => {
-  const m = /goes down (\d+) feet every minute for (\d+) minutes/.exec(item.prompt)
-  if (m) return solveOp(item, sInt(-Number(m[1])), '×', sInt(Number(m[2])))
-  const d = match(item.prompt, /goes down (\d+) feet in (\d+) minutes/)
-  return solveOp(item, sInt(-Number(d[1])), '÷', sInt(Number(d[2])))
+  let m = /changes by (\S+) feet every minute\. What is the total change in her elevation after (\d+) minutes/.exec(item.prompt)
+  if (m) return solveOp(item, read(m[1]), '×', sInt(Number(m[2])))
+  m = /changed by (\S+) feet in (\d+) minutes/.exec(item.prompt)
+  if (m) return solveOp(item, read(m[1]), '÷', sInt(Number(m[2])))
+  m = match(item.prompt, /changes by (\S+) feet every minute\. How many minutes will it take for her elevation to change by (\S+) feet/)
+  return solveOp(item, read(m[2]), '÷', read(m[1]))
+})
+
+/**
+ * Owing: late fees of −$k on a bank statement. Charged (n × −k, a negative change), cancelled by the bank (−n × −k, a
+ * positive change: taking away a debt), or a total of fees shared over n months (−T ÷ n). Whole dollars; money answers.
+ */
+const mdFees = story(MD, 'fees', (rng, { choices }) => {
+  const k = rng.int(2, 12), n = rng.int(2, 6)
+  const fee = sMoneyLabel(cash(-k * 100))
+  const shape = rng.pick(['charged', 'cancelled', 'share'] as const)
+  if (shape === 'charged') {
+    const prompt = `Your bank statement shows ${n} late fees of ${fee} each. What is the total change in your balance from these fees?`
+    return signedOpMade(rng, base(MD, prompt), sInt(n), '×', sInt(-k), choices, 'money')
+  }
+  if (shape === 'cancelled') {
+    const prompt = `Your bank statement shows ${n} late fees of ${fee} each. The bank cancels ${n === 2 ? 'both' : `all ${n}`} fees. What is the change in your balance when the fees are taken away?`
+    return signedOpMade(rng, base(MD, prompt), sInt(-n), '×', sInt(-k), choices, 'money')
+  }
+  const m = rng.int(2, 12)
+  const prompt = `Over ${m} months, fees changed your bank balance by ${sMoneyLabel(cash(-k * m * 100))}, the same amount each month. What was the change from fees each month?`
+  return signedOpMade(rng, base(MD, prompt), sInt(-k * m), '÷', sInt(m), choices, 'money')
+}, item => {
+  const MONEY = String.raw`(−\$[\d,]+\.\d{2})`
+  // "−$8.00" as the whole number −8, as the operands are written.
+  const whole = (text: string): SDec => sInt(-Number(text.replace(/[−$,]/g, '')))
+  let m = new RegExp(`shows (\\d+) late fees of ${MONEY} each\\. The bank cancels`).exec(item.prompt)
+  if (m) return solveOp(item, sInt(-Number(m[1])), '×', whole(m[2]))
+  m = new RegExp(`shows (\\d+) late fees of ${MONEY} each\\.`).exec(item.prompt)
+  if (m) return solveOp(item, sInt(Number(m[1])), '×', whole(m[2]))
+  m = match(item.prompt, new RegExp(`Over (\\d+) months, fees changed your bank balance by ${MONEY}`))
+  return solveOp(item, whole(m[2]), '÷', sInt(Number(m[1])))
 })
 
 /** Three or more stories for each Negatives skill (format 'word'). */
@@ -416,5 +456,5 @@ export const NEGATIVE_WORD_TEMPLATES: ItemTemplate[] = [
   addTemperature, addYards, addGarage,
   subTemperature, subElevation, subGarage,
   decBank, decProfit, decTemperature,
-  mdTemperature, mdYards, mdDiver,
+  mdTemperature, mdDiver, mdFees,
 ]

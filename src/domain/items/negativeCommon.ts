@@ -56,13 +56,16 @@ export function sCalc(a: SDec, op: Op, b: SDec): SDec | null {
 /** Same sign (both non-zero). */
 const sameSign = (a: SDec, b: SDec): boolean => isNeg(a) === isNeg(b)
 
+/** The answer and every wrong value are whole numbers (whole dollars for money). */
+const wholeDollars = (correct: SDec, wrongs: SWrong[]): boolean => [correct, ...wrongs.map(w => w.value)].every(v => decNorm(v.d).places === 0)
+
 /**
  * n choices: the correct value plus n-1 wrong ones. Wrongs equal in value to the answer or to an earlier wrong are dropped
  * (a value listed twice keeps its first tag, so a choice's tag never depends on the shuffle); if too few remain, near
- * misses one step away in the answer's last place (at least `minPlaces`: 2 for money), tagged 'unknown', fill the rest.
- * Order is shuffled.
+ * misses one step away in the answer's last place (at least `minPlaces`: 2 for money unless every value is whole
+ * dollars, so $28.00 gets $27.00, not $27.99), tagged 'unknown', fill the rest. Order is shuffled.
  */
-export function buildSignedChoices(rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number', minPlaces = kind === 'money' ? 2 : 0): Choice[] {
+export function buildSignedChoices(rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number', minPlaces = kind === 'money' && !wholeDollars(correct, wrongs) ? 2 : 0): Choice[] {
   const used: SDec[] = [correct]
   const isUsed = (v: SDec): boolean => used.some(u => sEq(u, v))
   const distinct = wrongs.filter((w, i) => !wrongs.slice(0, i).some(o => sEq(o.value, w.value)))
@@ -140,7 +143,9 @@ export function signedAnswerFor(item: Item, v: SDec): string {
 
 /** Worked spot-the-mistake item: every line is a choice (U-1209c); lines spoken with speakMath. */
 export function signedWorkedMade(skillId: string, prompt: string, lines: string[], bad: number): Made {
-  const spoken = lines.map(l => { const m = /^(\d+)\. (.*)$/.exec(l)!; return `Line ${toWords(Number(m[1]))}. ${speakMath(m[2]).replace(/\.$/, '')}.` })
+  // Each spoken line starts with a capital, as a sentence: "Line three. Ninety-five has the larger size, …".
+  const sentence = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
+  const spoken = lines.map(l => { const m = /^(\d+)\. (.*)$/.exec(l)!; return `Line ${toWords(Number(m[1]))}. ${sentence(speakMath(m[2]).replace(/\.$/, ''))}.` })
   return {
     skillId, format: 'spotMistake', prompt,
     speak: `${speakMath(prompt)} ${spoken.join(' ')}`,
@@ -196,9 +201,11 @@ export function factSlip(a: SDec, b: SDec, op: Op = '×'): SWrong | null {
   const x = a.d.units, y = b.d.units, r = right.d.units
   let size: number
   if (op === '×') {
-    // A neighbouring fact inside the 12 × 12 table when there is one: (x − 1)(y + 1), (x + 1)(y − 1), then x(y ± 1).
+    // The nearest neighbouring fact inside the 12 × 12 table: (x − 1)(y + 1), (x + 1)(y − 1), x(y ± 1), the first of
+    // the closest to the right product, so 7 × 8 -> 54 but 3 × 8 -> 27, not 18 (a slip is a near fact, not a big jump).
     const near = [[x - 1, y + 1], [x + 1, y - 1], [x, y + 1], [x, y - 1]].filter(([p, q]) => p >= 1 && q >= 1 && p <= 12 && q <= 12)
-    size = near.map(([p, q]) => p * q).find(v => v !== r) ?? x * (y + 1)
+    const sizes = near.map(([p, q]) => p * q).filter(v => v !== r)
+    size = sizes.length ? sizes.reduce((m, v) => (Math.abs(v - r) < Math.abs(m - r) ? v : m)) : x * (y + 1)
   }
   else size = r + 1
   return { value: { neg: isNeg(right), d: { units: size, places: 0 } }, error: 'fact' }
