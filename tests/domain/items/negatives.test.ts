@@ -290,8 +290,8 @@ describe('skill-specific coverage', () => {
       expect(w.value.d.units).not.toBe(x * y)
     }
   })
-  test('neg-meaning: number-line and thermometer pictures, zero inside the line, the reading below zero on a tick', () => {
-    const vis = itemsOf('neg-meaning', 200, 'visual')
+  test('neg-meaning: number-line and thermometer pictures, zero inside the line, the reading on a tick inside the scale', () => {
+    const vis = itemsOf('neg-meaning', 400, 'visual')
     expect(vis.some(i => i.visual?.kind === 'numberLine')).toBe(true)
     expect(vis.some(i => i.visual?.kind === 'thermometer')).toBe(true)
     for (const i of vis) {
@@ -305,10 +305,47 @@ describe('skill-specific coverage', () => {
         expect(v.kind).toBe('thermometer')
         if (v.kind !== 'thermometer') continue
         expect(v.min).toBeLessThan(0); expect(v.max).toBeGreaterThan(0)
-        expect(v.value).toBeLessThan(0); expect(v.value).toBeGreaterThan(v.min)
+        expect(v.value).toBeGreaterThan(v.min); expect(v.value).toBeLessThan(v.max)
         expect(Number.isInteger((v.value - v.min) / v.step)).toBe(true)
+        expect(Number.isInteger(-v.min / v.labelEvery) && Number.isInteger((v.max - v.min) / v.labelEvery), i.prompt).toBe(true)
         expect(i.prompt).toMatch(v.unit === 'F' ? /Fahrenheit/ : /Celsius/)
       }
+    }
+  })
+  test('neg-meaning: about one picture reading in four is zero or above, so the item tests reading the scale', () => {
+    const vis = itemsOf('neg-meaning', 400, 'visual')
+    const reading = (i: Item): number => {
+      const v = i.visual!
+      return v.kind === 'numberLine' ? v.marks[0] : v.kind === 'thermometer' ? v.value : NaN
+    }
+    for (const kind of ['numberLine', 'thermometer']) {
+      const of = vis.filter(i => i.visual?.kind === kind)
+      const share = of.filter(i => reading(i) >= 0).length / of.length
+      expect([kind, share > 0.15 && share < 0.35], `${kind} ${share}`).toEqual([kind, true])
+    }
+  })
+  test('neg-meaning: thermometers stay in everyday weather, °F −30 to 100 and °C −30 to 40', () => {
+    const ts = itemsOf('neg-meaning', 400, 'visual').map(i => i.visual!).filter(v => v.kind === 'thermometer')
+    expect(ts.some(v => v.kind === 'thermometer' && v.unit === 'F') && ts.some(v => v.kind === 'thermometer' && v.unit === 'C')).toBe(true)
+    for (const v of ts) {
+      if (v.kind !== 'thermometer') continue
+      expect(v.min, JSON.stringify(v)).toBeGreaterThanOrEqual(-30)
+      expect(v.max, JSON.stringify(v)).toBeLessThanOrEqual(v.unit === 'F' ? 100 : 40)
+    }
+  })
+  test('neg-compare: the picture is read, not the prompt: no arrow value in the words, every choice on an arrow, arrows on ticks', () => {
+    const vis = itemsOf('neg-compare', 300, 'visual')
+    expect(vis.length).toBeGreaterThan(0)
+    for (const i of vis) {
+      const v = i.visual!
+      expect(v.kind).toBe('numberLine')
+      if (v.kind !== 'numberLine') continue
+      // Only the line's ends are written in the prompt.
+      const words = i.prompt.replace(/^The number line has 10 equal steps from \S+ to \S+\. /, '')
+      expect(words, i.prompt).not.toMatch(/\d/)
+      const step = (v.max - v.min) / 10
+      for (const m of v.marks) { expect(m).toBeGreaterThan(v.min); expect(m).toBeLessThan(v.max); expect(Number.isInteger((m - v.min) / step), i.prompt).toBe(true) }
+      for (const c of i.choices!) expect(v.marks, `${i.prompt} ${c.label}`).toContain(Number(c.label.replace('−', '-')))
     }
   })
   test('abs-value: picture items mark two numbers on a line through zero; typed answers are not negative', () => {

@@ -23,6 +23,14 @@ export function percentEntry(typed: string): string | null {
   return d === null ? null : `${decText(d)}%`
 }
 
+/** The true minus sign shown on screen; a typed hyphen is shown as this too. */
+export const MINUS = '−'
+
+/** The "−" key (spec §8.2): puts a sign first when there is none, takes it away when there is one. Never mid-number. */
+export function toggleSign(typed: string): string {
+  return typed.startsWith(MINUS) ? typed.slice(1) : MINUS + typed
+}
+
 /** `typed` with `key` added, or unchanged when the key would break the number: a second point, a digit past `maxPlaces`. */
 function addKey(typed: string, key: string, maxPlaces: number): string {
   const point = typed.indexOf('.')
@@ -38,6 +46,8 @@ interface Props {
   maxPlaces: 2 | 3
   /** Canonical text of what is typed, or null while it cannot be sent. */
   entry: (typed: string) => string | null
+  /** Signed items (Negatives strand): a "−" key, also the "-" key on a keyboard; `entry` then reads a leading "−". */
+  signed?: boolean
   disabled: boolean
   onAnswer: (given: string) => void
 }
@@ -45,18 +55,28 @@ interface Props {
 /**
  * Big digit keys, one decimal point key and a fixed sign (Stage 3 spec §8.2): money, decimal and percent answers.
  * Enter and Space are left to the focused button; only digits, the point and Backspace are taken from a keyboard.
+ * Signed items add a "−" key (and take "-" from a keyboard) that puts the sign first or takes it away (spec §8.2). It
+ * shows on every signed item, whatever the answer's sign, so it never hints at the answer (spec §4).
  */
-export function NumberPad({ sign, maxPlaces, entry, disabled, onAnswer }: Props) {
+export function NumberPad({ sign, maxPlaces, entry, signed = false, disabled, onAnswer }: Props) {
+  // What is typed; on signed items it may start with "−". Unsigned items never have one, so they work as before.
   const [typed, setTyped] = useState('')
   const canonical = entry(typed)
+  const neg = typed.startsWith(MINUS)
+  const digits = neg ? typed.slice(1) : typed
 
-  const type = (key: string): void => setTyped(t => addKey(t, key, maxPlaces))
+  const type = (key: string): void => setTyped(t => {
+    const s = t.startsWith(MINUS) ? MINUS : ''
+    return s + addKey(t.slice(s.length), key, maxPlaces)
+  })
   const erase = (): void => setTyped(t => t.slice(0, -1))
+  const toggle = (): void => setTyped(toggleSign)
   const submit = (): void => { if (!disabled && canonical !== null) onAnswer(canonical) }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (disabled) return
     if (/^[\d.]$/.test(e.key)) type(e.key)
     else if (e.key === 'Backspace') erase()
+    else if (signed && (e.key === '-' || e.key === MINUS)) toggle()
     else return
     e.preventDefault()
   }
@@ -67,13 +87,15 @@ export function NumberPad({ sign, maxPlaces, entry, disabled, onAnswer }: Props)
     <div class={`answers typed number-pad${money ? ' money-pad' : ''}`} onKeyDown={onKeyDown}>
       <div class="entry-label" id="number-entry-label">Your answer</div>
       <output class="number-entry" data-number-entry data-money-entry={money ? '' : undefined} aria-labelledby="number-entry-label">
-        {sign?.side === 'before' && signEl}{typed}{sign?.side === 'after' && signEl}
+        {neg && <span class="number-neg" role="img" aria-label="negative">{MINUS}</span>}
+        {sign?.side === 'before' && signEl}{digits}{sign?.side === 'after' && signEl}
       </output>
       <div class="pad">
         {DIGITS.map(k => <button key={k} type="button" class="pad-key" disabled={disabled} onClick={() => type(k)}>{k}</button>)}
         <button type="button" class="pad-key" aria-label="Delete last digit" disabled={disabled} onClick={erase}>⌫</button>
         <button type="button" class="pad-key" disabled={disabled} onClick={() => type('0')}>0</button>
         <button type="button" class="pad-key" aria-label="Decimal point" disabled={disabled} onClick={() => type('.')}>.</button>
+        {signed && <button type="button" class="pad-key pad-key-sign" aria-label="Negative sign" disabled={disabled} onClick={toggle}>{MINUS}</button>}
       </div>
       <button type="button" class="primary done" disabled={disabled || canonical === null} onClick={submit}>Done</button>
     </div>

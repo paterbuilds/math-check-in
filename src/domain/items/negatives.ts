@@ -171,16 +171,24 @@ const meaningVisual: ItemTemplate = {
   id: `${MEANING}.visual`, skillId: MEANING, format: 'visual',
   make(rng) {
     const base = { skillId: MEANING, format: 'visual' as const }
+    // About one reading in four is above zero (on the line) or zero and above (thermometer), so the item tests reading
+    // the scale, not "the answer is always negative".
+    const above = rng.next() < 0.25
     if (rng.next() < 0.5) {
       const { min, max, step, zero } = lineThroughZero(rng)
-      const value = min + rng.int(1, zero - 1) * step
+      // Labelled ticks (the ends and 0) are never the reading.
+      const value = min + (above ? rng.int(zero + 1, 9) : rng.int(1, zero - 1)) * step
       return signedTypedMade({ ...base, prompt: `${lineText(min, max)} What number is the arrow pointing to?`, visual: { kind: 'numberLine', min, max, marks: [value] } }, sInt(value))
     }
+    // Everyday weather: °F from −30 to 100, °C from −30 to 40; 3 to 7 labels' worth of scale.
     const unit = rng.pick(['F', 'C'] as const)
+    const top = unit === 'F' ? 100 : 40
     const [step, labelEvery] = rng.pick([[1, 10], [2, 10], [5, 20]])
-    const min = -labelEvery * rng.int(1, 3), max = min + labelEvery * rng.int(5, 7)
+    const min = -labelEvery * rng.int(1, Math.floor(30 / labelEvery))
+    const max = min + labelEvery * rng.int(Math.max(3, -min / labelEvery + 1), Math.min(7, (top - min) / labelEvery))
+    const zeroAt = -min / step, ticks = (max - min) / step
     let j: number
-    do j = rng.int(1, -min / step - 1)
+    do j = above ? rng.int(zeroAt, ticks - 1) : rng.int(1, zeroAt - 1)
     while ((j * step) % labelEvery === 0 && rng.next() < 0.85)
     const value = min + j * step
     const prompt = `What temperature does the thermometer show, in degrees ${unit === 'F' ? 'Fahrenheit' : 'Celsius'}?`
@@ -248,19 +256,15 @@ function pickMade(rng: Rng, base: Pick<Made, 'skillId' | 'format'> & Partial<Pic
   return signedChoiceMade({ ...base, prompt: `${intro}Which number is ${word}?` }, rng, right, wrongs, Math.min(n, values.length) as ChoiceCount)
 }
 
-const listText = (vs: number[]): string => {
-  const ls = vs.map(numLabel)
-  return ls.length === 2 ? `${ls[0]} and ${ls[1]}` : `${ls.slice(0, -1).join(', ')} and ${ls[ls.length - 1]}`
-}
-
 const compareVisual: ItemTemplate = {
   id: `${COMPARE}.visual`, skillId: COMPARE, format: 'visual',
   make(rng, { choices }) {
     const { min, max, step } = lineThroughZero(rng, [1, 2, 5], [5, 7])
     const values = trickySet(choices, () => min + rng.int(1, 9) * step)
+    // The arrows are on ticks and the prompt does not list them: the student reads each one off the line (ends and 0 labelled).
     const shown = rng.shuffle(values)
     return pickMade(rng, { skillId: COMPARE, format: 'visual', visual: { kind: 'numberLine', min, max, marks: shown } },
-      `${lineText(min, max)} The arrows mark ${listText(shown)}. `, values, choices)
+      `${lineText(min, max)} Each arrow points to one of the choices. `, values, choices)
   },
   solve: solveCompare,
 }

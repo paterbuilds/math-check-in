@@ -55,11 +55,11 @@ function answer(item: Item, right: boolean): void {
     fireEvent.click(document.querySelector(`[data-choice="${id}"]`) as HTMLElement)
     return
   }
-  // Whole numbers, money, decimals and percents all go in on the number pad: digits and the point ($, % and commas are
+  // Whole numbers, money, decimals and percents all go in on the number pad: digits, the point and the "−" key ($, % and commas are
   // shown by the pad, not typed). Only mul-facts items reach this helper today (playRecheck); fractions and times would
   // need their own pads.
   const truth = answerText(item).replace(/[$%,]/g, '')
-  for (const d of right ? truth : truth === '1' ? '2' : '1') fireEvent.click(screen.getByRole('button', { name: d === '.' ? 'Decimal point' : d }))
+  for (const d of right ? truth : truth === '1' ? '2' : '1') fireEvent.click(screen.getByRole('button', { name: d === '.' ? 'Decimal point' : d === '−' ? 'Negative sign' : d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 }
 
