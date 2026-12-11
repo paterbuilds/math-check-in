@@ -25,8 +25,8 @@ An offline math diagnostic for unschooled 18–21-year-old special-ed students p
 | 2 | Whole-number operations | facts, multi-digit with size ladders, long division, order of operations | live | parent §7 |
 | 3 | Fractions | 11 | live | Stage 2 §7.1 |
 | 4 | Measurement | 9 | live | Stage 2 §7.2 |
-| 5 | Decimals | 7 | building (Stage 3 Part A) | Stage 3 §7.1 |
-| 6 | Ratios and percent | 9 | planned (Stage 3 Part B) | Stage 3 §7.2 |
+| 5 | Decimals | 7 | live (Stage 3) | Stage 3 §7.1 |
+| 6 | Ratios and percent | 9 | live (Stage 3) | Stage 3 §7.2 |
 | — | Negative numbers, Exponents and roots, Geometry, Data and statistics, Algebra | — | no stage assigned (U-1210a) | parent §7 |
 
 The staging in parent spec §10b is superseded twice (U-1209a, U-1210a).
@@ -37,7 +37,7 @@ Values live in `src/domain/model/config.ts`.
 
 - Update: Bayesian Knowledge Tracing. Prior 0.30 (+0.25 when assumed), slip 0.08, typed guess 0.02, choice guess 1/n capped at 0.5 (1-R6), evidence half-life 120 days.
 - **Mastered:** p ≥ 0.90 AND ≥ 4 questions AND ≥ 2 formats of correct answers. Once mastered, later answers never demote it (1-R16); a failed recheck sets "slipped — review".
-- **Not yet:** p ≤ 0.25 AND ≥ 3 questions AND ≥ 2 misses (U-1210c, Stage 3 §9). Live on master it is still the two-part rule until Stage 3 Part A ships.
+- **Not yet:** p ≤ 0.25 AND ≥ 3 questions AND ≥ 2 misses (U-1210c, Stage 3 §9).
 - **Not sure yet:** anything else, including a skill that hits the 8-question cap.
 - **Assumed, not checked:** below a mastered skill and never asked. Never shown as mastered.
 - Size ladders: whole-number multi-digit skills only. Decimals have none (Stage 3 §3, narrowing parent §7.1).
@@ -49,7 +49,7 @@ Values live in `src/domain/model/config.ts`.
 - Mastered → move up. Not yet → step down to prerequisites. A final sweep picks up skills the walk could not reach.
 - **Gating:** a skill is not served until its other-strand prerequisites are resolved (mastered, not yet, capped, or assumed). A prerequisite also counts when its strand is finished (2-R8, 2-R15). A skill also waits for the cross-strand prerequisites of every same-strand skill below it (3-S7). The sweep defers same-strand prerequisites of a gated entry (U-1210e).
 - Interleave: switch strand after 4 questions in a row when another strand has open work.
-- **Spot-checks** go only to assumed skills: `sub-across-zeros`, `place-value`, `add-multidigit`, `frac-meaning`, `money-count`, `dec-meaning`, and `pct-convert` once Part B lands (Stage 3 §7.4). A missed spot-check reopens the skill (1-R17).
+- **Spot-checks** go only to assumed skills: `sub-across-zeros`, `place-value`, `add-multidigit`, `frac-meaning`, `money-count`, `dec-meaning` and `pct-convert` (Stage 3 §7.4). A missed spot-check reopens the skill (1-R17).
 - Session: 20 minutes or 25 questions, whichever comes first. A pending question survives reloads and app updates unchanged.
 
 ## Answers
@@ -77,9 +77,9 @@ Zones: Can do, Learning now (teacher-placed), Ready to start next, Not yet; prec
 
 | Spec text | What holds now |
 |---|---|
-| All three: "Status: draft for approval" (headers fixed 2026-12-10) | Stages 1–2 are built and live; Stage 3 is in progress |
+| All three: "Status: draft for approval" (headers fixed 2026-12-10) | Stages 1–3 are built and live |
 | Parent §10b staging | U-1209a, U-1210a |
-| Parent §8.2 "Not yet" rule; `handoff/global-constraints.md` | U-1210c (once Part A ships) |
+| Parent §8.2 "Not yet" rule; `handoff/global-constraints.md` | U-1210c (in force since Part A shipped) |
 | Parent §7.1 size ladders for decimal operations | none (Stage 3 §3) |
 | Parent §9.1 "Who's using this?" tiles | one student per device (U-1208a) |
 | Stage 2 §1 "money gains Decimals as a prerequisite" | reversed (U-1210d) |
