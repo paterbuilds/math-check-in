@@ -17,6 +17,7 @@ import { UNIT_TEMPLATES } from './units'
 import { registerWordProblems } from './wordProblems'
 import { RATIO_TEMPLATES } from './ratios'
 import { PERCENT_TEMPLATES } from './percent'
+import { RATIO_PERCENT_WORD_TEMPLATES } from './ratioPercentWords'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -55,6 +56,7 @@ export function registerDecimals(): void {
 export function registerRatiosPercent(): void {
   registerTemplates(RATIO_TEMPLATES)
   registerTemplates(PERCENT_TEMPLATES)
+  registerTemplates(RATIO_PERCENT_WORD_TEMPLATES)
 }
 
 /** Registers every template set. Later tasks append their register function here. Idempotent. */

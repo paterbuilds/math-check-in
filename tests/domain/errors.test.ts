@@ -3,7 +3,7 @@ import { classifyError } from '../../src/domain/errors/classify'
 import { apply } from '../../src/domain/items/facts'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { parseDecimal, parseFraction, parseMoney } from '../../src/domain/answers'
-import { decAdd, decDiv, decMul, decSub } from '../../src/domain/decimals'
+import { decAdd, decCmp, decDiv, decMul, decSub } from '../../src/domain/decimals'
 import { addF, divF, mulF, subF } from '../../src/domain/fractions'
 import type { Dec, Frac, Item, Op } from '../../src/domain/types'
 
@@ -361,5 +361,138 @@ describe('classifyError: decimals', () => {
     for (const k of ['dec-add-sub/symbolic/placeValue', 'dec-add-sub/symbolic/regrouping', 'dec-add-sub/word/concept',
       'dec-multiply/symbolic/wholeNumberThinking', 'dec-multiply/word/placeValue', 'dec-divide/word/concept']) expect(seen, k).toContain(k)
     expect(unmatched.slice(0, 20)).toEqual([])
+  })
+})
+
+describe('classifyError: ratios and percent', () => {
+  const D = (s: string): Dec => parseDecimal(s)!
+  /** Dollars as written ("40.00" keeps 2 places), as the templates store them. */
+  const $ = (s: string): Dec => ({ units: Number(s.replace('.', '')), places: (s.split('.')[1] ?? '').length })
+  const pctItem = (units: number, places: number, ops?: Item['ratioPctOperands']): Item => ({
+    id: 'p', skillId: 'pct-find', format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'p',
+    answer: { kind: 'decimal', units, places, percent: true }, ...(ops ? { ratioPctOperands: ops } : {}),
+  })
+
+  test('15% of 60: typed 15 (the percent as the amount) or 75 (the percent added) is concept', () => {
+    const item: Item = { id: 'o', skillId: 'pct-of-number', format: 'symbolic', prompt: 'What is 15% of 60?', speak: '', seed: 1, templateId: 'o',
+      answer: { kind: 'decimal', units: 9, places: 0 }, ratioPctOperands: { kind: 'pctOf', p: D('15'), whole: D('60') } }
+    expect(classifyError(item, '15')).toBe('concept')
+    expect(classifyError(item, '75')).toBe('concept')
+    expect(classifyError(item, '0.9')).toBe('placeValue')
+    expect(classifyError(item, '9')).toBe('unknown')
+  })
+  test('$40 -> $50, percent increase: typed 20% (the change over the new value, 50) is concept', () => {
+    const item = pctItem(25, 0, { kind: 'changePct', from: $('40.00'), to: $('50.00') })
+    expect(classifyError(item, '20%')).toBe('concept')
+    expect(classifyError(item, '20')).toBe('concept')
+    expect(classifyError(item, '10')).toBe('concept') // the dollar change read as the percent
+    expect(classifyError(item, '2.5')).toBe('placeValue')
+  })
+  test('Review Focus #4: a percent answer of 12.5%, typed 0.125, is placeValue (with or without operands)', () => {
+    expect(classifyError(pctItem(125, 1), '0.125')).toBe('placeValue')
+    expect(classifyError(pctItem(125, 1, { kind: 'toPct', p: D('12.5') }), '0.125')).toBe('placeValue')
+    expect(classifyError(pctItem(125, 1, { kind: 'toPct', p: D('12.5') }), '1.25%')).toBe('placeValue')
+  })
+  test('Ruling P2 on real pct-convert items: 12.5% as a decimal, typed 12.5, is placeValue', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 3000 && seen < 3; seed++) {
+      const item = generateItem('pct-convert', { seed, choices: 4, format: 'symbolic' })
+      if (item.prompt !== 'Write 12.5% as a decimal.' || item.answer.kind !== 'decimal') continue
+      seen++
+      expect(item.ratioPctOperands).toEqual({ kind: 'toDec', p: { units: 125, places: 1 } })
+      expect(classifyError(item, '12.5')).toBe('placeValue')
+      expect(classifyError(item, '1.25')).toBe('placeValue')
+      expect(classifyError(item, '0.0125')).toBe('placeValue')
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+  test('items saved without operands still classify by the generic rules', () => {
+    const item = pctItem(25, 0)
+    expect(classifyError(item, '2.5')).toBe('placeValue')
+    expect(classifyError(item, '20')).toBe('unknown')
+    expect(classifyError(item, 'abc')).toBe('lostTrack')
+  })
+  test('proportion 2 : 3 = 4 : ? and 2 : 3 = 6 : ?: the additive set-up and the ratio upside down are concept', () => {
+    const item: Item = { id: 'r', skillId: 'proportion', format: 'symbolic', prompt: 'Find the missing number: 2 : 3 = 4 : ?', speak: '', seed: 1, templateId: 'r',
+      answer: { kind: 'decimal', units: 9, places: 0 }, ratioPctOperands: { kind: 'proportion', a: D('2'), b: D('3'), c: D('6') } }
+    const four: Item = { ...item, answer: { kind: 'decimal', units: 6, places: 0 }, ratioPctOperands: { kind: 'proportion', a: D('2'), b: D('3'), c: D('4') } }
+    expect(classifyError(four, '5')).toBe('concept')
+    expect(classifyError(item, '7')).toBe('concept') // additive: 3 + (6 − 2)
+    expect(classifyError(item, '4')).toBe('concept') // upside down: 6 × 2 ÷ 3
+    expect(classifyError(item, '90')).toBe('placeValue') // ten times the answer
+    expect(classifyError(item, '12')).toBe('unknown')
+  })
+  test('a typed ratio-table blank (a whole-number answer) is matched too', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const item = generateItem('ratio-meaning', { seed, choices: 4, format: 'visual' })
+      if (item.answer.kind !== 'number') continue
+      const ops = item.ratioPctOperands
+      expect(ops?.kind, item.id).toBe('proportion')
+      if (ops?.kind !== 'proportion') continue
+      const additive = decCmp(ops.b, ops.a) >= 0 ? decAdd(ops.c, decSub(ops.b, ops.a)) : null
+      if (additive && additive.units !== item.answer.value && additive.places === 0) expect(classifyError(item, String(additive.units)), item.id).toBe('concept')
+    }
+  })
+  test('part to part given for part to whole is concept', () => {
+    const item: Item = { id: 'w', skillId: 'ratio-meaning', format: 'word', prompt: '', speak: '', seed: 1, templateId: 'w',
+      answer: { kind: 'fraction', value: { whole: 0, num: 2, den: 5 } }, ratioPctOperands: { kind: 'partWhole', part: 2, other: 3 } }
+    expect(classifyError(item, '2/3')).toBe('concept')
+    expect(classifyError(item, '3/5')).toBe('concept')
+    expect(classifyError(item, '4/10')).toBe('unknown')
+  })
+
+  /** The item as a typed item worth its correct choice, or null when the labels are not numbers ("3 : 5", lines). */
+  function typedVersion(item: Item): Item | null {
+    const label = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    const rest = { ...item, choices: undefined }
+    if (label.startsWith('$')) { const c = parseMoney(label); return c === null ? null : { ...rest, answer: { kind: 'money', cents: c } } }
+    if (label.endsWith('%')) { const v = parseDecimal(label, true)!; return { ...rest, answer: { kind: 'decimal', units: v.units, places: v.places, percent: true } } }
+    const v = parseDecimal(label)
+    if (v) return { ...rest, answer: { kind: 'decimal', units: v.units, places: v.places } }
+    const f = parseFraction(label)
+    return f ? { ...rest, answer: { kind: 'fraction', value: f } } : null
+  }
+
+  const PART_B = ['ratio-meaning', 'unit-rate', 'proportion', 'pct-meaning', 'pct-convert', 'pct-of-number', 'pct-find', 'pct-applications', 'pct-change']
+
+  test('every tagged ratio and percent distractor, typed as text, classifies to its own tag (300 seeds, symbolic, visual, word)', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of PART_B) {
+      for (const format of ['symbolic', 'visual', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break } // format not offered
+          if (item.answer.kind !== 'choice') continue
+          const typedItem = typedVersion(item)
+          if (!typedItem) continue
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(typedItem, c.label)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${c.label}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(3000)
+    for (const k of ['ratio-meaning/visual/concept', 'ratio-meaning/word/concept', 'unit-rate/word/concept', 'proportion/symbolic/concept',
+      'proportion/word/concept', 'pct-meaning/word/concept', 'pct-convert/word/placeValue', 'pct-of-number/word/concept',
+      'pct-find/word/concept', 'pct-applications/word/concept', 'pct-applications/word/placeValue', 'pct-change/word/concept']) expect(seen, k).toContain(k)
+    expect(unmatched.slice(0, 20)).toEqual([])
+  })
+  test('every typed ratio and percent item, and every choice item with number choices, carries ratioPctOperands', () => {
+    for (const skillId of PART_B) {
+      for (const format of ['symbolic', 'visual', 'word'] as const) {
+        for (let seed = 1; seed <= 150; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break }
+          const numeric = item.answer.kind !== 'choice' || typedVersion(item) !== null
+          if (numeric) expect(item.ratioPctOperands, `${item.templateId}: ${item.prompt}`).toBeDefined()
+        }
+      }
+    }
   })
 })

@@ -3,6 +3,7 @@ import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decim
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
+import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
 import { customaryWrongs, powerOfTenOff } from '../items/units'
 import type { Dec, ErrorType, Frac, Item, Op } from '../types'
 
@@ -123,6 +124,11 @@ function classifyFraction(item: Item, given: string): ErrorType {
   const right = answer.value
   // The right value, but not in the form or lowest terms the question needs.
   if (fracValueEq(g, right)) return isCorrect(item, given) ? 'unknown' : 'concept'
+  // A ratio or percent item: its own tagged wrongs (part to part for part to whole; 40% as 4/10 or 1/40).
+  if (item.ratioPctOperands) {
+    const hit = ratioPctFracWrongs(item.ratioPctOperands).find(w => fracValueEq(w.value, g))
+    if (hit) return hit.error
+  }
   const ops = item.fracOperands
   if (!ops) return 'unknown'
   const { a, b, op } = ops
@@ -170,7 +176,21 @@ function decimalSlip(item: Item, g: Dec, right: Dec): ErrorType | null {
   return null
 }
 
-/** Decimal answers: unparsable or empty -> lostTrack; the right value in any form -> unknown; else decimalSlip or unknown. */
+/**
+ * A ratio or percent item (ratioPctOperands): the item's own tagged wrongs from the builders that made its choices
+ * (ratioPctWrongs: 15% of 60 -> 15 or 75, the new amount as the base, a ratio upside down or set up additively), matched
+ * by value, first tag first. Checked before the generic decimal rules, as decOpWrongs are (Ruling S8). Null: no match,
+ * or an item saved without operands.
+ */
+function ratioPctSlip(item: Item, g: Dec): ErrorType | null {
+  const ops = item.ratioPctOperands
+  return ops ? ratioPctWrongs(ops).find(w => decEq(w.value, g))?.error ?? null : null
+}
+
+/**
+ * Decimal answers: unparsable or empty -> lostTrack; the right value in any form -> unknown; else the ratio or percent
+ * item's own wrongs (ratioPctSlip), then decimalSlip, else unknown.
+ */
 function classifyDecimal(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind !== 'decimal') return 'unknown'
@@ -178,13 +198,13 @@ function classifyDecimal(item: Item, given: string): ErrorType {
   if (!g) return 'lostTrack'
   const right = decNorm({ units: answer.units, places: answer.places })
   if (decEq(g, right)) return 'unknown'
-  return decimalSlip(item, g, right) ?? 'unknown'
+  return ratioPctSlip(item, g) ?? decimalSlip(item, g, right) ?? 'unknown'
 }
 
 // ---------- measurement: money, time, unit conversion ----------
 
 /**
- * Money: on a decimal-operation item (decOperands) the decimal checks first; then the decimal point misplaced
+ * Money: a ratio or percent item's own wrongs first (ratioPctSlip); on a decimal-operation item (decOperands) the decimal checks next; then the decimal point misplaced
  * (x10, x100, /10, /100), the price given back, then the change-making regrouping slips.
  */
 function classifyMoney(item: Item, given: string): ErrorType {
@@ -193,6 +213,10 @@ function classifyMoney(item: Item, given: string): ErrorType {
   const g = parseMoney(given)
   if (g === null) return 'lostTrack'
   const right = answer.cents
+  if (g !== right) {
+    const own = ratioPctSlip(item, decNorm({ units: g, places: 2 }))
+    if (own) return own
+  }
   if (item.decOperands && g !== right) {
     const slip = decimalSlip(item, decNorm({ units: g, places: 2 }), decNorm({ units: right, places: 2 }))
     if (slip) return slip
@@ -276,6 +300,12 @@ export function classifyError(item: Item, given: string): ErrorType {
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
   if (answer.kind === 'decimal') return classifyDecimal(item, given)
+  if (answer.kind === 'number' && item.ratioPctOperands) {
+    // A ratio table's blank: a whole-number answer matched against the item's own wrongs first.
+    const g = parseDecimal(given)
+    const own = g && !decEq(g, decNorm({ units: answer.value, places: 0 })) ? ratioPctSlip(item, g) : null
+    if (own) return own
+  }
   const conversion = classifyConversion(item, given)
   if (conversion) return conversion
 

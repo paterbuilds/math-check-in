@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { answerText, isCorrect, parseDecimal } from '../../../src/domain/answers'
-import { decNorm } from '../../../src/domain/decimals'
+import { answerText, isCorrect, parseDecimal, parseMoney } from '../../../src/domain/answers'
+import { decEq, decMul, decNorm } from '../../../src/domain/decimals'
 import { ignorePoint } from '../../../src/domain/items/decimalCommon'
 import { moneyLabel as moneyLabelOf } from '../../../src/domain/items/decimalBasics'
 import { fracText } from '../../../src/domain/fractions'
@@ -11,11 +11,12 @@ import { registerAllTemplates } from '../../../src/domain/items'
 import { DECIMAL_WORD_TEMPLATES } from '../../../src/domain/items/decimalWords'
 import { FRACTION_WORD_TEMPLATES } from '../../../src/domain/items/fractionWords'
 import { MEASUREMENT_WORD_TEMPLATES } from '../../../src/domain/items/measurementWords'
+import { RATIO_PERCENT_WORD_TEMPLATES } from '../../../src/domain/items/ratioPercentWords'
 import { WORD_TEMPLATES as STAGE1_WORD_TEMPLATES } from '../../../src/domain/items/wordProblems'
 import type { Item } from '../../../src/domain/types'
 
 registerAllTemplates()
-const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES]
+const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES, ...RATIO_PERCENT_WORD_TEMPLATES]
 const MEASURABLE = SKILLS.filter(s => !s.teacherCheckOnly && s.formats.includes('word') && WORD_TEMPLATES.some(t => t.skillId === s.id))
 const build = (t: (typeof WORD_TEMPLATES)[number], seed: number): Item => instantiate(t, createRng(seed), seed, (((seed % 3) + 2) as 2 | 3 | 4))
 const BANNED = ['candy', 'toy', 'cookie jar', 'teacher said', 'recess', 'sticker', 'puppy', 'cookie', 'school', 'cartoon']
@@ -23,10 +24,11 @@ const words = (s: string): number => s.trim().split(/\s+/).length
 
 describe('word problem coverage', () => {
   test('each measurable skill with word templates has >= 3 distinct word stories', () => {
-    expect(MEASURABLE.length).toBe(42)
+    expect(MEASURABLE.length).toBe(51)
     expect(MEASURABLE.filter(s => s.strand === 'fractions')).toHaveLength(11)
     expect(MEASURABLE.filter(s => s.strand === 'measurement')).toHaveLength(9)
     expect(MEASURABLE.filter(s => s.strand === 'decimals')).toHaveLength(7)
+    expect(MEASURABLE.filter(s => s.strand === 'ratiosPercent')).toHaveLength(9)
     for (const s of MEASURABLE) {
       const own = WORD_TEMPLATES.filter(t => t.skillId === s.id)
       const stories = new Set(own.map(t => (t.rungId ? t.id.slice(0, -(t.rungId.length + 1)) : t.id)))
@@ -232,6 +234,94 @@ describe('decimal word problems: review round 1 regressions', () => {
   test('a battery or a drink from a pack costs under $2.00', () => {
     for (const it of items('dec-divide.story.unitprice').filter(i => /batteries|drinks/.test(i.prompt) && i.answer.kind === 'money')) {
       expect((it.answer as { cents: number }).cents, it.prompt).toBeLessThan(200)
+    }
+  })
+})
+
+describe('ratio and percent word problems', () => {
+  const MONEY_NOT_DCC = /\$(?!\d[\d,]*\.\d{2}(?!\.?\d))/
+  const items = (t: (typeof RATIO_PERCENT_WORD_TEMPLATES)[number], seeds = 300): Item[] => Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  const percentsIn = (s: string): number[] => (s.match(/[\d.]+(?=%)/g) ?? []).map(Number)
+
+  test('money is $d.cc; speech is all words (no %, no clock time); percent answers ≤ 2 places; no pictures', () => {
+    for (const t of RATIO_PERCENT_WORD_TEMPLATES) {
+      for (const it of items(t)) {
+        const where = `${it.id}: ${it.prompt}`
+        expect(it.prompt, where).not.toMatch(MONEY_NOT_DCC)
+        for (const c of it.choices ?? []) expect(c.label, `${where} ${c.label}`).not.toMatch(MONEY_NOT_DCC)
+        expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/[0-9+−×÷=/$%()]/)
+        expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/o'clock|\boh\b/i)
+        expect(it.visual, it.id).toBeUndefined()
+        // Ratios are written "3 to 2" or "3 : 2", never "3:2".
+        for (const x of [it.prompt, ...(it.choices ?? []).map(c => c.label)]) expect(x, where).not.toMatch(/\d:\d/)
+        if (it.answer.kind === 'decimal' && it.answer.percent) expect(decNorm({ units: it.answer.units, places: it.answer.places }).places, where).toBeLessThanOrEqual(2)
+        if (it.answer.kind === 'decimal') expect(decNorm({ units: it.answer.units, places: it.answer.places }).places, where).toBeLessThanOrEqual(3)
+        if (it.answer.kind === 'money') expect(it.answer.cents, where).toBeGreaterThan(0)
+        for (const c of it.choices ?? []) if (c.label.endsWith('%')) expect(decNorm(parseDecimal(c.label, true)!).places, `${where} ${c.label}`).toBeLessThanOrEqual(2)
+      }
+    }
+  })
+  test('every typed item, and every item with number choices, carries ratioPctOperands', () => {
+    for (const t of RATIO_PERCENT_WORD_TEMPLATES) {
+      for (const it of items(t, 100)) {
+        const numeric = it.answer.kind !== 'choice' || it.choices!.some(c => parseDecimal(c.label.replace(/^\$/, ''), true) !== null || /^\d+\/\d+$/.test(c.label))
+        if (numeric) expect(it.ratioPctOperands, `${it.id}: ${it.prompt}`).toBeDefined()
+      }
+    }
+  })
+  test('both typed and multiple-choice items appear for every ratio and percent skill', () => {
+    for (const skillId of new Set(RATIO_PERCENT_WORD_TEMPLATES.map(t => t.skillId))) {
+      const all = RATIO_PERCENT_WORD_TEMPLATES.filter(t => t.skillId === skillId).flatMap(t => items(t, 60))
+      expect(all.some(i => i.answer.kind === 'choice'), skillId).toBe(true)
+      expect(all.some(i => i.answer.kind !== 'choice'), skillId).toBe(true)
+    }
+  })
+  test('calculator skills keep realistic numbers: tax 5–9%, tips 15/18/20%, raises 2–8%, interest for whole years', () => {
+    const apps = RATIO_PERCENT_WORD_TEMPLATES.filter(t => t.skillId === 'pct-applications').flatMap(t => items(t))
+    for (const it of apps) {
+      const [p] = percentsIn(it.prompt)
+      if (/tax/.test(it.prompt)) expect(p >= 5 && p <= 9, it.prompt).toBe(true)
+      if (/\btip\b/.test(it.prompt)) expect([15, 18, 20], it.prompt).toContain(p)
+      if (/interest/.test(it.prompt)) expect(it.prompt, it.prompt).toMatch(/\b[2-5] years\b/)
+    }
+    expect(apps.some(i => /tax/.test(i.prompt)) && apps.some(i => /\btip\b/.test(i.prompt)) && apps.some(i => /interest/.test(i.prompt)) && apps.some(i => /off/.test(i.prompt))).toBe(true)
+    for (const it of RATIO_PERCENT_WORD_TEMPLATES.filter(t => t.id === 'pct-change.story.raise').flatMap(t => items(t))) {
+      const ps = percentsIn(it.prompt)
+      const q = it.answer.kind === 'decimal' ? it.answer.units / 10 ** it.answer.places : ps[0]
+      if (it.answer.kind === 'decimal' || ps.length) expect(q >= 2 && q <= 8, it.prompt).toBe(true)
+    }
+  })
+})
+
+describe('ratio and percent word problems: sample-review regressions', () => {
+  const items = (id: string, seeds = 300): Item[] => {
+    const t = RATIO_PERCENT_WORD_TEMPLATES.find(x => x.id === id)!
+    return Array.from({ length: seeds }, (_, i) => build(t, i + 1))
+  }
+  const all = (): Item[] => RATIO_PERCENT_WORD_TEMPLATES.flatMap(t => items(t.id, 200))
+  test('"an 18-ounce", "an 8%", never "a 18" or "a 8"', () => {
+    for (const it of all()) expect(it.prompt, it.id).not.toMatch(/\b[Aa] (8|11|18|8\d)(\.\d+)?\b/)
+  })
+  test('money is never read as an adjective ("fifty dollars paycheck", "forty dollars grocery budget")', () => {
+    for (const it of all()) expect(it.speak, `${it.id}: ${it.speak}`).not.toMatch(/(dollars|cents) (paycheck|[a-z ]*budget)\b/)
+  })
+  test('rate stories never offer the two numbers multiplied ($17,152.00 an hour)', () => {
+    for (const id of ['unit-rate.story.paycheck', 'unit-rate.story.mileage', 'unit-rate.story.ounce']) {
+      for (const it of items(id).filter(i => i.choices)) {
+        const product = decMul(it.decOperands!.a, it.decOperands!.b)
+        for (const c of it.choices!) expect(decEq(parseDecimal(c.label.replace(/^\$/, ''))!, product), `${id}: ${it.prompt} ${c.label}`).toBe(false)
+      }
+    }
+  })
+  test('realistic amounts: under a cup a serving, round map scales, breakfast and lunch under $45.00, sale items at least $30.00', () => {
+    for (const it of items('proportion.story.recipe')) { const [a, b] = it.prompt.match(/\d+/g)!.map(Number); expect(b, it.prompt).toBeLessThan(a) }
+    for (const it of items('proportion.story.scale').filter(i => /map/.test(i.prompt))) expect([5, 10, 15, 20, 25, 30, 40, 50], it.prompt).toContain(Number(/for (\d+) miles/.exec(it.prompt)![1]))
+    for (const it of items('pct-applications.story.tip').filter(i => /breakfast|lunch/.test(i.prompt))) expect(parseMoney(/\$[\d,]+\.\d{2}/.exec(it.prompt)![0])!, it.prompt).toBeLessThan(4500)
+    for (const it of items('pct-applications.story.sale')) expect(parseMoney(/\$[\d,]+\.\d{2}/.exec(it.prompt)![0])!, it.prompt).toBeGreaterThanOrEqual(3000)
+  })
+  test('no calculator in pct-find: a deposit or money spent is whole dollars', () => {
+    for (const id of ['pct-find.story.budget', 'pct-find.story.deposit']) {
+      for (const it of items(id)) for (const m of it.prompt.match(/\$[\d,]+\.\d{2}/g)!) expect(m, it.prompt).toMatch(/\.00$/)
     }
   })
 })

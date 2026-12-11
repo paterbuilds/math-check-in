@@ -24,6 +24,8 @@ import type { Made } from './wholeOpsCommon'
 
 // ---------- tagged ratio distractors (spec §10: concept) ----------
 
+const W = (n: number): Dec => dec(n, 0)
+
 /**
  * a : b = c : ? set up additively: the difference b − a kept instead of the ratio (2 : 3 = 4 : 5). Null when that
  * would be 0 or less.
@@ -48,9 +50,36 @@ export function wrongUnitRate(total: Dec, amount: Dec): DecWrong | null {
   return v && v.units > 0 ? { value: v, error: 'concept' } : null
 }
 
+// ---------- each item family's tagged wrongs, shared with the typed-answer classifier (spec §10) ----------
+// A template offers these (or a leading part of them) as its wrong choices; classifyError matches a typed answer
+// against the same list, first tag first, so a typed wrong answer gets the tag of the matching choice.
+
+/**
+ * a : b = c : ?: the additive set-up, the ratio upside down and the wrong pair multiplied (a × b ÷ c) are concept;
+ * ten times the answer is placeValue. Nulls and values that do not end are left out.
+ */
+export function proportionWrongs(a: Dec, b: Dec, c: Dec): DecWrong[] {
+  const x = decDiv(decMul(b, c), a, 6)
+  const wrongPair = decNorm(c).units === 0 ? null : decDiv(decMul(a, b), c, 6)
+  return [
+    additiveProportion(a, b, c),
+    invertedRatio(a, b, c),
+    wrongPair ? { value: wrongPair, error: 'concept' as const } : null,
+    x ? { value: decMul(x, W(10)), error: 'placeValue' as const } : null,
+  ].filter((w): w is DecWrong => !!w)
+}
+
+/** Two parts in the ratio part : other, asked as a fraction of the whole: part to part, and the other part (concept). */
+export const partWholeWrongs = (part: number, other: number): FracWrong[] => [
+  { value: { whole: 0, num: part, den: other }, error: 'concept' },
+  { value: { whole: 0, num: other, den: part + other }, error: 'concept' },
+]
+
+/** A unit rate (total ÷ amount): divided the wrong way. decOpWrongs on the same division come after it. */
+export const rateWrongs = (total: Dec, amount: Dec): DecWrong[] => [wrongUnitRate(total, amount)].filter((w): w is DecWrong => !!w)
+
 // ---------- shared ----------
 
-const W = (n: number): Dec => dec(n, 0)
 const ratioText = (x: number, y: number): string => `${formatNumber(x)} : ${formatNumber(y)}`
 /** "4 : 6 = 10 : ?" */
 const proportionText = (a: number, b: number, c: number): string => `${ratioText(a, b)} = ${formatNumber(c)} : ?`
@@ -141,10 +170,12 @@ const meaningTable: ItemTemplate = {
     const prompt = 'The table shows amounts in the same ratio. What number goes where the question mark is?'
     // From the first column: the known amount in the blank's column, scaled by the ratio of the other row to its own.
     const [own, other, known] = inTop ? [b * ks[0], a * ks[0], bottom[j]!] : [a * ks[0], b * ks[0], top[j]!]
-    if (rng.next() < 0.5) return typedMade(MEANING, 'visual', prompt, speakMath(prompt), answer, { visual })
-    const wrongs: Wrong[] = keep([additiveProportion(W(own), W(other), W(known)), invertedRatio(W(own), W(other), W(known))], 0)
+    const ratioPctOperands = { kind: 'proportion' as const, a: W(own), b: W(other), c: W(known) }
+    if (rng.next() < 0.5) return typedMade(MEANING, 'visual', prompt, speakMath(prompt), answer, { visual, ratioPctOperands })
+    // The concept wrongs only: ten times the blank is no slip anyone makes in a table.
+    const wrongs: Wrong[] = keep(proportionWrongs(W(own), W(other), W(known)).filter(w => w.error === 'concept'), 0)
       .map(w => ({ value: w.value.units, error: w.error }))
-    return { skillId: MEANING, format: 'visual', prompt, speak: speakMath(prompt), visual, answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices) }
+    return { skillId: MEANING, format: 'visual', prompt, speak: speakMath(prompt), visual, answer: { kind: 'choice', choiceId: choiceIdFor(answer) }, choices: buildChoices(rng, answer, wrongs, choices), ratioPctOperands }
   },
   solve: item => (item.answer.kind === 'choice' ? choiceIdFor(tableAnswer(item)) : String(tableAnswer(item))),
 }
@@ -186,13 +217,10 @@ function partOfWhole(rng: Rng, n: ChoiceCount): Made {
   const f = (num: number, den: number): Frac => ({ whole: 0, num, den })
   const right = f(part, a + b)
   const prompt = `Two parts of a whole are in the ratio ${ratioText(a, b)}. What fraction of the whole is the ${first ? 'first' : 'second'} part?`
-  const base = { skillId: MEANING, format: 'symbolic' as const, prompt }
+  const base = { skillId: MEANING, format: 'symbolic' as const, prompt, ratioPctOperands: { kind: 'partWhole' as const, part, other } }
   if (rng.next() < 0.5) return { ...base, speak: speakMath(prompt), answer: { kind: 'fraction', value: right } }
-  const wrongs: FracWrong[] = [
-    { value: f(part, other), error: 'concept' }, // part to part instead of part to whole
-    { value: f(other, a + b), error: 'concept' }, // the other part
-  ]
-  return fracChoiceMade(base, rng, right, wrongs, n)
+  // Part to part instead of part to whole; the other part.
+  return fracChoiceMade(base, rng, right, partWholeWrongs(part, other), n)
 }
 
 const meaningSymbolic: ItemTemplate = {
@@ -244,13 +272,13 @@ function rateItem(rng: Rng, n: ChoiceCount): Made {
   const total = decMul(rate, amount)
   const totalWritten = kind.money ? dec(centsOf(total), 2) : total
   const prompt = kind.text(String(amount.units), kind.money ? moneyLabel(total) : decLabel(total))
-  const b0 = { skillId: RATE, format: 'symbolic' as const, prompt, decOperands: { a: totalWritten, b: amount, op: '÷' as const } }
+  const b0 = { skillId: RATE, format: 'symbolic' as const, prompt, decOperands: { a: totalWritten, b: amount, op: '÷' as const }, ratioPctOperands: { kind: 'rate' as const, total: totalWritten, amount } }
   if (rng.next() < 0.5) {
     return kind.money ? { ...b0, speak: speakMath(prompt), answer: { kind: 'money', cents: centsOf(rate) } } : decTypedMade(b0, rate)
   }
   const maxPlaces = kind.money ? 2 : 3
   // On money the point-ignored quotient ($450 ÷ 6 = $75.00 a pound) is left out, as in decimalWords.
-  const wrongs = keep([wrongUnitRate(totalWritten, amount), ...decOpWrongs(totalWritten, amount, '÷').filter(w => !(kind.money && w.error === 'wholeNumberThinking'))], maxPlaces)
+  const wrongs = keep([...rateWrongs(totalWritten, amount), ...decOpWrongs(totalWritten, amount, '÷').filter(w => !(kind.money && w.error === 'wholeNumberThinking'))], maxPlaces)
   return decChoiceMade(b0, rng, rate, wrongs, n, kind.money ? moneyLabel : decLabel, kind.money ? 2 : 0)
 }
 
@@ -373,16 +401,9 @@ const proportionSymbolic: ItemTemplate = {
   make(rng, { choices }) {
     const { a, b, c, x } = proportionTerms(rng)
     const prompt = `Find the missing number: ${proportionText(a, b, c)}`
-    const base = { skillId: PROPORTION, format: 'symbolic' as const, prompt, speak: speakMissing(prompt) }
+    const base = { skillId: PROPORTION, format: 'symbolic' as const, prompt, speak: speakMissing(prompt), ratioPctOperands: { kind: 'proportion' as const, a: W(a), b: W(b), c: W(c) } }
     if (rng.next() < 0.5) return decTypedMade(base, x)
-    const wrongPair = decDiv(W(a * b), W(c), 6) // the wrong pair multiplied: a × b ÷ c
-    const wrongs = keep([
-      additiveProportion(W(a), W(b), W(c)),
-      invertedRatio(W(a), W(b), W(c)),
-      wrongPair ? { value: wrongPair, error: 'concept' } : null,
-      { value: decMul(x, W(10)), error: 'placeValue' },
-    ], 2)
-    return decChoiceMade(base, rng, x, wrongs, choices)
+    return decChoiceMade(base, rng, x, keep(proportionWrongs(W(a), W(b), W(c)), 2), choices)
   },
   solve: item => {
     const m = /([\d,]+) : ([\d,]+) = ([\d,]+) : \?/.exec(item.prompt)!

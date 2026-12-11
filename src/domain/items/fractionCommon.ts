@@ -55,7 +55,7 @@ export function buildFracChoices(rng: Rng, correct: Frac, wrongs: FracWrong[], n
 }
 
 /** A fraction multiple-choice item; spoken from the prompt unless speak is given. */
-export function fracChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual'>>, rng: Rng, correct: Frac, wrongs: FracWrong[], n: ChoiceCount): Made {
+export function fracChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'ratioPctOperands'>>, rng: Rng, correct: Frac, wrongs: FracWrong[], n: ChoiceCount): Made {
   const { speak, ...rest } = base
   return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: fracChoiceId(correct) }, choices: buildFracChoices(rng, correct, wrongs, n) }
 }

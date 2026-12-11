@@ -79,7 +79,7 @@ export function buildDecChoices(rng: Rng, correct: Dec, wrongs: DecWrong[], n: C
 
 /** A decimal multiple-choice item; spoken from the prompt unless speak is given. */
 export function decChoiceMade(
-  base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'decOperands'>>,
+  base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'decOperands' | 'ratioPctOperands'>>,
   rng: Rng, correct: Dec, wrongs: DecWrong[], n: ChoiceCount, label?: (x: Dec) => string, minPlaces?: number,
 ): Made {
   const { speak, ...rest } = base
@@ -87,7 +87,7 @@ export function decChoiceMade(
 }
 
 /** A typed-decimal item; spoken from the prompt unless speak is given. */
-export function decTypedMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'decOperands'>>, value: Dec): Made {
+export function decTypedMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'decOperands' | 'ratioPctOperands'>>, value: Dec): Made {
   const { speak, ...rest } = base
   const v = decNorm(value)
   return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'decimal', units: v.units, places: v.places } }

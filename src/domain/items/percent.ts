@@ -1,5 +1,5 @@
 import type { Rng } from '../rng'
-import type { Choice, Dec, ErrorType, Frac, Item } from '../types'
+import type { Choice, Dec, ErrorType, Frac, Item, PctAppKind, RatioPctOperands } from '../types'
 import { parseDecimal } from '../answers'
 import { gcd } from '../math'
 import { dec, decAdd, decCmp, decDiv, decEq, decLabel, decMul, decNorm, decShift, decSub, decToFrac, fracToDec } from '../decimals'
@@ -12,7 +12,7 @@ import { centsOf, moneyLabel } from './decimalBasics'
 import { formatNumber } from './distractors'
 import { choiceWithValue, coprimeNum, fracChoiceMade } from './fractionCommon'
 import type { FracWrong } from './fractionCommon'
-import { keep } from './ratios'
+import { keep, partWholeWrongs, proportionWrongs, rateWrongs } from './ratios'
 import type { Made } from './wholeOpsCommon'
 
 /**
@@ -54,14 +54,14 @@ export function partWholeSwapped(part: Dec, whole: Dec): DecWrong | null {
 const W = (n: number): Dec => dec(n, 0)
 const $c = (cents: number): Dec => dec(cents, 2)
 /** p% of x, exactly. */
-const pctOf = (p: Dec, x: Dec): Dec => decShift(decMul(p, x), -2)
+export const pctOf = (p: Dec, x: Dec): Dec => decShift(decMul(p, x), -2)
 /** "12.5%", "1,250%". */
 export const pctLabel = (x: Dec): string => `${decLabel(x)}%`
 
-type Base = Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual'>>
+export type Base = Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'speak' | 'visual' | 'ratioPctOperands'>>
 
 /** A typed percent answer (the percent number; spec §8.1). */
-function pctTyped(base: Base, v: Dec): Made {
+export function pctTyped(base: Base, v: Dec): Made {
   const { speak, ...rest } = base
   const n = decNorm(v)
   if (n.places > 2) throw new Error(`percent answer ${decShown(n)} has more than 2 places`)
@@ -69,24 +69,24 @@ function pctTyped(base: Base, v: Dec): Made {
 }
 
 /** A typed money answer; the value must be whole cents. */
-function moneyTyped(base: Base, v: Dec): Made {
+export function moneyTyped(base: Base, v: Dec): Made {
   const { speak, ...rest } = base
   if (placesOf(v) > 2) throw new Error(`money answer ${decShown(v)} is not whole cents`)
   return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'money', cents: centsOf(v) } }
 }
 
-const pctChoice = (base: Base, rng: Rng, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
+export const pctChoice = (base: Base, rng: Rng, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
   decChoiceMade(base, rng, v, keep(wrongs, 2), n, pctLabel)
-const moneyChoice = (base: Base, rng: Rng, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
+export const moneyChoice = (base: Base, rng: Rng, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
   decChoiceMade(base, rng, v, keep(wrongs, 2), n, moneyLabel, 2)
 /** Typed half the time, else choices. */
-const pctItem = (rng: Rng, base: Base, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
+export const pctItem = (rng: Rng, base: Base, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
   (rng.next() < 0.5 ? pctTyped(base, v) : pctChoice(base, rng, v, wrongs, n))
-const moneyItem = (rng: Rng, base: Base, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
+export const moneyItem = (rng: Rng, base: Base, v: Dec, wrongs: (DecWrong | null)[], n: ChoiceCount): Made =>
   (rng.next() < 0.5 ? moneyTyped(base, v) : moneyChoice(base, rng, v, wrongs, n))
 
 /** solve() answer worth v: the id of the choice worth v (labels "$12.30", "12.5%", "0.125"), or v as typed text. */
-function answerFor(item: Item, v: Dec): string {
+export function answerFor(item: Item, v: Dec): string {
   const a = item.answer
   if (a.kind === 'choice') {
     const c = item.choices!.find(x => { const p = parseDecimal(x.label.replace(/^\$/, ''), true); return p !== null && decEq(p, v) })
@@ -112,13 +112,12 @@ const meaningVisual: ItemTemplate = {
       const k = rng.int(1, 99)
       const base = { skillId: MEANING, format: 'visual' as const, prompt: 'The grid is split into 100 equal squares. What percent of the grid is shaded?', visual: { kind: 'grid100' as const, shaded: k } }
       // The unshaded part; the decimal 0.35 written with a % (0.35%); one place off (3.5%).
-      return pctItem(rng, base, W(k), [{ value: W(100 - k), error: 'concept' }, { value: dec(k, 2), error: 'placeValue' }, { value: dec(k, 1), error: 'placeValue' }], choices)
+      return pctItem(rng, { ...base, ratioPctOperands: { kind: 'shaded', parts: 100, shaded: k } }, W(k), shadedWrongs(100, k), choices)
     }
     const parts = rng.pick([2, 4, 5, 10]), shaded = rng.int(1, parts - 1)
     const p = W((100 * shaded) / parts)
     const base = { skillId: MEANING, format: 'visual' as const, prompt: 'The bar is split into equal parts. What percent of the bar is shaded?', visual: { kind: 'fractionBar' as const, parts, shaded } }
-    // The count of shaded parts read as the percent; the unshaded part; the decimal written with a % (0.75%).
-    return pctItem(rng, base, p, [{ value: W(shaded), error: 'concept' }, { value: decSub(W(100), p), error: 'concept' }, { value: decShift(p, -2), error: 'placeValue' }], choices)
+    return pctItem(rng, { ...base, ratioPctOperands: { kind: 'shaded', parts, shaded } }, p, shadedWrongs(parts, shaded), choices)
   },
   solve: item => {
     const v = item.visual
@@ -167,12 +166,12 @@ const meaningSymbolic: ItemTemplate = {
     if (kind === 'means') return whatItMeans(rng, choices)
     if (kind === 'benchmark') {
       const b = rng.pick(BENCHMARKS)
-      return pctChoice({ skillId: MEANING, format: 'symbolic', prompt: `Which percent means ${b.words} of an amount?` }, rng, W(b.pct), b.wrongs, choices)
+      return pctChoice({ skillId: MEANING, format: 'symbolic', prompt: `Which percent means ${b.words} of an amount?`, ratioPctOperands: { kind: 'benchmark', pct: b.pct } }, rng, W(b.pct), b.wrongs, choices)
     }
     const k = rng.int(1, 99)
-    const wrongs: DecWrong[] = [wr(k, 2, 'placeValue'), wr(k, 1, 'placeValue'), wr(100 - k, 0, 'concept')]
-    if (rng.next() < 0.5) return pctTyped({ skillId: MEANING, format: 'symbolic', prompt: `Write ${k} out of 100 as a percent.` }, W(k))
-    return pctChoice({ skillId: MEANING, format: 'symbolic', prompt: `Which percent is ${k} out of 100?` }, rng, W(k), wrongs, choices)
+    const ratioPctOperands = { kind: 'outOf100' as const, k }
+    if (rng.next() < 0.5) return pctTyped({ skillId: MEANING, format: 'symbolic', prompt: `Write ${k} out of 100 as a percent.`, ratioPctOperands }, W(k))
+    return pctChoice({ skillId: MEANING, format: 'symbolic', prompt: `Which percent is ${k} out of 100?`, ratioPctOperands }, rng, W(k), outOf100Wrongs(k), choices)
   },
   solve: item => {
     const p = item.prompt
@@ -214,40 +213,26 @@ const convertSymbolic: ItemTemplate = {
     if (kind === 'toDec') {
       const p = convertPercent(rng)
       const x = decShift(p, -2)
-      const base = { skillId: CONVERT, format: 'symbolic' as const, prompt: `Write ${pctLabel(p)} as a decimal.` }
+      const base = { skillId: CONVERT, format: 'symbolic' as const, prompt: `Write ${pctLabel(p)} as a decimal.`, ratioPctOperands: { kind: 'toDec' as const, p } }
       if (rng.next() < 0.5) return decTypedMade(base, x)
-      // 25% -> 2.5 or 0.025 (one place off), or 25 (the number left as it was: two places off).
-      return decChoiceMade(base, rng, x, keep([...pointMoved(x), { value: p, error: 'placeValue' }], 3), choices)
+      return decChoiceMade(base, rng, x, keep(pctToDecWrongs(p), 3), choices)
     }
     if (kind === 'toPct') {
       const q = convertPercent(rng)
       const x = decShift(q, -2)
-      // 0.25 -> 2.5% or 250% (one place off), or 0.25% (the decimal kept, with a % added).
-      return pctItem(rng, { skillId: CONVERT, format: 'symbolic', prompt: `Write ${decLabel(x)} as a percent.` }, q, [...pointMoved(q), { value: x, error: 'placeValue' }], choices)
+      return pctItem(rng, { skillId: CONVERT, format: 'symbolic', prompt: `Write ${decLabel(x)} as a percent.`, ratioPctOperands: { kind: 'toPct', p: q } }, q, decToPctWrongs(q), choices)
     }
     if (kind === 'toFrac') {
       const p = rng.pick(FRACTION_PERCENTS)
       const right = decToFrac(decShift(p, -2))
       const prompt = `Write ${pctLabel(p)} as a fraction.`
-      if (rng.next() < 0.5) return { skillId: CONVERT, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: right } }
-      // 40% -> 4 (over 10) or 1/25 (over 1,000): the point moved; 1/40: the percent as the bottom number.
-      const wrongs: FracWrong[] = [
-        { value: decToFrac(decShift(p, -1)), error: 'placeValue' },
-        { value: decToFrac(decShift(p, -3)), error: 'placeValue' },
-        ...(placesOf(p) === 0 ? [{ value: F(1, p.units), error: 'concept' as const }] : []),
-      ]
-      return fracChoiceMade({ skillId: CONVERT, format: 'symbolic', prompt }, rng, right, wrongs, choices)
+      const ratioPctOperands = { kind: 'toFrac' as const, p }
+      if (rng.next() < 0.5) return { skillId: CONVERT, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'fraction', value: right }, ratioPctOperands }
+      return fracChoiceMade({ skillId: CONVERT, format: 'symbolic', prompt, ratioPctOperands }, rng, right, pctToFracWrongs(p), choices)
     }
     const d = rng.pick([2, 4, 5, 10, 20, 25, 50, 8]), n = coprimeNum(rng, d)
     const q = decShift(fracToDec(F(n, d), 3)!, 2)
-    // 3/4 -> 34% (digits run together), 0.75% (the decimal with a %), 3% (the top as the percent), 7.5% or 750%.
-    const wrongs: DecWrong[] = [
-      { value: W(Number(`${n}${d}`)), error: 'wholeNumberThinking' },
-      { value: decShift(q, -2), error: 'placeValue' },
-      { value: W(n), error: 'concept' },
-      ...pointMoved(q),
-    ]
-    return pctItem(rng, { skillId: CONVERT, format: 'symbolic', prompt: `Write ${n}/${d} as a percent.` }, q, wrongs, choices)
+    return pctItem(rng, { skillId: CONVERT, format: 'symbolic', prompt: `Write ${n}/${d} as a percent.`, ratioPctOperands: { kind: 'fracToPct', num: n, den: d } }, q, fracToPctWrongs(n, d), choices)
   },
   solve: item => {
     const p = item.prompt
@@ -332,8 +317,9 @@ const ofVisual: ItemTemplate = {
       skillId: OF, format: 'visual',
       prompt: `The top bar shows percents. The bottom bar shows ${label}, split the same way. What is ${pctLabel(p)} of ${label}?`,
       visual: { kind: 'percentBar', parts, shaded, total, money },
+      ratioPctOperands: { kind: 'pctOf', p, whole: money ? $c(total * 100) : t },
     }
-    const wrongs = [percentAsAmount(p), addedPercent(t, p), ...pointMoved(right), { value: decSub(t, right), error: 'concept' as const }]
+    const wrongs = pctOfWrongs(p, t)
     if (money) return moneyItem(rng, base, right, wrongs, choices)
     return rng.next() < 0.5 ? decTypedMade(base, right) : decChoiceMade(base, rng, right, keep(wrongs, 2), choices)
   },
@@ -355,9 +341,8 @@ const ofSymbolic: ItemTemplate = {
       const whole = money ? $c(rng.int(4, 200) * 100) : W(rng.int(2, 40) * 5)
       const right = pctOf(p, whole)
       if (placesOf(right) > (money ? 2 : 0) || right.units === 0) continue // no calculator here: plain answers are whole
-      const base: Base = { skillId: OF, format: 'symbolic', prompt: `What is ${pctLabel(p)} of ${money ? moneyLabel(whole) : formatNumber(whole.units)}?` }
-      // The percent as the amount, the percent added, the point one place off, and no ÷ 100 at all.
-      const wrongs = [percentAsAmount(p), addedPercent(whole, p), ...pointMoved(right), { value: decShift(right, 2), error: 'placeValue' as const }]
+      const base: Base = { skillId: OF, format: 'symbolic', prompt: `What is ${pctLabel(p)} of ${money ? moneyLabel(whole) : formatNumber(whole.units)}?`, ratioPctOperands: { kind: 'pctOf', p, whole } }
+      const wrongs = pctOfWrongs(p, whole)
       if (money) return moneyItem(rng, base, right, wrongs, choices)
       return rng.next() < 0.5 ? decTypedMade(base, right) : decChoiceMade(base, rng, right, keep(wrongs, 2), choices)
     }
@@ -374,7 +359,7 @@ const FIND = 'pct-find'
 const FIND_PERCENTS: Dec[] = [5, 10, 20, 25, 40, 50, 75, 15, 30, 60, 80].map(W).concat([dec(125, 1)])
 
 /** A whole (dollars or a plain number) and a percent whose part ends (whole number, or whole cents). */
-function findCase(rng: Rng, money: boolean): { q: Dec; whole: Dec; part: Dec } {
+export function findCase(rng: Rng, money: boolean): { q: Dec; whole: Dec; part: Dec } {
   for (;;) {
     const q = rng.pick(FIND_PERCENTS)
     const whole = W(rng.int(1, 20) * rng.pick([10, 20, 25])) // round wholes: the skill has no calculator
@@ -389,16 +374,15 @@ const findSymbolic: ItemTemplate = {
     const money = rng.next() < 0.5
     const { q, whole, part } = findCase(rng, money)
     const show = (x: Dec): string => (money ? moneyLabel(x) : decLabel(x))
+    // Stored as written: money with its 2 places.
+    const sc = (x: Dec): Dec => (money ? $c(centsOf(x)) : x)
     if (rng.next() < 0.6) {
       const prompt = `What percent of ${show(whole)} is ${show(part)}?`
-      // Whole ÷ part; the decimal with a % (0.25%); the point one place off; the part read as the percent.
-      return pctItem(rng, { skillId: FIND, format: 'symbolic', prompt }, q,
-        [partWholeSwapped(part, whole), { value: decShift(q, -2), error: 'placeValue' }, ...pointMoved(q), percentAsAmount(part)], choices)
+      return pctItem(rng, { skillId: FIND, format: 'symbolic', prompt, ratioPctOperands: { kind: 'findPct', part: sc(part), whole: sc(whole) } }, q, findPctWrongs(part, whole), choices)
     }
     const [noun, what] = money ? ['a price', 'the price'] : ['a number', 'the number']
-    const base: Base = { skillId: FIND, format: 'symbolic', prompt: `If ${pctLabel(q)} of ${noun} is ${show(part)}, what is ${what}?` }
-    // The part taken as the whole (25% of 9), and the point one place off.
-    const wrongs = [{ value: pctOf(q, part), error: 'concept' as const }, ...pointMoved(whole)]
+    const base: Base = { skillId: FIND, format: 'symbolic', prompt: `If ${pctLabel(q)} of ${noun} is ${show(part)}, what is ${what}?`, ratioPctOperands: { kind: 'findWhole', p: q, part: sc(part) } }
+    const wrongs = findWholeWrongs(q, part)
     if (money) return moneyItem(rng, base, whole, wrongs, choices)
     return rng.next() < 0.5 ? decTypedMade(base, whole) : decChoiceMade(base, rng, whole, keep(wrongs, 2), choices)
   },
@@ -479,16 +463,16 @@ const findSpot: ItemTemplate = {
 // ---------- pct-applications ----------
 
 const APPS = 'pct-applications'
-type AppKind = 'discount' | 'tax' | 'tip' | 'interest'
+type AppKind = PctAppKind
 const APP_KINDS: AppKind[] = ['discount', 'tax', 'tip', 'interest']
-interface AppCase { kind: AppKind; rate: Dec; price: Dec; years: number; amount: Dec; total: Dec }
+export interface AppCase { kind: AppKind; rate: Dec; price: Dec; years: number; amount: Dec; total: Dec }
 
 /**
  * Realistic numbers (the calculator is on): discounts 10–50%, sales tax 5–9%, tips 15/18/20%, simple interest 2–8% on a
  * round amount for whole years. Prices end in .00, .25, .50 and so on, and only cases whose amount is whole cents are
  * kept, so nothing is rounded.
  */
-function appCase(rng: Rng, kind: AppKind, minYears = 1): AppCase {
+export function appCase(rng: Rng, kind: AppKind, minYears = 1): AppCase {
   for (;;) {
     let rate: Dec, price: Dec, years = 1
     switch (kind) {
@@ -509,8 +493,8 @@ function appCase(rng: Rng, kind: AppKind, minYears = 1): AppCase {
 }
 
 /** "an 18% tip", "an 8% tip", "a 15% tip": by how the number is read aloud. */
-const aOrAn = (x: Dec): string => (/^(8|11|18)(\D|$)|^8\d(\D|$)/.test(decShown(decNorm(x))) ? 'an' : 'a')
-const yearsText = (n: number): string => `${n} year${n === 1 ? '' : 's'}`
+export const aOrAn = (x: Dec): string => (/^(8|11|18)(\D|$)|^8\d(\D|$)/.test(decShown(decNorm(x))) ? 'an' : 'a')
+export const yearsText = (n: number): string => `${n} year${n === 1 ? '' : 's'}`
 
 function appPrompt(c: AppCase, total: boolean): string {
   const r = pctLabel(c.rate), p = moneyLabel(c.price)
@@ -529,27 +513,8 @@ const appsSymbolic: ItemTemplate = {
   make(rng, { choices }) {
     const c = appCase(rng, rng.pick(APP_KINDS))
     const askTotal = rng.next() < 0.5
-    const base: Base = { skillId: APPS, format: 'symbolic', prompt: appPrompt(c, askTotal) }
-    const oneYear = pctOf(c.rate, c.price)
-    const down = c.kind === 'discount'
-    const other = (x: Dec): Dec | null => (down ? decAdd(c.price, x) : decCmp(c.price, x) > 0 ? decSub(c.price, x) : null)
-    const ownWay = (x: Dec): Dec | null => (down ? (decCmp(c.price, x) > 0 ? decSub(c.price, x) : null) : decAdd(c.price, x))
-    const w = (v: Dec | null, error: ErrorType): DecWrong | null => (v ? { value: v, error } : null)
-    const wrongs: (DecWrong | null)[] = askTotal
-      ? [
-          w(c.amount, 'concept'), // only the discount, tax, tip or interest
-          w(other(c.amount), 'concept'), // added instead of taken off, or taken off instead of added
-          w(ownWay(c.rate), 'concept'), // the percent taken as dollars: $60 − $20
-          w(ownWay(decShift(c.amount, -1)), 'placeValue'), // the rate's point one place off: 2% for 20%
-          c.years > 1 ? w(decAdd(c.price, oneYear), 'concept') : null, // one year of interest only
-        ]
-      : [
-          percentAsAmount(c.rate), // $20.00 for 20%
-          ...pointMoved(c.amount),
-          c.years > 1 ? w(oneYear, 'concept') : null,
-          c.kind === 'interest' ? w(c.total, 'concept') : null,
-        ]
-    return moneyItem(rng, base, askTotal ? c.total : c.amount, wrongs, choices)
+    const base: Base = { skillId: APPS, format: 'symbolic', prompt: appPrompt(c, askTotal), ratioPctOperands: appOperands(c, askTotal) }
+    return moneyItem(rng, base, askTotal ? c.total : c.amount, appWrongs(c, askTotal), choices)
   },
   solve: item => {
     const p = item.prompt
@@ -650,7 +615,7 @@ const CONTEXTS: { name: string; base: (rng: Rng) => number }[] = [
 ]
 
 /** An amount (whole cents), a percent and a direction whose change is whole cents. */
-function changeCase(rng: Rng): { ctx: string; from: Dec; to: Dec; q: Dec; up: boolean; change: Dec } {
+export function changeCase(rng: Rng): { ctx: string; from: Dec; to: Dec; q: Dec; up: boolean; change: Dec } {
   for (;;) {
     const ctx = rng.pick(CONTEXTS)
     const from = $c(ctx.base(rng))
@@ -665,27 +630,13 @@ function changeCase(rng: Rng): { ctx: string; from: Dec; to: Dec; q: Dec; up: bo
 const changeSymbolic: ItemTemplate = {
   id: `${CHANGE}.symbolic`, skillId: CHANGE, format: 'symbolic',
   make(rng, { choices }) {
-    const { ctx, from, to, q, up, change } = changeCase(rng)
-    const w = (v: Dec | null, error: ErrorType): DecWrong | null => (v ? { value: v, error } : null)
+    const { ctx, from, to, q, up } = changeCase(rng)
     if (rng.next() < 0.7) {
       const prompt = `${ctx} goes from ${moneyLabel(from)} to ${moneyLabel(to)}. What is the percent ${up ? 'increase' : 'decrease'}?`
-      return pctItem(rng, { skillId: CHANGE, format: 'symbolic', prompt }, q, [
-        wrongBase(from, to),
-        w(change, 'concept'), // the dollar change read as the percent
-        w(decDiv(decShift(to, 2), from, 2), 'concept'), // new ÷ old: 125% for a 25% increase
-        ...pointMoved(q),
-        w(decShift(q, -2), 'placeValue'), // the decimal 0.25 with a %
-      ], choices)
+      return pctItem(rng, { skillId: CHANGE, format: 'symbolic', prompt, ratioPctOperands: { kind: 'changePct', from, to } }, q, changePctWrongs(from, to), choices)
     }
     const prompt = `${ctx} is ${moneyLabel(from)}. It goes ${up ? 'up' : 'down'} ${pctLabel(q)}. What is the new amount?`
-    const sign = (x: Dec): Dec | null => (up ? decAdd(from, x) : decCmp(from, x) > 0 ? decSub(from, x) : null)
-    const otherWay = (x: Dec): Dec | null => (up ? (decCmp(from, x) > 0 ? decSub(from, x) : null) : decAdd(from, x))
-    return moneyItem(rng, { skillId: CHANGE, format: 'symbolic', prompt }, to, [
-      w(change, 'concept'), // only the change
-      w(otherWay(change), 'concept'), // the wrong direction
-      w(sign(q), 'concept'), // the percent taken as dollars
-      w(sign(decShift(change, -1)), 'placeValue'), // the point one place off in the rate
-    ], choices)
+    return moneyItem(rng, { skillId: CHANGE, format: 'symbolic', prompt, ratioPctOperands: { kind: 'changeNew', from, p: q, up } }, to, changeNewWrongs(from, q, up), choices)
   },
   solve: item => {
     const p = item.prompt
@@ -751,6 +702,171 @@ const changeSpot: ItemTemplate = {
     if (!decEq(first(m4[1]), x) || !decEq(first(m4[2]), decMul(x, W(100)))) return 'line4'
     throw new Error('no mistake found')
   },
+}
+
+// ---------- each item family's tagged wrongs, shared with the typed-answer classifier (spec §10) ----------
+// A template offers these as its wrong choices; classifyError matches a typed answer against the same list (from the
+// item's ratioPctOperands), first tag first, so a typed wrong answer gets the tag of the matching choice.
+
+const w = (v: Dec | null, error: ErrorType): DecWrong | null => (v ? { value: v, error } : null)
+const real = (ws: (DecWrong | null)[]): DecWrong[] => ws.filter((x): x is DecWrong => !!x)
+
+/**
+ * The percent shaded in a picture. A 100-grid: the unshaded part, and the decimal written with a % (0.35%) or one
+ * place off (3.5%). A bar of a few parts: the count of shaded parts read as the percent, the unshaded part, and the
+ * decimal written with a % (0.75%).
+ */
+export function shadedWrongs(parts: number, shaded: number): DecWrong[] {
+  if (parts === 100) return [{ value: W(100 - shaded), error: 'concept' }, wr(shaded, 2, 'placeValue'), wr(shaded, 1, 'placeValue')]
+  const p = decDiv(W(100 * shaded), W(parts), 2)
+  if (!p) return []
+  return [{ value: W(shaded), error: 'concept' }, { value: decSub(W(100), p), error: 'concept' }, { value: decShift(p, -2), error: 'placeValue' }]
+}
+
+/** k out of 100 as a percent: the decimal with a % (0.35%), one place off (3.5%), and the rest of the 100. */
+export const outOf100Wrongs = (k: number): DecWrong[] => [wr(k, 2, 'placeValue'), wr(k, 1, 'placeValue'), wr(100 - k, 0, 'concept')]
+
+/** The usual slips for an everyday amount (half: 2%, 5%, 0.5%). */
+export const benchmarkWrongs = (pct: number): DecWrong[] => BENCHMARKS.find(b => b.pct === pct)?.wrongs ?? []
+
+/** p% as a decimal: one place off (25% -> 2.5 or 0.025), or the number left as it was (25: two places off). */
+export const pctToDecWrongs = (p: Dec): DecWrong[] => [...pointMoved(decShift(p, -2)), { value: p, error: 'placeValue' }]
+
+/** A decimal as the percent q: one place off (0.25 -> 2.5% or 250%), or the decimal kept with a % (0.25%). */
+export const decToPctWrongs = (q: Dec): DecWrong[] => [...pointMoved(q), { value: decShift(q, -2), error: 'placeValue' }]
+
+/** p% as a fraction: over 10 or over 1,000 (the point moved), and 1/40 for 40% (the percent as the bottom number). */
+export const pctToFracWrongs = (p: Dec): FracWrong[] => [
+  { value: decToFrac(decShift(p, -1)), error: 'placeValue' },
+  { value: decToFrac(decShift(p, -3)), error: 'placeValue' },
+  ...(placesOf(p) === 0 ? [{ value: F(1, p.units), error: 'concept' as const }] : []),
+]
+
+/** n/d as a percent: 3/4 -> 34% (digits run together), 0.75% (the decimal with a %), 3% (the top), 7.5% or 750%. */
+export function fracToPctWrongs(n: number, d: number): DecWrong[] {
+  const q = decDiv(W(100 * n), W(d), 6)
+  if (!q) return []
+  return [
+    { value: W(Number(`${n}${d}`)), error: 'wholeNumberThinking' },
+    { value: decShift(q, -2), error: 'placeValue' },
+    { value: W(n), error: 'concept' },
+    ...pointMoved(q),
+  ]
+}
+
+/** p% of whole: the percent as the amount, the percent added, the point one place off, the rest of the whole, no ÷ 100. */
+export function pctOfWrongs(p: Dec, whole: Dec): DecWrong[] {
+  const right = pctOf(p, whole)
+  return real([
+    percentAsAmount(p), addedPercent(whole, p), ...pointMoved(right),
+    w(decCmp(whole, right) > 0 ? decSub(whole, right) : null, 'concept'),
+    { value: decShift(right, 2), error: 'placeValue' },
+  ])
+}
+
+/** What percent of whole is part: whole ÷ part, the decimal with a % (0.25%), one place off, the part as the percent. */
+export function findPctWrongs(part: Dec, whole: Dec): DecWrong[] {
+  const q = decDiv(decShift(part, 2), whole, 6)
+  if (!q) return []
+  return real([partWholeSwapped(part, whole), { value: decShift(q, -2), error: 'placeValue' }, ...pointMoved(q), percentAsAmount(part)])
+}
+
+/** p% of a number is part: the part taken as the whole (p% of the part), and the point one place off. */
+export function findWholeWrongs(p: Dec, part: Dec): DecWrong[] {
+  if (decNorm(p).units === 0) return []
+  const whole = decDiv(decShift(part, 2), p, 6)
+  return whole ? [{ value: pctOf(p, part), error: 'concept' }, ...pointMoved(whole)] : []
+}
+
+/** The case behind a pct-applications item, worked out again from its numbers. */
+export function appCaseOf(kind: AppKind, rate: Dec, price: Dec, years: number): AppCase {
+  const amount = decMul(pctOf(rate, price), W(years))
+  return { kind, rate, price, years, amount, total: kind === 'discount' ? decSub(price, amount) : decAdd(price, amount) }
+}
+
+export const appOperands = (c: AppCase, total: boolean): RatioPctOperands =>
+  ({ kind: 'apply', app: c.kind, rate: c.rate, price: c.price, years: c.years, total })
+
+/**
+ * A discount, tax, tip or interest. Asked the total: only the amount, the other way (added for taken off), the percent
+ * as dollars, the rate's point one place off, one year of interest only. Asked the amount: the percent as dollars, the
+ * point one place off, one year of interest only, the total paid back.
+ */
+export function appWrongs(c: AppCase, askTotal: boolean): DecWrong[] {
+  const oneYear = pctOf(c.rate, c.price)
+  const down = c.kind === 'discount'
+  const other = (x: Dec): Dec | null => (down ? decAdd(c.price, x) : decCmp(c.price, x) > 0 ? decSub(c.price, x) : null)
+  const ownWay = (x: Dec): Dec | null => (down ? (decCmp(c.price, x) > 0 ? decSub(c.price, x) : null) : decAdd(c.price, x))
+  return real(askTotal
+    ? [
+        w(c.amount, 'concept'), // only the discount, tax, tip or interest
+        w(other(c.amount), 'concept'), // added instead of taken off, or taken off instead of added
+        w(ownWay(c.rate), 'concept'), // the percent taken as dollars: $60 − $20
+        w(ownWay(decShift(c.amount, -1)), 'placeValue'), // the rate's point one place off: 2% for 20%
+        c.years > 1 ? w(decAdd(c.price, oneYear), 'concept') : null, // one year of interest only
+      ]
+    : [
+        percentAsAmount(c.rate), // $20.00 for 20%
+        ...pointMoved(c.amount),
+        c.years > 1 ? w(oneYear, 'concept') : null,
+        c.kind === 'interest' ? w(c.total, 'concept') : null,
+      ])
+}
+
+/**
+ * The percent change from one amount to another: the new amount as the base, the dollar change read as the percent,
+ * new ÷ old (125% for a 25% increase), one place off, and the decimal with a % (0.25%).
+ */
+export function changePctWrongs(from: Dec, to: Dec): DecWrong[] {
+  const change = decCmp(to, from) >= 0 ? decSub(to, from) : decSub(from, to)
+  const q = decNorm(from).units === 0 ? null : decDiv(decShift(change, 2), from, 6)
+  if (!q) return []
+  return real([
+    wrongBase(from, to),
+    w(change, 'concept'),
+    w(decDiv(decShift(to, 2), from, 2), 'concept'),
+    ...pointMoved(q),
+    w(decShift(q, -2), 'placeValue'),
+  ])
+}
+
+/** An amount after it goes up or down p%: only the change, the wrong direction, the percent as dollars, one place off. */
+export function changeNewWrongs(from: Dec, p: Dec, up: boolean): DecWrong[] {
+  const change = pctOf(p, from)
+  const sign = (x: Dec): Dec | null => (up ? decAdd(from, x) : decCmp(from, x) > 0 ? decSub(from, x) : null)
+  const otherWay = (x: Dec): Dec | null => (up ? (decCmp(from, x) > 0 ? decSub(from, x) : null) : decAdd(from, x))
+  return real([w(change, 'concept'), w(otherWay(change), 'concept'), w(sign(p), 'concept'), w(sign(decShift(change, -1)), 'placeValue')])
+}
+
+/**
+ * The tagged wrong decimal, percent or money values for a ratio or percent item, in the order its template offers
+ * them (spec §10). Used by classifyError; fraction answers use ratioPctFracWrongs.
+ */
+export function ratioPctWrongs(ops: RatioPctOperands): DecWrong[] {
+  switch (ops.kind) {
+    case 'proportion': return proportionWrongs(ops.a, ops.b, ops.c)
+    case 'rate': return rateWrongs(ops.total, ops.amount)
+    case 'shaded': return shadedWrongs(ops.parts, ops.shaded)
+    case 'outOf100': return outOf100Wrongs(ops.k)
+    case 'benchmark': return benchmarkWrongs(ops.pct)
+    case 'toDec': return pctToDecWrongs(ops.p)
+    case 'toPct': return decToPctWrongs(ops.p)
+    case 'fracToPct': return fracToPctWrongs(ops.num, ops.den)
+    case 'pctOf': return pctOfWrongs(ops.p, ops.whole)
+    case 'findPct': return findPctWrongs(ops.part, ops.whole)
+    case 'findWhole': return findWholeWrongs(ops.p, ops.part)
+    case 'apply': return appWrongs(appCaseOf(ops.app, ops.rate, ops.price, ops.years), ops.total)
+    case 'changePct': return changePctWrongs(ops.from, ops.to)
+    case 'changeNew': return changeNewWrongs(ops.from, ops.p, ops.up)
+    case 'partWhole': case 'toFrac': return []
+  }
+}
+
+/** The tagged wrong fractions for a ratio or percent item with a fraction answer. */
+export function ratioPctFracWrongs(ops: RatioPctOperands): FracWrong[] {
+  if (ops.kind === 'partWhole') return partWholeWrongs(ops.part, ops.other)
+  if (ops.kind === 'toFrac') return pctToFracWrongs(ops.p)
+  return []
 }
 
 /** pct-meaning, pct-convert, pct-of-number, pct-find, pct-applications and pct-change (non-word formats). */

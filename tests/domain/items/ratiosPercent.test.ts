@@ -416,7 +416,8 @@ describe('pct-convert', () => {
 })
 
 describe('pct-of-number', () => {
-  const items = itemsOf('pct-of-number', 500)
+  // Non-word templates (Task 10); the word stories are checked in wordProblems.test.ts.
+  const items = itemsOf('pct-of-number', 500).filter(i => i.format !== 'word')
   test('the picture is a percent bar, and its shaded part is the answer', () => {
     const vis = items.filter(i => i.format === 'visual')
     expect(vis.length).toBeGreaterThan(0)
@@ -492,8 +493,9 @@ const appKind = (i: Item): string | undefined =>
   (/discount|sale price|off/i.test(i.prompt) ? 'discount' : /tax/i.test(i.prompt) ? 'tax' : /tip/i.test(i.prompt) ? 'tip' : /interest/i.test(i.prompt) ? 'interest' : undefined)
 
 describe('pct-applications', () => {
-  test('each of discount, tax, tip and interest appears within 300 seeds of every template', () => {
-    for (const t of templatesFor('pct-applications')) {
+  test('each of discount, tax, tip and interest appears within 300 seeds of every non-word template', () => {
+    // A word story is one context by design (a tip, a loan); wordProblems.test.ts checks those.
+    for (const t of templatesFor('pct-applications').filter(x => x.format !== 'word')) {
       const kinds = new Set(Array.from({ length: 300 }, (_, k) => appKind(build(t, k + 1))))
       expect([t.id, [...kinds].sort()]).toEqual([t.id, ['discount', 'interest', 'tax', 'tip']])
     }
@@ -525,8 +527,9 @@ describe('pct-applications', () => {
 })
 
 describe('pct-change', () => {
-  test('increase and decrease both appear in every template; percents are whole or end in .5', () => {
-    for (const t of templatesFor('pct-change')) {
+  test('increase and decrease both appear in every non-word template; percents are whole or end in .5', () => {
+    // A word story is one direction by design (a raise goes up); its percents are checked below for every template.
+    for (const t of templatesFor('pct-change').filter(x => x.format !== 'word')) {
       const items = Array.from({ length: 300 }, (_, k) => build(t, k + 1))
       expect(items.some(i => /increase|goes up|raise/.test(i.prompt)), t.id).toBe(true)
       expect(items.some(i => /decrease|goes down|cut/.test(i.prompt)), t.id).toBe(true)
