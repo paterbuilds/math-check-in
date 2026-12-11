@@ -453,6 +453,25 @@ describe('checkpoint sample review regressions (Negatives)', () => {
     expect(new Set(items.map(i => i.templateId))).toEqual(new Set(['neg-mul-div.story.temperature', 'neg-mul-div.story.diver', 'neg-mul-div.story.fees']))
   })
 
+  test('cancelled fees can be read only one way: no "taken away"; the fees were already charged; only +$ is right', () => {
+    for (const n of [2, 3, 4] as const) {
+      for (const i of at('neg-mul-div.story.fees', n)) {
+        expect(i.prompt, i.prompt).not.toMatch(/taken away/)
+        if (/cancelled/.test(i.prompt)) {
+          expect(i.prompt, i.prompt).toMatch(/charged you .* Then the bank cancelled .* gave the money back\. How does cancelling the fees change your balance\?$/)
+          expect(isNeg(valueOf(i)), i.prompt).toBe(false)
+        }
+      }
+    }
+  })
+
+  test('mul-div stories: a "how many" answer is at least 3; a monthly fee is at least $5', () => {
+    for (const i of itemsOf('neg-mul-div', 300, 'word')) {
+      if (/How many/.test(i.prompt)) expect(valueOf(i).d.units, i.prompt).toBeGreaterThanOrEqual(3)
+      if (/each month\?$/.test(i.prompt)) expect(decNorm(valueOf(i).d).units, i.prompt).toBeGreaterThanOrEqual(5)
+    }
+  })
+
   test('whole-dollar money choices are a dollar apart, not a cent ($27.00, never $27.99)', () => {
     for (const i of at('neg-mul-div.story.fees', 4)) for (const c of i.choices ?? []) expect(c.label, i.prompt).toMatch(/\.00$/)
   })

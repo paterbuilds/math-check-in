@@ -373,8 +373,9 @@ const signed = (n: number, unit: string): string => `${sLabel(sInt(n))} ${unit}`
 
 /** Temperatures changing at a steady rate: at most 5 degrees an hour for at most 8 hours. */
 const mdTemperature = story(MD, 'temperature', (rng, { choices }) => {
-  const k = rng.int(2, 5), n = rng.int(2, 8)
   const shape = rng.pick<MdShape>(['times', 'share', 'howMany'])
+  // A "how many hours" answer is at least 3, so it is not a one-step guess.
+  const k = rng.int(2, 5), n = rng.int(shape === 'howMany' ? 3 : 2, 8)
   if (shape === 'times') {
     const prompt = `The temperature changed by ${signed(-k, 'degrees')} every hour for ${n} hours. What was the total change in temperature, in degrees?`
     return signedOpMade(rng, base(MD, prompt), sInt(-k), '×', sInt(n), choices)
@@ -396,8 +397,9 @@ const mdTemperature = story(MD, 'temperature', (rng, { choices }) => {
 
 /** A diver's elevation changing at a steady rate: 2–10 feet a minute for 2–12 minutes. */
 const mdDiver = story(MD, 'diver', (rng, { choices }) => {
-  const k = rng.int(2, 10), n = rng.int(2, 12)
   const shape = rng.pick<MdShape>(['times', 'share', 'howMany'])
+  // A "how many minutes" answer is at least 3.
+  const k = rng.int(2, 10), n = rng.int(shape === 'howMany' ? 3 : 2, 12)
   if (shape === 'times') {
     const prompt = `A diver's elevation changes by ${signed(-k, 'feet')} every minute. What is the total change in her elevation after ${n} minutes, in feet?`
     return signedOpMade(rng, base(MD, prompt), sInt(-k), '×', sInt(n), choices)
@@ -418,19 +420,21 @@ const mdDiver = story(MD, 'diver', (rng, { choices }) => {
 })
 
 /**
- * Owing: late fees of −$k on a bank statement. Charged (n × −k, a negative change), cancelled by the bank (−n × −k, a
- * positive change: taking away a debt), or a total of fees shared over n months (−T ÷ n). Whole dollars; money answers.
+ * Owing: late fees of −$k on a bank statement. Charged (n × −k, a negative change), already charged and then cancelled by
+ * the bank, which gives the money back (−n × −k, a positive change: taking away a debt), or a total of fees shared over
+ * m months (−T ÷ m, a fee of at least $5 a month). Whole dollars; money answers. The cancelled story says the fees were
+ * charged and the money comes back, so only the positive change is defensible (not −$16 for "taken away", not $0 net).
  */
 const mdFees = story(MD, 'fees', (rng, { choices }) => {
-  const k = rng.int(2, 12), n = rng.int(2, 6)
-  const fee = sMoneyLabel(cash(-k * 100))
   const shape = rng.pick(['charged', 'cancelled', 'share'] as const)
+  const k = rng.int(shape === 'share' ? 5 : 2, 12), n = rng.int(2, 6)
+  const fee = sMoneyLabel(cash(-k * 100))
   if (shape === 'charged') {
     const prompt = `Your bank statement shows ${n} late fees of ${fee} each. What is the total change in your balance from these fees?`
     return signedOpMade(rng, base(MD, prompt), sInt(n), '×', sInt(-k), choices, 'money')
   }
   if (shape === 'cancelled') {
-    const prompt = `Your bank statement shows ${n} late fees of ${fee} each. The bank cancels ${n === 2 ? 'both' : `all ${n}`} fees. What is the change in your balance when the fees are taken away?`
+    const prompt = `Your bank charged you ${n} late fees of ${fee} each. Then the bank cancelled ${n === 2 ? 'both' : `all ${n}`} fees and gave the money back. How does cancelling the fees change your balance?`
     return signedOpMade(rng, base(MD, prompt), sInt(-n), '×', sInt(-k), choices, 'money')
   }
   const m = rng.int(2, 12)
@@ -440,7 +444,7 @@ const mdFees = story(MD, 'fees', (rng, { choices }) => {
   const MONEY = String.raw`(−\$[\d,]+\.\d{2})`
   // "−$8.00" as the whole number −8, as the operands are written.
   const whole = (text: string): SDec => sInt(-Number(text.replace(/[−$,]/g, '')))
-  let m = new RegExp(`shows (\\d+) late fees of ${MONEY} each\\. The bank cancels`).exec(item.prompt)
+  let m = new RegExp(`charged you (\\d+) late fees of ${MONEY} each\\. Then the bank cancelled`).exec(item.prompt)
   if (m) return solveOp(item, sInt(-Number(m[1])), '×', whole(m[2]))
   m = new RegExp(`shows (\\d+) late fees of ${MONEY} each\\.`).exec(item.prompt)
   if (m) return solveOp(item, sInt(Number(m[1])), '×', whole(m[2]))
