@@ -29,7 +29,7 @@ test.each([
 })
 
 test.each([
-  ['3/4 cup', 'three fourths cup'],
+  ['3/4 cup', 'three fourths of a cup'],
   ['$5.50', 'five dollars and fifty cents'],
   ['$5.00', 'five dollars'],
   ['$0.75', 'seventy-five cents'],
@@ -78,7 +78,7 @@ test.each([
 test.each([
   ['$3.49', 'three dollars and forty-nine cents'],
   ['7:45', 'seven forty-five'],
-  ['3/4 cup', 'three fourths cup'],
+  ['3/4 cup', 'three fourths of a cup'],
   ['The bus leaves at 7:45.', 'The bus leaves at seven forty-five.'],
   ['Which is greater: 3/5 or 3/8?', 'Which is greater: three fifths or three eighths?'],
 ])('money, clock and fraction readings are unchanged: "%s"', (text, words) => {
@@ -93,4 +93,19 @@ test('a comma right after a number is kept, so the pause is read', () => {
   expect(speakText('1 is less than 5, so round down.')).toBe('one is less than five, so round down.')
   expect(speakText('Packs of 12, 15 and 18')).toBe('Packs of twelve, fifteen and eighteen')
   expect(speakText('It costs 1,250 dollars')).toBe('It costs one thousand two hundred fifty dollars')
+})
+
+test.each([
+  ['A bolt is 1/4 inch long.', 'A bolt is one fourth of an inch long.'],
+  ['A block of cheese weighs 7/8 pound.', 'A block of cheese weighs seven eighths of a pound.'],
+  ['A recipe uses 1/2 cup of sugar.', 'A recipe uses one half of a cup of sugar.'],
+  ['A pipe is 2/8 foot long.', 'A pipe is two eighths of a foot long.'],
+  ['You worked 1/2 hour.', 'You worked one half of an hour.'],
+  // mixed numbers and plural units read as before
+  ['You worked 2 3/5 hours.', 'You worked two and three fifths hours.'],
+  ['A recipe calls for 8/5 cups of broth.', 'A recipe calls for eight fifths cups of broth.'],
+  // a fraction not followed by a unit is unchanged
+  ['What is 3/4 of 12?', 'What is three fourths of twelve?'],
+])('a simple fraction of a singular unit is read "of a": %s', (text, spoken) => {
+  expect(speakMath(text)).toBe(spoken)
 })

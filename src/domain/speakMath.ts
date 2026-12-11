@@ -39,7 +39,10 @@ function speakClock(h: number, m: number): string {
   return `${toWords(h)} ${m < 10 ? 'oh ' : ''}${toWords(m)}`
 }
 
-const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+/** Singular units a simple fraction can measure: "3/4 pound" reads "three fourths of a pound". */
+const SINGLE_UNITS = new Set(['pound', 'inch', 'cup', 'hour', 'gallon', 'foot', 'yard', 'mile', 'ounce', 'pint', 'quart', 'teaspoon', 'tablespoon', 'liter', 'meter'])
+
+const DIGIT_WORDS =['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 /**
  * Text as it should be read aloud: "$5.50" -> "five dollars and fifty cents", "2:05" -> "two oh five",
@@ -52,8 +55,13 @@ export function speakMath(text: string): string {
   return speakText(text
     .replace(/\$(\d[\d,]*)\.(\d{2})\b/g, (_m, d: string, c: string) => speakMoney(Number(d.replace(/,/g, '')), Number(c)))
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (_m, h: string, mm: string) => speakClock(Number(h), Number(mm)))
-    .replace(/\b(?:(\d+) )?(\d+)\/(\d+)\b/g, (m, w: string | undefined, n: string, d: string) =>
-      (Number(d) === 0 ? m : speakFrac({ whole: w === undefined ? 0 : Number(w), num: Number(n), den: Number(d) })))
+    .replace(/\b(?:(\d+) )?(\d+)\/(\d+)\b(?=(?: ([a-z]+)\b)?)/g, (m, w: string | undefined, n: string, d: string, next: string | undefined) => {
+      if (Number(d) === 0) return m
+      const spoken = speakFrac({ whole: w === undefined ? 0 : Number(w), num: Number(n), den: Number(d) })
+      // "3/4 pound" is "three fourths of a pound"; mixed numbers ("2 3/5 hours") and plural units read as written.
+      const ofA = w === undefined && Number(n) < Number(d) && next !== undefined && SINGLE_UNITS.has(next)
+      return ofA ? `${spoken} of ${/^[aeiou]|^hour/.test(next!) ? 'an' : 'a'}` : spoken
+    })
     .replace(/(\d) +: +(?=\d)/g, '$1 to ')
     .replace(/(\d)%/g, '$1 percent')
     // The whole part stays digits for speakText; the digits after the point are read one by one.

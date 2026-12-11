@@ -396,8 +396,8 @@ describe('read-aloud: a fraction of a unit is spoken "of a" (three fourths of a 
   const FRACTION = '(?:half|halves|thirds?|fourths?|fifths?|sixths?|eighths?|tenths?|twelfths?|hundredths?|sixteenths?)'
   const UNIT = '(?:pound|inch|cup|hour|gallon|foot|yard|mile|ounce|pint|quart)'
   const bare = new RegExp(`\\b${FRACTION} ${UNIT}\\b`, 'i')
-  const stage3 = SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').flatMap(s => templatesFor(s.id))
-  test.each(stage3.map(t => [t.id, t] as const))('%s', (_id, t) => {
+  const all = SKILLS.flatMap(s => templatesFor(s.id))
+  test.each(all.map(t => [t.id, t] as const))('%s', (_id, t) => {
     for (let seed = 1; seed <= 200; seed++) {
       const item = build(t, seed)
       expect(item.speak, `${t.id} seed=${seed}`).not.toMatch(bare)
