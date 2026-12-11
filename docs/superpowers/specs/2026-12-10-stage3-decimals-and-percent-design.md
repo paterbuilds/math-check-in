@@ -1,7 +1,7 @@
 # Stage 3 — Decimals, Ratios and Percent — Design
 
 Date: 2026-12-10
-Status: in progress
+Status: built
 Superseded parts: see docs/superpowers/current-design.md
 Parent designs: `docs/superpowers/specs/2026-12-08-ged-math-diagnostic-design.md` (whole app) and `docs/superpowers/specs/2026-12-09-stage2-fractions-and-measurement-design.md` (Stage 2). Everything there still holds unless changed here. Stage 1 rulings (`docs/superpowers/handoff/sdd-ledger.md`, plus rulings cited in code comments up to R31) and Stage 2 rulings R1–R21 (`docs/superpowers/handoff/stage2-sdd-ledger.md`, copied into the repo on this branch from the Stage 2 session's notes) still bind. When this design cites R8–R21, it means the Stage 2 numbers.
 

@@ -99,3 +99,36 @@ Task 8: minor (deferred → Task 12, before calculator goes live): calculator ch
 Task 8: minor (deferred): grid100 inner grid lines ~2.8:1 inside shaded cells in high contrast (thicker stroke or lower opacity); Clear key label lacks "Calculator" prefix; negative shows ASCII "-"
 Task 8: complete (commits 4c06771..48607b3, review clean)
 CHECKPOINT (Decimals) started.
+CHECKPOINT (Decimals) verify at 71b0cf0: vitest 1495 passed / 2 skipped (prev checkpoint 1338 / 2 on master); typecheck OK; build + build:single OK; playwright 8 passed (incl. offline, single-file). Sample review 71b0cf0 (666 items, 5 fixed). Manual preview: grid100 (two grids, 1.53) and decimalLine (9.8–9.9, arrow 9.81, inner ticks unlabelled) render right in normal and high contrast; Decimals badge readable. Built-in pane cannot register service workers (pane limit; Playwright offline passes). Stage 2 fixture import covered by tests/storage/exportImport.test.ts, not re-checked by hand in the built app (pane has no file upload). Awaiting user yes/no on deploy — would put live ahead of master.
+Checkpoint: user said "Yes, deploy". Deployed 71b0cf0 (branch plan/stage3-decimals-and-percent, NOT merged to master) to math-check-in.netlify.app via netlify deploy --prod --no-build --dir dist (deploy 6b1b500824a752d8694a1191); live index asset matches local build (index-BJEosAR9.js); sw.js, registerSW.js, manifest.webmanifest no-cache. Master at d095a96 — live is ahead of master.
+Task 9: BASE 71b0cf0; implementer dispatched (Opus)
+Carry to Task 11: typed proportion/ratio-table answers have no operands → additive/inverted typed answers classify unknown; Task 11 adds a proportion branch (e.g. optional ratioOperands on Item).
+TEMP (Task 9→10): engine.test ALL_UNITS excludes pct- skills — remove in Task 10.
+Task 9: review approved (spec ✅); fix round 1 dispatched for 2 minors (ratio-table realism, exact table answers)
+Task 9: minor (deferred → Task 12): ratioTable aria-label must voice the table without the answer (R19); wrong-way unit rate shown as money is a fair concept trap — teacher sample check
+Task 9: fix round 1/5 (2 addressed, 0 open — controller-checked diff; commits f353b0f..22536af)
+Task 9: complete (commits 71b0cf0..22536af)
+Task 10: BASE 22536af; implementer dispatched (Opus)
+Ruling S11: spot-checks are not subject to cross-strand gating — they re-verify an already-assumed skill and are queued at sweep time; gating tests exclude spot-check items (as S5) — navigation unchanged — cost: a queued spot-check may run after its prerequisite reopens; harmless (evidence only).
+Task 10: knows-everything 185 (bound 220); 20 seeds notYet 11/956 (1.15%), none on one miss; TEMP ALL_UNITS removed.
+Carry to Task 11: percent items have no operands → typed-answer percent branch needed. Carry to Task 12: plain percentBar totals have no unit — teacher check.
+Task 10: review spec ✅; fix round 1 dispatched (1 Important: whatItMeans 10% "1 out of every 10" correct choice graded wrong; 4 minors)
+Task 10: fix round 1/5 (5 addressed, 0 open — controller-checked; commits bdddd88..415f57b)
+Task 10: complete (commits 22536af..415f57b)
+Task 11: BASE 415f57b; implementer dispatched (Opus)
+Ruling S12: Task 10 coverage checks (each of discount/tax/tip/interest; increase and decrease) apply to the non-word templates; word stories are one context each and are covered by the word-problem suite — the coverage intent (every case is asked) still holds per format — cost: none.
+Task 11: Item gains optional ratioPctOperands (additive; old items fall back). Knows-everything 185; notYet 9/959 (0.94%).
+Task 11: review approved (spec ✅); fix round 1 dispatched for 5 student-facing minors (story choices, unit-rate divisors)
+Task 11: fix round 1/5 (5 addressed, 0 open; commits 6ee36f3..55b8bce)
+Task 11: minor (deferred): unit-rate items may fill with near-miss unknown choices ($17.99/$18.01) — existing filler pattern; teacher check
+Task 11: complete (commits 415f57b..55b8bce)
+Task 12: BASE 55b8bce; implementer dispatched (Opus)
+Task 12 controller preview (built app, 26c040f): ratio table (rice 2:3, blank 10; blank sr-only "blank") right; Ratios and percent badge 4.80:1; percent bar 50% of 194 no answer shown; calculator on pct-applications, 17 keys all "Calculator …", 100÷3×3=100, 132.25×1.08=142.83.
+Task 12: review approved (spec ✅); minors deferred: RatioTable has no accessible name; percent-bar labels small on narrow screens; "$0" vs "$150.00" style; calcShown replaces first "-" only
+Task 12: complete (commits 55b8bce..26c040f)
+FINAL REVIEW: dispatched over 31c4914..26c040f (Opus)
+FINAL REVIEW: Ready to merge: Yes (0 critical, 0 important). Fix wave dispatched: pct-meaning deferred behind waiting entry closure; moneyLabel to decimals.ts; "of a pound"; RatioTable accessible name; blank line.
+FINAL FIX WAVE: 39ac184 — knows-everything 181 (was 185); pct-meaning assumed (0 diagnostic Qs, was 4); notYet 8/939 (0.85%); 1743 passed / 2 skipped; typecheck, builds, playwright 9 OK. Leftover controller vite preview (PID 10316, from btpx7vuf7) stopped by controller. Follow-up: Stage 2 fraction/measurement stories still say "three fourths yard/gallon/inch".
+FINAL FIX WAVE: scoped re-review dispatched (26c040f..39ac184)
+FINAL FIX WAVE: re-review clean (5/5 addressed, no new breakage). Stage 3 complete at 39ac184; awaiting user decision on merge to master and deploy.
+MERGE: user said "Merge and deploy" (2026-12-10).

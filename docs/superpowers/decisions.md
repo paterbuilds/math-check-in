@@ -3,7 +3,7 @@
 One row per ruling, so an id means one thing. Ids are prefixed by stage: `1-` Stage 1, `2-` Stage 2, `3-` Stage 3, `U-` a decision by the user.
 Code comments and ledgers keep their bare numbers (R13, S7). Use this table to tell which stage a bare number belongs to.
 
-As of 2026-12-10: Stage 3 branch at `48607b3`, ledger through S10. Add later rulings at the bottom of their section.
+As of 2026-12-10: Stage 3 complete (39ac184) and merged to master, ledger through S12. Add later rulings at the bottom of their section.
 Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stage 2, on the Stage 3 branch), the Stage 3 ledger (`.superpowers/sdd/2026-12-10-stage3-decimals-and-percent/progress.md` in the Stage 3 worktree, not in git yet), and code comments.
 
 ## User decisions
@@ -101,3 +101,5 @@ Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stag
 | 3-S8 | The decimal classifier checks the item's own tagged wrongs before the generic power-of-ten rule | active |
 | 3-S9 | The private whole-number pad in `AnswerInputs.tsx` is renamed `WholeNumberPad` | active |
 | 3-S10 | Calculator messages ("Can't divide by 0") show in place of the number and are exempt from the 12-character number cap | active |
+| 3-S11 | Spot-checks are not subject to cross-strand gating; gating tests exclude spot-check items | active |
+| 3-S12 | Percent coverage checks (discount, tax, tip, interest; increase and decrease) run on the non-word templates; word stories have their own suite | active |
