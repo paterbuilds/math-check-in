@@ -135,6 +135,7 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
         }
         // Percents are read as words ("fifteen percent"), never as a symbol.
         if (/%/.test(item.prompt)) expect(item.speak, where).toMatch(/percent/)
+        expect(item.speak, where).not.toMatch(/%/)
       }
     }
   })
@@ -507,9 +508,9 @@ describe('pct-applications', () => {
       const k = appKind(i)
       if (k === 'tax') expect(rate.places === 0 && rate.units >= 5 && rate.units <= 9, i.prompt).toBe(true)
       if (k === 'tip') expect([15, 18, 20]).toContain(rate.units)
-      const years = k === 'interest' ? Number(/for (\d+) years?/.exec(i.prompt)![1]) : 1
+      const years = k === 'interest' ? Number(/(?:for|after) (\d+) years?/.exec(i.prompt)![1]) : 1
       const amount = pctOf(rate, d(price.units * years, price.places)) // exact, as written
-      const total = /total|sale price/i.test(i.prompt)
+      const total = /total|sale price|pay back/i.test(i.prompt)
       const v = rightValue(i)
       if (!total) { expect(sameAs(v, amount), `${i.id}: ${i.prompt} -> ${correctText(i)}`).toBe(true); continue }
       // Total: the price plus or minus the amount (minus only for a discount).
@@ -574,9 +575,27 @@ describe('percent sample review (Task 10)', () => {
   })
   test('interest is for whole years, 2 to 5 (never "a year for 1 year")', () => {
     for (const i of itemsOf('pct-applications', 300)) {
-      const m = /for (\d+) years?/.exec(i.prompt)
+      const m = /(?:for|after) (\d+) years?/.exec(i.prompt)
       if (m) expect(Number(m[1])).toBeGreaterThanOrEqual(2)
       expect(i.prompt).not.toMatch(/for 1 year/)
     }
+  })
+})
+
+describe('pct-meaning: what a percent means (review fix round 1)', () => {
+  test('no wrong choice is worth p/100 (1 out of every 10 for 10%), and out of every 10 is offered only under 10%', () => {
+    let tens = 0
+    for (const i of itemsOf('pct-meaning', 500).filter(x => /^What does (\d+)% mean\?$/.test(x.prompt))) {
+      const p = Number(/^What does (\d+)%/.exec(i.prompt)![1])
+      if (p === 10) tens++
+      for (const c of i.choices!) {
+        const m = /^([\d,]+) out of every ([\d,]+)$/.exec(c.label)!
+        const [a, b] = [Number(m[1].replace(/,/g, '')), Number(m[2].replace(/,/g, ''))]
+        if (c.error) expect([i.id, c.label, a * 100 === p * b]).toEqual([i.id, c.label, false])
+        else expect(a * 100).toBe(p * b)
+        if (b === 10 && a === p) expect(p).toBeLessThan(10)
+      }
+    }
+    expect(tens).toBeGreaterThan(0)
   })
 })

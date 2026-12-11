@@ -140,16 +140,23 @@ const BENCHMARKS: { words: string; pct: number; wrongs: DecWrong[] }[] = [
   { words: 'all', pct: 100, wrongs: [wr(1, 0, 'concept'), wr(10, 0, 'placeValue'), wr(1000, 0, 'placeValue')] },
 ]
 
-/** "What does 35% mean?" Out of every 10 or 1,000 (the point moved) and 1 out of every 35 (upside down) are wrong. */
+/**
+ * "What does 35% mean?" Wrong: out of every 1,000 (the point moved; out of every 10 too, for a percent under 10, where
+ * it reads like a real slip), 1 out of every 35 and 100 out of every 35 (upside down). A wrong choice worth p/100
+ * (1 out of every 10 for 10%) is never offered; fewer honest choices are shown instead (R3).
+ */
 function whatItMeans(rng: Rng, n: ChoiceCount): Made {
   const p = rng.int(2, 99)
   const prompt = `What does ${p}% mean?`
   const right: Choice = { id: 'per100', label: `${p} out of every 100` }
-  const wrongs: Choice[] = [
-    { id: 'per10', label: `${p} out of every 10`, error: 'placeValue' },
-    { id: 'per1000', label: `${p} out of every 1,000`, error: 'placeValue' },
-    { id: 'oneIn', label: `1 out of every ${p}`, error: 'concept' },
+  const cands: { c: Choice; a: number; b: number }[] = [
+    ...(p < 10 ? [{ c: { id: 'per10', label: `${p} out of every 10`, error: 'placeValue' as const }, a: p, b: 10 }] : []),
+    { c: { id: 'per1000', label: `${p} out of every 1,000`, error: 'placeValue' }, a: p, b: 1000 },
+    { c: { id: 'oneIn', label: `1 out of every ${p}`, error: 'concept' }, a: 1, b: p },
+    { c: { id: 'hundredIn', label: `100 out of every ${p}`, error: 'concept' }, a: 100, b: p },
   ]
+  // a out of every b is worth a/b; it is the answer when a × 100 = p × b.
+  const wrongs = cands.filter(x => x.a * 100 !== p * x.b).map(x => x.c)
   return { skillId: MEANING, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'choice', choiceId: right.id }, choices: rng.shuffle([right, ...rng.shuffle(wrongs).slice(0, n - 1)]) }
 }
 
@@ -512,7 +519,7 @@ function appPrompt(c: AppCase, total: boolean): string {
     case 'tax': return total ? `Find the total with ${r} sales tax on ${p}.` : `Find the sales tax: ${r} on ${p}.`
     case 'tip': return total ? `Find the total of a bill of ${p} with ${aOrAn(c.rate)} ${r} tip.` : `Find the tip: ${r} on a bill of ${p}.`
     case 'interest': return total
-      ? `Find the total: ${p} plus ${r} simple interest a year for ${yearsText(c.years)}.`
+      ? `You borrow ${p} at ${r} simple interest a year. How much do you pay back after ${yearsText(c.years)}?`
       : `Find the simple interest: ${p} at ${r} a year for ${yearsText(c.years)}.`
   }
 }
@@ -548,9 +555,9 @@ const appsSymbolic: ItemTemplate = {
     const p = item.prompt
     const rate = first(new RegExp(`(${NUM})%`).exec(p)![1])
     const price = first(new RegExp(`\\$(${NUM})`).exec(p)![1])
-    const years = /interest/.test(p) ? Number(/for (\d+) years?\.$/.exec(p)![1]) : 1
+    const years = /interest/.test(p) ? Number(/(?:for|after) (\d+) years?[.?]$/.exec(p)![1]) : 1
     const amount = decDiv(decMul(decMul(rate, price), W(years)), W(100), 6)!
-    const total = /^Find the (sale price|total)/.test(p)
+    const total = /^Find the (sale price|total)|pay back/.test(p)
     if (!total) return answerFor(item, amount)
     return answerFor(item, /sale price/.test(p) ? decSub(price, amount) : decAdd(price, amount))
   },

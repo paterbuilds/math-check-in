@@ -85,7 +85,7 @@ function readEq(body: string): { x: Dec; op: string; y: Dec; z: Dec } {
   return { x: decimalsIn(m[1])[0], op: m[2], y: decimalsIn(m[3])[0], z: decimalsIn(m[4])[0] }
 }
 
-/** Distinct by value, positive, with at most maxPlaces places; nulls dropped. */
+/** Positive, with at most maxPlaces places; nulls dropped. Not deduplicated: buildDecChoices drops repeated values. */
 export const keep = (ws: (DecWrong | null)[], maxPlaces: number): DecWrong[] =>
   ws.filter((w): w is DecWrong => !!w && w.value.units > 0 && placesOf(w.value) <= maxPlaces)
 
