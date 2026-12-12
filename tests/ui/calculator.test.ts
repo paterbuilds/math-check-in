@@ -4,6 +4,9 @@ import { h } from 'preact'
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { CALC_START, calcStep, calcShown, Calculator, MAX_DISPLAY } from '../../src/ui/student/Calculator'
 import type { CalcState } from '../../src/ui/student/Calculator'
+import { Question } from '../../src/ui/student/Question'
+import { DEFAULT_SETTINGS } from '../../src/ui/student/session'
+import type { Item } from '../../src/domain/types'
 
 /** Presses each key in turn ("1 . 2 + 3 ="), from a fresh calculator unless `from` is given. */
 const press = (keys: string, from: CalcState = CALC_START): CalcState => keys.split(' ').reduce(calcStep, from)
@@ -227,5 +230,62 @@ describe('the calculator keypad', () => {
     for (const k of ['Calculator clear', 'Calculator 1', 'Calculator minus', 'Calculator 5', 'Calculator equals', 'Calculator square root']) tap(k)
     expect(shown()).toBe('Can’t take the root of a negative')
     expect(document.querySelector('[data-calc-display]')!.hasAttribute('data-message')).toBe(true)
+  })
+})
+
+describe('the calculator panel closes with Escape (Review Focus #4, Ruling G9)', () => {
+  afterEach(cleanup)
+  /** A real calculator skill (pct-applications) with a decimal answer, so the number pad is on screen too. */
+  const item: Item = {
+    id: 'pct-applications.test:1', skillId: 'pct-applications', templateId: 'pct-applications.test', seed: 1, format: 'word',
+    prompt: 'A $40 shirt is 15% off. How much do you save?', speak: 'A forty dollar shirt is fifteen percent off. How much do you save?',
+    answer: { kind: 'decimal', units: 6, places: 0 },
+  }
+  const onAnswer = vi.fn()
+  const show = () => render(h(Question, {
+    item, settings: DEFAULT_SETTINGS, busy: false, tower: [], speechUnavailable: false, saveError: false,
+    onSpeak: () => {}, onAnswer, onStop: () => {},
+  }))
+  const calcButton = () => screen.getByRole('button', { name: 'Calculator' })
+  const panel = () => screen.queryByRole('group', { name: 'Calculator' })
+  const tap = (name: string): boolean => fireEvent.click(screen.getByRole('button', { name }))
+
+  test('Escape with focus on a calculator key closes it and puts focus back on the Calculator button', () => {
+    show()
+    tap('Calculator')
+    const key = screen.getByRole('button', { name: 'Calculator 7' })
+    key.focus()
+    fireEvent.keyDown(key, { key: 'Escape' })
+    expect(panel()).toBeNull()
+    expect(calcButton().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(calcButton())
+  })
+
+  test('Escape from outside the panel closes it and leaves focus where it was; a second Escape does nothing', () => {
+    show()
+    tap('Calculator')
+    const padKey = screen.getByRole('button', { name: '7' })
+    padKey.focus()
+    fireEvent.keyDown(padKey, { key: 'Escape' })
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(padKey)
+    fireEvent.keyDown(padKey, { key: 'Escape' })
+    expect(panel()).toBeNull()
+  })
+
+  test('the calculator keys and the typed answer work as before with the panel open; Escape types nothing', () => {
+    onAnswer.mockClear()
+    show()
+    tap('Calculator')
+    for (const k of ['Calculator 4', 'Calculator 0', 'Calculator times', 'Calculator 0', 'Calculator point', 'Calculator 1', 'Calculator 5', 'Calculator equals']) tap(k)
+    expect(document.querySelector('[data-calc-display]')!.textContent).toBe('6')
+    const pad = document.querySelector<HTMLElement>('.number-pad')!
+    fireEvent.keyDown(pad, { key: '6' })
+    fireEvent.keyDown(pad, { key: 'Escape' })
+    expect(document.querySelector('[data-number-entry]')!.textContent).toBe('6')
+    tap('Calculator')
+    expect(document.querySelector('[data-calc-display]')!.textContent).toBe('0')
+    tap('Done')
+    expect(onAnswer.mock.calls).toEqual([['6']])
   })
 })

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'preact/hooks'
 import { GED_FORMULA_SHEET } from '../../domain/formulaSheet'
 import type { SheetSection } from '../../domain/formulaSheet'
 import { MathText } from './MathText'
@@ -10,8 +9,6 @@ const heading = (s: SheetSection): string => (s === 'Pythagorean theorem' ? s : 
 interface Props {
   /** Speaks a line's words; absent when read aloud is off, so the lines have no speaker. */
   onSpeak?: (text: string) => void
-  /** Closes the panel; `fromInside` is true when focus was in the panel, so the caller puts it back on the button. */
-  onClose: (fromInside: boolean) => void
 }
 
 /** A small speaker drawn in currentColor (the button's name says what it does). */
@@ -25,21 +22,12 @@ const SpeakerIcon = () => (
 /**
  * The geometry part of the GED formula sheet (design §8.1, Ruling F5), opened from the Formula sheet button the way the
  * calculator opens. Each formula is drawn by MathText (stacked fractions, superscripts) and hidden from screen readers,
- * which hear the line's plain words instead; each line has a speaker. Escape closes it. Opening it records nothing.
+ * which hear the line’s plain words instead; each line has a speaker. Question opens and closes it (Escape: Ruling G9);
+ * opening it records nothing.
  */
-export function FormulaSheet({ onSpeak, onClose }: Props) {
-  const root = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      onClose(root.current?.contains(document.activeElement) === true)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
+export function FormulaSheet({ onSpeak }: Props) {
   return (
-    <section ref={root} class="formula-sheet" aria-label="Formula sheet">
+    <section class="formula-sheet" aria-label="Formula sheet">
       {SECTIONS.map(section => {
         const lines = GED_FORMULA_SHEET.map((line, i) => ({ line, i })).filter(({ line }) => line.section === section)
         return (

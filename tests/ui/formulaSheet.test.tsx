@@ -268,3 +268,82 @@ describe('opening the sheet records nothing', () => {
     })
   })
 })
+
+describe('one Escape closes exactly one panel (Ruling G9)', () => {
+  const calcPanel = () => screen.queryByRole('group', { name: 'Calculator' })
+  const calcButton = () => screen.getByRole('button', { name: 'Calculator' })
+  const escape = (on: Element = document.body) => fireEvent.keyDown(on, { key: 'Escape' })
+
+  test('focus in neither panel: the most recently opened one closes, focus stays; then the other', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(sheetButton())
+      fireEvent.click(calcButton())
+      const padKey = screen.getByRole('button', { name: '7' })
+      padKey.focus()
+      escape(padKey)
+      expect(calcPanel()).toBeNull()
+      expect(panel()).not.toBeNull()
+      expect(document.activeElement).toBe(padKey)
+      escape(padKey)
+      expect(panel()).toBeNull()
+      expect(document.activeElement).toBe(padKey)
+    })
+  })
+
+  test('focus inside the calculator closes the calculator, not the newer sheet; focus goes to the Calculator button', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(calcButton())
+      fireEvent.click(sheetButton())
+      const key = screen.getByRole('button', { name: 'Calculator 3' })
+      key.focus()
+      escape(key)
+      expect(calcPanel()).toBeNull()
+      expect(panel()).not.toBeNull()
+      expect(calcButton().getAttribute('aria-expanded')).toBe('false')
+      expect(sheetButton().getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(calcButton())
+    })
+  })
+
+  test('focus inside the sheet closes the sheet, not the newer calculator; focus goes to the Formula sheet button', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(sheetButton())
+      fireEvent.click(calcButton())
+      const speaker = within(panel()!).getAllByRole('button', { name: 'Read aloud' })[0]
+      speaker.focus()
+      escape(speaker)
+      expect(panel()).toBeNull()
+      expect(calcPanel()).not.toBeNull()
+      expect(document.activeElement).toBe(sheetButton())
+    })
+  })
+
+  test('closing and reopening a panel makes it the most recent', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(calcButton())
+      fireEvent.click(sheetButton())
+      fireEvent.click(calcButton())
+      fireEvent.click(calcButton())
+      escape()
+      expect(calcPanel()).toBeNull()
+      expect(panel()).not.toBeNull()
+    })
+  })
+
+  test('the next item closes both panels', () => {
+    withSheetSkill(() => {
+      const { rerender } = show(decimalItem)
+      fireEvent.click(calcButton())
+      fireEvent.click(sheetButton())
+      rerender(choiceItem)
+      expect(calcPanel()).toBeNull()
+      expect(panel()).toBeNull()
+      escape()
+      expect(calcPanel()).toBeNull()
+    })
+  })
+})
