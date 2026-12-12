@@ -39,7 +39,7 @@
 - The student never types a unit; the prompt names it.
 - Backups stay `schema: 1`; every change is additive. `stage1-`, `stage2-` and `stage3-backup.json` and the new `stage4-backup.json` are never regenerated, and each imports with identical statuses and baseline figures.
 - Determinism: `nextItem(state, seed)` stays pure. Atomicity: one `Repo.commitAnswer` per answer.
-- **File ownership after the foundation** (design §13.1): a part edits only its own files. The shared files are `types.ts`, `strands.ts`, `skillmap/index.ts`, `items/index.ts`, `classify.ts`, `Visual.tsx`, `config.ts`, `engine.test.ts`, `skillmap.test.ts`, `exportImport.ts`, `tests/helpers/*` except the part's own bound file, `decisions.md`, `current-design.md` and the other part's files. A change to any of them stops the task: message the controller session. Only the Geometry part edits `theme.css`, and only for the calculator grid and the formula-sheet panel.
+- **File ownership after the foundation** (design §13.1): a part edits only its own files. The shared files are `types.ts`, `strands.ts`, `skillmap/index.ts`, `items/index.ts`, `classify.ts`, `Visual.tsx`, `config.ts`, `engine/engine.ts`, `engine.test.ts`, `skillmap.test.ts`, `exportImport.ts`, `tests/helpers/*` except the part's own bound file, `decisions.md`, `current-design.md` and the other part's files. A change to any of them stops the task: message the controller session. Only the Geometry part edits `theme.css`, and only for the calculator grid and the formula-sheet panel.
 - Commands: Bash tool, or `npx.cmd` in PowerShell. Typecheck `npm run typecheck`; tests `npx vitest run <path>`.
 - Commit per task with `git -c user.email=claude@local -c user.name=Claude commit`, message ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. **Each part's ledger is committed in the same commit as each task, or right after it**, so a fresh session can resume from the branch alone. Never push, merge to master or deploy without the user's yes.
 
@@ -444,7 +444,7 @@ export function sqrtRounded(n: number, places: 0 | 1): Dec          // exact: th
   - **Rounding:**
     - `roundHalfUp` against BigInt over 1000 random `Dec`s;
     - `piKeys` for r = 1…20 (area and circumference) at 0 and 1 places;
-    - at least one tested case where 3.14 and π round differently (r = 7 area to the tenth: 153.86 → 153.9; π → 153.9 — search r and places for a differing case and pin it);
+    - at least one case where 3.14 and π round differently: search r = 1…20 and places 0–1 for one, and pin it in the test;
     - `sqrtRounded(52, 1)` → 7.2.
   - **speakMath:**
     - "ft²" → "square feet", "m²" → "square metres", "in³" → "cubic inches";
