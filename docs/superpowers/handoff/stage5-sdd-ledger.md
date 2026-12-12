@@ -33,3 +33,10 @@ Task F1: review dispatched (Sonnet)
 Task F1: minor (deferred): exportImport.test Stage 5 check hard-codes the first 8 strands (second strand list); fixture generator lacks a comment on dec-multiply. Controller checked: git diff 108ee9b..ac2c5c5 -- src is empty.
 Task F1: complete (commits 26526aa..ac2c5c5, review clean)
 Task F2: BASE ac2c5c5; implementer dispatched (Opus)
+Task F2: (BASE is really 7a6c97c, the F1 ledger commit.) implementer DONE_WITH_CONCERNS (7f44c81). Colours: geometry #B08050, data #8E9AAF. skillmap.test Stage 1–4-only checks now scoped to order ≤ 8 (UP_TO_STAGE4). exportImport needed no change (validator already accepts). Classifier dispatch after tagged choices, before signed branch.
+Task F2: review dispatched (Opus)
+Task F2: review spec ❌ — Important: exportImport.test Stage 2/3 fixture tests hard-code later strands (break on first part skill). Fix round 1 dispatched (+ minor: geometry↔data no-edge guard; grep for other hand lists).
+Task F2: minor (deferred): SkillDetail keeps fractions || note>0 (superset of brief); errors.test dynamic imports.
+Task F2: fix round 1/5 (2 addressed, 0 open — fixture tests derive later strands from STRANDS order; geometry↔data no-edge guard; commits 7f44c81..b748cdd)
+Task F2: complete (commits 7a6c97c..b748cdd, review clean after fix round 1). Note for checkpoint: eyeball the two new colours (#B08050, #8E9AAF; slate is near Number sense blue).
+Task F3: BASE (set after ledger commit); implementer dispatched (Opus)
