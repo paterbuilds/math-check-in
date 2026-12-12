@@ -1,13 +1,13 @@
 import type { SDec } from './signedDec'
 
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
-export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'sign' | 'unknown'
+export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'sign' | 'formula' | 'misread' | 'unknown'
 /** Every ErrorType value, in teacher display order; the check below fails to compile if ErrorType gains a member missing here. */
-export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'unknown'] as const satisfies readonly ErrorType[]
+export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'formula', 'misread', 'unknown'] as const satisfies readonly ErrorType[]
 const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
 void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent' | 'negatives' | 'exponents'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent' | 'negatives' | 'exponents' | 'geometry' | 'data'
 
 /** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
 export interface Frac { whole: number; num: number; den: number }
@@ -28,6 +28,8 @@ export interface Skill {
   factOp?: '+' | '-' | '×' | '÷'
   /** Ruling R1: skill is checked by the teacher, not measured (formats is empty). */
   teacherCheckOnly?: boolean
+  /** Stage 5: items of this skill offer the GED formula sheet. */
+  formulaSheet?: true
 }
 
 export interface Choice { id: string; label: string; error?: ErrorType }
@@ -44,8 +46,9 @@ export type Answer =
   /**
    * The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%).
    * negative: the value is below zero (Stage 4 signed items only; units stays non-negative).
+   * alsoAccept: Stage 5 (spec §11): other exact values also graded correct (additive; grading lives in answers.ts).
    */
-  | { kind: 'decimal'; units: number; places: number; percent?: true; negative?: true }
+  | { kind: 'decimal'; units: number; places: number; percent?: true; negative?: true; alsoAccept?: Dec[] }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -160,6 +163,10 @@ export interface Item {
    * items set 6 (fixed for the skill, never taken from the answer). Items without it use 3 for decimals as before.
    */
   padPlaces?: 6
+  /** Geometry items: the figure, what is asked and its dimensions (numbers as given). Vocabulary owned by errors/geometry.ts. */
+  geoOperands?: { figure: string; ask: string; dims: Record<string, number> }
+  /** Data items: what is asked and the values it reads (table cells, bar values, the list). Vocabulary owned by errors/data.ts. */
+  dataOperands?: { ask: string; values: number[]; labels?: string[] }
   seed: number
   templateId: string
 }

@@ -1,6 +1,8 @@
 import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseSignedDecimal, parseSignedMoney, parseSignedNumber, parseTime } from '../answers'
 import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decimals'
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
+import { classifyData } from './data'
+import { classifyGeometry } from './geometry'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
 import type { Wrong } from '../items/distractors'
@@ -484,6 +486,9 @@ function classifyExponent(item: Item, given: string): ErrorType | null {
 export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
+  // Stage 5 (spec §10, §13.1): geometry and data items go to their strand's own file first; a non-null result wins.
+  const strandOwn = (item.geoOperands ? classifyGeometry(item, given) : null) ?? (item.dataOperands ? classifyData(item, given) : null)
+  if (strandOwn) return strandOwn
   if (item.signed) return classifySigned(item, given)
   if (item.expOperands) {
     // Exponent items: the item's own tagged wrongs first (spec §10); otherwise the existing order.

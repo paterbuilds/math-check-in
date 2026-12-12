@@ -31,6 +31,7 @@ export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBac
   const history = (profile.recheckHistory ?? []).filter(h => h.skillId === skillId)
   const byFormat = new Map<Format, number>()
   for (const r of mine) byFormat.set(r.item.format, (byFormat.get(r.item.format) ?? 0) + 1)
+  const unsimplified = unsimplifiedCount(responses, skillId)
   const errors = errorMix(responses, skillId)
   const maxErr = Math.max(1, ...Object.values(errors))
   const notes = profile.notes.filter(n => n.skillIds.includes(skillId)).sort((a, b) => b.at - a.at)
@@ -84,8 +85,9 @@ export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBac
             {[...byFormat].map(([f, n]) => <li key={f}>{FORMAT_LABEL[f]}: {n}</li>)}
           </ul>
         )}
-        {/* Spec §9: right but not in simplest form. Counted apart from the error types. */}
-        {s.strand === 'fractions' && <p>Answers not simplified: {unsimplifiedCount(responses, skillId)}</p>}
+        {/* Spec §9: right but not in simplest form. Counted apart from the error types. Always on Fractions skills; on any
+            other skill (Stage 5 §13.1: probability) once one of its answers carries the note. */}
+        {(s.strand === 'fractions' || unsimplified > 0) && <p>Answers not simplified: {unsimplified}</p>}
       </section>
 
       <section aria-label="Error types">

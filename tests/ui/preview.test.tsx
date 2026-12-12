@@ -8,7 +8,7 @@ import type { Profile, Repo } from '../../src/storage/db'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { nextStep } from '../../src/domain/engine/engine'
 import { seedFor, engineState } from '../../src/ui/student/session'
-import { SKILLS } from '../../src/domain/skillmap'
+import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import { answerText } from '../../src/domain/answers'
 import type { Format } from '../../src/domain/types'
 import { dbName, mkProfile } from '../storage/helpers'
@@ -221,4 +221,16 @@ test('preview shows the correct answer as "1 3/4"', async () => {
   tap(/^Bottom number/); tap('4')
   tap('Done')
   await waitFor(() => expect(feedback.textContent).toContain('That answer is correct.'))
+})
+
+test('preview opens with strands that have no skills yet, and offers only strands with measurable skills (Stage 5 §13.1)', async () => {
+  // Stage 5's Geometry and Data strands start with no skills; each part fills its own. Neither may crash the preview.
+  expect(STRANDS).toHaveLength(10)
+  const withSkills = STRANDS.filter(st => SKILLS.some(s => s.strand === st.id && !s.teacherCheckOnly))
+  await open()
+  tab('Preview')
+  const options = [...(screen.getByLabelText('Strand') as HTMLSelectElement).options].map(o => o.textContent)
+  expect(options).toEqual(withSkills.map(st => st.name))
+  expect((screen.getByLabelText('Strand') as HTMLSelectElement).value).toBe(withSkills[0].id)
+  expect(document.querySelector('[data-item-id]')).not.toBeNull()
 })

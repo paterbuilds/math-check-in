@@ -11,7 +11,7 @@ import fixture4 from '../fixtures/stage4-backup.json'
 import { nextStep, recordResponse, skillUnit, statuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
-import { SKILLS } from '../../src/domain/skillmap'
+import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import { engineState, seedFor } from '../../src/ui/student/session'
 import { baselineEvidence, ERROR_LABEL, pctOf } from '../../src/ui/teacher/view'
 import type { Response } from '../../src/domain/types'
@@ -373,8 +373,8 @@ describe('Stage 4 backup compatibility (Stage 5 §11)', () => {
   test('Stage 4 fixture: every unit keeps its status; any other unit is a Stage 5 one, untested', async () => {
     const { profile, responses } = await imported()
     const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
-    const upToStage4 = ['numberSense', 'wholeOps', 'fractions', 'measurement', 'decimals', 'ratiosPercent', 'negatives', 'exponents']
-    const stage5 = new Set(SKILLS.filter(s => !upToStage4.includes(s.strand)).map(s => s.id))
+    const upToStage4 = new Set(STRANDS.filter(st => st.order <= 8).map(st => st.id))
+    const stage5 = new Set(SKILLS.filter(s => !upToStage4.has(s.strand)).map(s => s.id))
     for (const [k, status] of all.filter(([k]) => !(k in expectedStatuses))) expect([k, stage5.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
     expect(Object.fromEntries(all.filter(([k]) => k in expectedStatuses))).toEqual(expectedStatuses)
   })
@@ -388,5 +388,19 @@ describe('Stage 4 backup compatibility (Stage 5 §11)', () => {
   test('Stage 4 fixture: pending item shown unchanged after import', async () => {
     const { profile } = await imported()
     expect(profile.pending).toEqual(backup.profile.pending)
+  })
+
+  test('import accepts the formula and misread error types and a decimal answer with alsoAccept', async () => {
+    const r0 = backup.responses[0]
+    const withResp = (over: Record<string, unknown>) => blob(JSON.stringify({ ...backup, responses: [{ ...r0, ...over }] }))
+    const ok = async (over: Record<string, unknown>) => {
+      const parsed = await parseImport(withResp(over))
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok) expect(parsed.data.responses[0]).toEqual({ ...r0, ...over })
+    }
+    const decItem = { ...r0.item, answer: { kind: 'decimal', units: 314, places: 2, alsoAccept: [{ units: 3142, places: 3 }] } }
+    await ok({ correct: false, error: 'formula', given: '6.28', item: decItem })
+    await ok({ correct: false, error: 'misread', given: '40' })
+    await ok({ correct: true, given: '3.142', item: decItem })
   })
 })

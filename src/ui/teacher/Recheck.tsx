@@ -1,9 +1,8 @@
 import { useState } from 'preact/hooks'
-import { STRANDS } from '../../domain/skillmap'
 import type { Profile } from '../../storage/db'
 import { enqueueRechecks, RECHECK_QUESTIONS, recheckLabel } from './rechecks'
 import type { RecheckTarget } from './rechecks'
-import { MEASURED } from './view'
+import { MEASURED, MEASURED_STRANDS } from './view'
 
 interface Props { profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void }
 
@@ -35,7 +34,7 @@ export function Recheck({ profile, onUpdate }: Props) {
     <div class="recheck">
       <h2>Recheck a skill</h2>
       <p class="quiet">Each pick is checked with {RECHECK_QUESTIONS} short questions in different formats early in the student’s next session.</p>
-      {STRANDS.map(st => (
+      {MEASURED_STRANDS.map(st => (
         <fieldset key={st.id}>
           <legend>{st.name}</legend>
           {MEASURED.filter(s => s.strand === st.id).map(s => (

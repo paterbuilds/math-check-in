@@ -3,6 +3,7 @@ import { skillStatuses, skillUnit, statuses } from '../../domain/engine/engine'
 import type { SkillEvidence, SkillStatus } from '../../domain/model/bkt'
 import { zones } from '../../domain/profile/derive'
 import type { Zone } from '../../domain/profile/derive'
+import { STRANDS } from '../../domain/skillmap'
 import type { ErrorType, Format, Response, Skill } from '../../domain/types'
 import type { Profile } from '../../storage/db'
 import { engineState } from '../student/session'
@@ -47,6 +48,9 @@ export const pctOf = (e: SkillEvidence | undefined): number | undefined => (e &&
 
 export const MEASURED = GRAPH.topo().map(id => GRAPH.get(id)).filter(s => !s.teacherCheckOnly)
 
+/** Strands with at least one measurable skill, in order. A Stage 5 strand stays hidden until its part adds skills (spec §13.1). */
+export const MEASURED_STRANDS = STRANDS.filter(st => MEASURED.some(s => s.strand === st.id))
+
 export const ZONE_LABEL: Record<Zone, string> = {
   canDo: 'Can do', learningNow: 'Learning now', readyNext: 'Ready to start next', notYet: 'Not yet',
 }
@@ -62,7 +66,8 @@ export const FORMAT_LABEL: Record<Format, string> = {
 
 export const ERROR_LABEL: Record<ErrorType, string> = {
   fact: 'Fact slip', regrouping: 'Regrouping', placeValue: 'Place value', lostTrack: 'Lost track of steps',
-  concept: 'Wrong operation or idea', wholeNumberThinking: 'Whole-number thinking', unitConversion: 'Unit conversion', sign: 'Sign error', unknown: 'Other',
+  concept: 'Wrong operation or idea', wholeNumberThinking: 'Whole-number thinking', unitConversion: 'Unit conversion', sign: 'Sign error',
+  formula: 'Wrong formula or measure', misread: 'Misread the picture or table', unknown: 'Other',
 }
 
 export const formatDate = (at: number): string =>
