@@ -1,32 +1,23 @@
 import { describe, expect, test } from 'vitest'
 import { CONFIG } from '../../src/domain/model/config'
-import { createRng } from '../../src/domain/rng'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import {
-  enqueueSpotChecks, nextItem, nextStep, recordResponse, skillStatuses, skillUnit, SPOT_CHECK_PRIORITY, SPOT_CHECK_QUESTIONS, statuses,
+  nextItem, nextStep, recordResponse, skillStatuses, skillUnit, SPOT_CHECK_PRIORITY, SPOT_CHECK_QUESTIONS, statuses,
 } from '../../src/domain/engine/engine'
 import { registerAllTemplates, templatesFor } from '../../src/domain/items'
 import type { EngineState, QueueEntry } from '../../src/domain/engine/engine'
 import type { ExportFile } from '../../src/storage/exportImport'
-import type { Item, Response, StudentSettings } from '../../src/domain/types'
+import type { Item, Response } from '../../src/domain/types'
 import { analyze } from '../../src/domain/engine/analysis'
 import { openUnit, skillDone } from '../../src/domain/engine/navigate'
+import { allUnits, emptyState, run, SETTINGS, simStudent, T0 } from '../helpers/simStudent'
+import type { Run, Student } from '../helpers/simStudent'
+import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds/base'
 import fixture from '../fixtures/stage1-backup.json'
 
-const T0 = Date.UTC(2026, 11, 8, 15)
-
-const SETTINGS: StudentSettings = {
-  readAloud: 'button', textSize: 'normal', font: 'default', contrast: 'normal', choices: 4,
-  sessionMinutes: 20, breakEveryMinutes: null, fluencyMultiplier: 1, reducedMotion: false, speechAvailable: true,
-}
-
-function emptyState(over: Partial<EngineState> = {}): EngineState {
-  return { responses: [], queue: [], flaggedTemplates: [], settings: SETTINGS, now: T0, ...over }
-}
 registerAllTemplates()
 /** Every measurable unit: plain skills by id, ladder skills by rung. */
-const ALL_UNITS: string[] = SKILLS.filter(s => !s.teacherCheckOnly)
-  .flatMap(s => (s.ladder ? s.ladder.map(r => skillUnit(s.id, r.id)) : [skillUnit(s.id)]))
+const ALL_UNITS: string[] = allUnits()
 
 const allBut = (...drop: string[]): Set<string> => new Set(ALL_UNITS.filter(u => !drop.includes(u)))
 
@@ -35,57 +26,52 @@ const isFraction = (i: Item): boolean => skillOf(i.skillId).strand === 'fraction
 const STAGE1_UNITS = ALL_UNITS.filter(u => ['numberSense', 'wholeOps'].includes(skillOf(u.split('#')[0]).strand))
 const FRACTION_UNITS = ALL_UNITS.filter(u => skillOf(u.split('#')[0]).strand === 'fractions')
 
-type Student = (item: Item, context: Response['context'], at: number) => Response
+/**
+ * The knows-everything student, with no slips (Stage 5 Task F4). Stages 1–4 used 5% slips and one fixed seed, moved
+ * 2 → 11 (Ruling 4-T3) → 17 (Ruling 4-T5) each time new templates shifted the random draws so that the seed slipped
+ * where a test assumed it did not. With slip 0 a premise test cannot depend on one lucky seed; the 5% slip behaviour is
+ * covered by the 20-seed tests (question bound, not-yet rate).
+ */
+const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0, 17)
 
-/** Simulated student: answers a known unit correctly except for slips; guesses on unknown units (1/choices, or 2% typed). */
-function simStudent(knows: Set<string>, slip = 0.05, seed = 1): Student {
-  const rng = createRng(seed)
-  let n = 0
-  return (item, context, at) => {
-    const known = knows.has(skillUnit(item.skillId, item.rungId))
-    const guess = item.choices && item.choices.length > 0 ? 1 / item.choices.length : 0.02
-    const correct = rng.next() < (known ? 1 - slip : guess)
-    n++
-    return { id: `r${n}`, itemId: item.id, item, given: correct ? 'right' : 'wrong', idk: false, correct, ms: 4000, at, sessionId: 's1', context }
+const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
+
+/**
+ * Stage 5 Task F4: a test whose random student must avoid some slip or lucky guess states that premise and takes the
+ * first `count` student seeds in 1–50 whose run meets it, instead of one fixed seed that new templates can break
+ * (their extra questions shift every later random draw). Fails if fewer than `count` seeds meet the premise.
+ */
+function runsWhere(count: number, premise: (r: Run) => boolean, make: (seed: number) => Run): (Run & { seed: number })[] {
+  const out: (Run & { seed: number })[] = []
+  for (let seed = 1; seed <= 50 && out.length < count; seed++) {
+    const r = make(seed)
+    if (premise(r)) out.push({ ...r, seed })
   }
+  expect(out.length, 'student seeds in 1–50 meeting the premise').toBe(count)
+  return out
+}
+const firstRunWhere = (premise: (r: Run) => boolean, make: (seed: number) => Run): Run & { seed: number } => runsWhere(1, premise, make)[0]
+
+/** Premise: every answer on these skills went as the student's knowledge says (no slip on a known unit, no lucky guess). */
+const noLuck = (r: Run, knows: Set<string>, ...skillIds: string[]): boolean =>
+  r.state.responses.every(x => !skillIds.includes(x.item.skillId) || x.correct === knows.has(unitOf(x.item)))
+
+/** Premise: no known unit ended the diagnostic not yet (no two slips on one unit). */
+const noKnownNotYet = (r: Run, knows: Set<string>): boolean => {
+  const st = statuses(r.diagnosticState)
+  return [...knows].every(u => st.get(u)?.status !== 'notYet')
 }
 
 /**
- * The knows-everything student (5% slips). Seed 11 (Stage 4 Task 5; Stages 1–3 used seed 2). The tests built on it assume
- * no unit gets two slips and no spot-check gets a slip. With the Negatives templates the random draws shift: seed 2 slips
- * twice in five neg-compare questions (not yet: the model, not navigation), and seeds 4, 6, 8, 9, 17 and 18 (no not-yet
- * unit) each break one of the other premises (a spot-check slip, or a slip that changes which skills are assumed). Seed 11
- * breaks none. The 20-seed tests below cover every seed.
- * Stage 4 Task 8: the Exponents templates shift the draws again. Seed 11 now has a spot-check slip and asks exp-meaning and
- * dec-meaning in the diagnostic (no not-yet unit); seed 17 breaks no premise (as does 20), so the student moves to 17.
+ * Knows-everything runs with 5% slips meeting the premise that no unit ends the diagnostic not yet (two slips on one unit
+ * stop the walk above it, and its strand then counts as finished, Ruling R8, which the gating checks below do not model).
  */
-const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 17)
+const knowsEverythingRuns = (count: number, max = 400) =>
+  runsWhere(count, x => noKnownNotYet(x, new Set(ALL_UNITS)), seed => run(simStudent(new Set(ALL_UNITS), 0.05, seed), emptyState(), 7, max))
 
-interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState; finished: boolean }
-
-/** Drives the engine to completion (diagnostic, then the spot-checks it asks for, then any reopened skills). */
-function run(student: Student, start: EngineState = emptyState(), seed = 7, max = 400): Run {
-  let state = start
-  let diagnosticState: EngineState | undefined
-  let finished = false
-  const asked: Run['asked'] = []
-  for (let i = 0; i < max; i++) {
-    const step = nextStep(state, seed + i)
-    if (!step) {
-      diagnosticState ??= state
-      const withSpot = enqueueSpotChecks(state)
-      state = withSpot
-      if (withSpot.queue.length === 0) { finished = true; break }
-      continue
-    }
-    asked.push(step)
-    const at = state.now + 20_000
-    state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-  }
-  return { state, asked, diagnosticState: diagnosticState ?? state, finished }
-}
-
-const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
+/** The engine's analysis just before response i was given (what navigation saw when it chose item i). */
+const analysisBefore = (rs: Response[], i: number) =>
+  analyze({ responses: rs.slice(0, i), settings: SETTINGS, flaggedTemplates: [], now: i > 0 ? rs[i - 1].at : T0 })
 
 describe('adaptive engine', () => {
   // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
@@ -100,10 +86,22 @@ describe('adaptive engine', () => {
   // 231 / 209.
   // Final review fix wave (× ÷ sign rule, tile question varies, isolation cue): seed 17 228 -> 228, mean 223.8 -> 223.15,
   // max 231, min 209.
-  test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
+  // Stage 5 Task F1 baseline (5% slips, seeds 1–20): seed 17 228, mean 223.15, max 231, min 209. Task F4: the bound is
+  // checked over all 20 seeds against KNOWS_EVERYTHING_BOUND (base 245 plus each Stage 5 part's own allowance).
+  test('knows-everything student, 5% slips, seeds 1–20: every run finishes in ≤ KNOWS_EVERYTHING_BOUND questions', () => {
+    const counts: number[] = []
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+      expect([seed, r.finished]).toEqual([seed, true])
+      expect(nextItem(r.state, 99)).toBeNull()
+      counts.push(r.asked.length)
+    }
+    expect(Math.max(...counts)).toBeLessThanOrEqual(KNOWS_EVERYTHING_BOUND)
+  }, 60_000)
+
+  test('knows-everything student (no slips) finishes with every measurable skill mastered or assumed; spot-checks ran and stay assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
-    expect(r.asked.length).toBeLessThanOrEqual(245)
     const st = statuses(r.diagnosticState)
     for (const u of ALL_UNITS) expect([u, st.get(u)?.status]).toEqual([u, expect.stringMatching(/^(mastered|assumed)$/)])
     expect([...st.values()].some(s => s.status === 'assumed')).toBe(true)
@@ -119,7 +117,8 @@ describe('adaptive engine', () => {
 
   test('student who can\'t multiply past 2x2: mul-multidigit#2x2 mastered, #3x2 notYet, #3x3 never asked', () => {
     const knows = allBut('mul-multidigit#3x2', 'mul-multidigit#3x3', 'mul-multidigit#4x3', 'mul-multidigit#5x4')
-    const r = run(simStudent(knows, 0.05, 3))
+    // Premise: no slip and no lucky guess on mul-multidigit (Stages 1–4 used student seed 3).
+    const r = firstRunWhere(x => noLuck(x, knows, 'mul-multidigit'), seed => run(simStudent(knows, 0.05, seed)))
     const st = statuses(r.state)
     expect(st.get('mul-multidigit#2x2')?.status).toBe('mastered')
     expect(st.get('mul-multidigit#3x2')?.status).toBe('notYet')
@@ -131,7 +130,8 @@ describe('adaptive engine', () => {
     // No fractions either: a mastered fraction skill would make the facts below it assumed (e.g. sub-facts).
     const knows = allBut('mul-facts', 'div-facts', 'order-of-ops', ...FRACTION_UNITS,
       ...ALL_UNITS.filter(u => u.startsWith('mul-multidigit#') || u.startsWith('div-long#')))
-    const r = run(simStudent(knows, 0.05, 5))
+    // Premise: no slip and no lucky guess on these facts (Stages 1–4 used student seed 5).
+    const r = firstRunWhere(x => noLuck(x, knows, 'mul-facts', 'add-facts', 'sub-facts'), seed => run(simStudent(knows, 0.05, seed)))
     const st = statuses(r.state)
     expect(st.get('mul-facts')?.status).toBe('notYet')
     const firstMul = r.asked.findIndex(a => a.item.skillId === 'mul-facts')
@@ -264,7 +264,8 @@ describe('adaptive engine', () => {
 
   test('failed spot-check reopens the skill and steps down to its prerequisites (Ruling R17)', () => {
     const knows = allBut('add-multidigit#3x3', 'add-multidigit#4x4', 'add-multidigit#5x5')
-    const r = run(simStudent(knows, 0.05, 71))
+    // Premise: no slip and no lucky guess on add-multidigit or add-facts (Stages 1–4 used student seed 71).
+    const r = firstRunWhere(x => noLuck(x, knows, 'add-multidigit', 'add-facts'), seed => run(simStudent(knows, 0.05, seed)))
     expect(r.finished).toBe(true)
     const rs = r.state.responses
     const spotIdx = rs.findIndex(x => x.context === 'spotCheck' && x.item.skillId === 'add-multidigit')
@@ -313,10 +314,18 @@ const strandFinishedAt = (responses: Response[], i: number, id: string): boolean
   return openUnit(skillOf(id).strand, analyze({ responses: prefix, settings: SETTINGS, flaggedTemplates: [], now: prefix.length ? prefix[i - 1].at : T0 })) === null
 }
 
+/**
+ * Stage 5 Task F4: the two students below know no skill of a strand after Stage 4 (strand order > 8). A known Stage 5 skill
+ * above one they fail would be mastered and make the failed skill assumed (e.g. a Geometry skill needing rounding makes
+ * compare-order assumed), which is not the premise these tests are about.
+ */
+const STAGE5_STRANDS = new Set(STRANDS.filter(s => s.order > 8).map(s => s.id))
+const allButUpToStage4 = (...drop: string[]): Set<string> =>
+  new Set([...allBut(...drop)].filter(u => !STAGE5_STRANDS.has(skillOf(u.split('#')[0]).strand)))
 /** Fails place-value (so compare-order is never tested) and frac-equivalent. */
-const R8_STUDENT_UNITS = (): Set<string> => allBut('place-value', 'frac-equivalent')
+const R8_STUDENT_UNITS = (): Set<string> => allButUpToStage4('place-value', 'frac-equivalent')
 /** Fails the multiplication and division facts and everything built on them, and every fraction skill but frac-meaning. */
-const mulFactsStudent = (): Set<string> => allBut('mul-facts', 'div-facts', 'order-of-ops',
+const mulFactsStudent = (): Set<string> => allButUpToStage4('mul-facts', 'div-facts', 'order-of-ops',
   ...ALL_UNITS.filter(u => u.startsWith('mul-multidigit#') || u.startsWith('div-long#')),
   ...FRACTION_UNITS.filter(u => u !== 'frac-meaning'))
 
@@ -371,7 +380,8 @@ describe('cross-strand gating and fraction spot-checks', () => {
   })
 
   test('student failing place-value (compare-order never tested) gets frac-meaning once Number sense is finished (Ruling R8)', () => {
-    const r = run(simStudent(R8_STUDENT, 0.05, 151))
+    // Premise: no slip and no lucky guess on place-value or frac-meaning (Stages 1–4 used student seed 151).
+    const r = firstRunWhere(x => noLuck(x, R8_STUDENT, 'place-value', 'frac-meaning'), seed => run(simStudent(R8_STUDENT, 0.05, seed)))
     expect(r.finished).toBe(true)
     const rs = r.state.responses
     const st = statuses(r.state)
@@ -386,7 +396,9 @@ describe('cross-strand gating and fraction spot-checks', () => {
   })
 
   test('student who knows whole numbers but not unlike denominators: frac-add-sub-like mastered, frac-add-sub-unlike notYet', () => {
-    const r = run(simStudent(allBut('frac-add-sub-unlike', 'frac-add-sub-mixed'), 0.05, 111))
+    const knows = allBut('frac-add-sub-unlike', 'frac-add-sub-mixed')
+    // Premise: no slip and no lucky guess on the two skills (Stages 1–4 used student seed 111).
+    const r = firstRunWhere(x => noLuck(x, knows, 'frac-add-sub-like', 'frac-add-sub-unlike'), seed => run(simStudent(knows, 0.05, seed)))
     expect(r.finished).toBe(true)
     const st = statuses(r.state)
     expect(st.get('frac-add-sub-like')?.status).toBe('mastered')
@@ -394,7 +406,9 @@ describe('cross-strand gating and fraction spot-checks', () => {
   })
 
   test('student failing mul-facts still reaches fractions once mul-facts is resolved notYet, starting at frac-equivalent and stepping down', () => {
-    const r = run(simStudent(mulFactsStudent(), 0.05, 121))
+    const knows = mulFactsStudent()
+    // Premise: no slip and no lucky guess on mul-facts, frac-equivalent or frac-meaning (Stages 1–4 used student seed 121).
+    const r = firstRunWhere(x => noLuck(x, knows, 'mul-facts', 'frac-equivalent', 'frac-meaning'), seed => run(simStudent(knows, 0.05, seed)))
     const rs = r.state.responses
     const st = statuses(r.state)
     expect(st.get('mul-facts')?.status).toBe('notYet')
@@ -528,8 +542,10 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     // Walking down from neg-add to the mastered neg-meaning, then up to its dependents, reaches all three (measured over
     // 20 seeds: first asked at questions 73–92, 89–111 and 105–137). A student who also fails neg-meaning is not asked them:
     // the sweep only starts skills whose prerequisites are solid (ruling in the Task 5 report).
-    for (const seed of [1, 2, 3, 4]) {
-      const r = run(simStudent(allBut('neg-add', 'neg-subtract', 'neg-dec-add-sub'), 0.05, seed))
+    // Premise (Stage 5 Task F4): no slip and no lucky guess on neg-add or neg-meaning; four student seeds from 1–50.
+    const knows = allBut('neg-add', 'neg-subtract', 'neg-dec-add-sub')
+    for (const r of runsWhere(4, x => noLuck(x, knows, 'neg-add', 'neg-meaning'), seed => run(simStudent(knows, 0.05, seed)))) {
+      const seed = r.seed
       expect([seed, skillStatuses(r.diagnosticState).get('neg-add')]).toEqual([seed, 'notYet'])
       for (const id of ['neg-compare', 'abs-value', 'neg-mul-div']) {
         expect([seed, id, r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)]).toEqual([seed, id, true])
@@ -543,14 +559,18 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     // none of the three is asked: they wait on an unmet prerequisite, the parent design's step-down behaviour, as for
     // Negatives (Ruling T2), so Exponents keeps the one entry ['exp-evaluate'] (see the Task 9 report).
     const asked = (r: Run, id: string): boolean => r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)
-    for (const seed of [1, 3, 4]) {
-      const r = run(simStudent(allBut('sqrt'), 0.05, seed))
+    // Premise (Stage 5 Task F4): no slip and no lucky guess on exp-evaluate or sqrt (Stage 4 picked seeds 1, 3, 4 by hand:
+    // seed 2 slipped); three student seeds from 1–50, then four for the second student.
+    const sqrtStudent = allBut('sqrt')
+    for (const r of runsWhere(3, x => noLuck(x, sqrtStudent, 'exp-evaluate', 'sqrt'), seed => run(simStudent(sqrtStudent, 0.05, seed)))) {
+      const seed = r.seed
       const st = skillStatuses(r.diagnosticState)
       expect([seed, st.get('exp-evaluate'), st.get('sqrt')]).toEqual([seed, 'mastered', 'notYet'])
       for (const id of ['exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id)]).toEqual([seed, id, true])
     }
-    for (const seed of [1, 2, 3, 4]) {
-      const r = run(simStudent(allBut('exp-evaluate'), 0.05, seed))
+    const expStudent = allBut('exp-evaluate')
+    for (const r of runsWhere(4, x => noLuck(x, expStudent, 'exp-evaluate'), seed => run(simStudent(expStudent, 0.05, seed)))) {
+      const seed = r.seed
       const st = skillStatuses(r.diagnosticState)
       expect([seed, st.get('exp-evaluate')]).toEqual([seed, 'notYet'])
       for (const id of ['sqrt', 'exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id), st.get(id)]).toEqual([seed, id, false, 'untested'])
@@ -589,24 +609,18 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     const gates = ['money-count', 'add-multidigit', 'sub-multidigit']
     expect(skillOf('dec-add-sub').prereqs).toContain('money-count')
     let seen = 0
-    for (let seed = 1; seed <= 6; seed++) {
-      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
-      let state = emptyState()
-      for (let i = 0; i < 400; i++) {
-        const step = nextStep(state, 7 + i)
-        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        if (step.item.skillId === 'dec-add-sub') {
-          seen++
-          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
-          // Known (mastered or assumed, e.g. money-count below a mastered money-change) or done: the spec §7.3 gate.
-          for (const g of gates) {
-            const st = an.skills.get(g)
-            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
-          }
+    for (const r of knowsEverythingRuns(6)) {
+      const rs = r.state.responses
+      rs.forEach((x, i) => {
+        if (x.item.skillId !== 'dec-add-sub') return
+        seen++
+        const an = analysisBefore(rs, i)
+        // Known (mastered or assumed, e.g. money-count below a mastered money-change) or done: the spec §7.3 gate.
+        for (const g of gates) {
+          const st = an.skills.get(g)
+          expect([r.seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([r.seed, g, true])
         }
-        const at = state.now + 20_000
-        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-      }
+      })
     }
     expect(seen).toBeGreaterThan(0)
   }, 60_000)
@@ -616,8 +630,11 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     // mastering dec-add-sub cannot make frac-meaning assumed before the fraction walk steps down to it.
     // Without the fraction walk slowed, frac-meaning is reached before the Decimals strand opens anyway; mul-facts failing
     // keeps Fractions waiting, which is when dec-add-sub used to get ahead (seed 121 is the original mulFactsStudent case).
-    for (const seed of [121, 122, 123, 124, 125]) {
-      const r = run(simStudent(mulFactsStudent(), 0.05, seed))
+    // Premise (Stage 5 Task F4): no slip and no lucky guess on mul-facts or frac-equivalent (a lucky run of guesses can
+    // master frac-equivalent, which then makes frac-meaning assumed); five student seeds from 1–50 (Stage 4 used 121–125).
+    const knows = mulFactsStudent()
+    for (const r of runsWhere(5, x => noLuck(x, knows, 'mul-facts', 'frac-equivalent'), seed => run(simStudent(knows, 0.05, seed)))) {
+      const seed = r.seed
       const diagFm = r.state.responses.filter(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning').length
       expect([seed, diagFm > 0]).toEqual([seed, true])
       expect([seed, skillStatuses(r.diagnosticState).get('frac-meaning')]).not.toEqual([seed, 'assumed'])
@@ -631,26 +648,21 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     const gates = ['sub-multidigit', 'money-count']
     const knows = allBut('money-count', ...ALL_UNITS.filter(u => u.startsWith('sub-multidigit')))
     let seen = 0
-    for (let seed = 31; seed <= 34; seed++) {
-      const student = simStudent(knows, 0.05, seed)
-      let state = emptyState()
-      for (let i = 0; i < 400; i++) {
-        const step = nextStep(state, 7 + i)
-        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        if (step.item.skillId === 'dec-add-sub') {
-          seen++
-          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
-          for (const g of gates) {
-            const st = an.skills.get(g)
-            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
-          }
+    // Premise (Stage 5 Task F4): no known unit ends the diagnostic not yet; four student seeds from 1–50 (Stage 4 used 31–34).
+    for (const r of runsWhere(4, x => noKnownNotYet(x, knows), seed => run(simStudent(knows, 0.05, seed)))) {
+      const rs = r.state.responses
+      rs.forEach((x, i) => {
+        if (x.item.skillId !== 'dec-add-sub') return
+        seen++
+        const an = analysisBefore(rs, i)
+        for (const g of gates) {
+          const st = an.skills.get(g)
+          expect([r.seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([r.seed, g, true])
         }
-        const at = state.now + 20_000
-        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-      }
+      })
     }
     expect(seen).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
   test('knows-everything: dec-meaning sits below the mastered entry dec-add-sub, is assumed and spot-checked', () => {
     // dec-add-sub waits on cross-strand gating (money-count and others), so the sweep defers dec-meaning below it; once
@@ -682,8 +694,8 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
   test('knows-everything, several seeds: pct-meaning (two levels below the waiting entry pct-of-number) is not asked before it', () => {
     // pct-of-number waits on dec-multiply and dec-frac-convert; the sweep defers its whole same-strand closure, not only
     // pct-convert, so pct-meaning is assumed below it or only asked after the entry.
-    for (let seed = 1; seed <= 6; seed++) {
-      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+    for (const r of knowsEverythingRuns(6)) {
+      const seed = r.seed
       const diag = r.state.responses.filter(x => x.context === 'diagnostic')
       const firstEntry = diag.findIndex(x => x.item.skillId === 'pct-of-number')
       const firstMeaning = diag.findIndex(x => x.item.skillId === 'pct-meaning')
@@ -705,26 +717,20 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(gatesOf('unit-rate')).toEqual(expect.arrayContaining(['dec-divide', 'frac-equivalent']))
     let decimalGates = 0
     const seenSkills = new Set<string>()
-    for (let seed = 1; seed <= 6; seed++) {
-      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
-      let state = emptyState()
-      for (let i = 0; i < 400; i++) {
-        const step = nextStep(state, 7 + i)
-        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        // Gating is navigation (spec §7.3). A queued spot-check (§7.4) is exempt: in seed 6 a dec-meaning spot-check slip
-        // reopens dec-meaning just before the queued pct-convert spot-check, as with money-count (Ruling S5).
-        if (skillOf(step.item.skillId).strand === 'ratiosPercent' && step.context !== 'spotCheck') {
-          seenSkills.add(step.item.skillId)
-          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
-          for (const g of gatesOf(step.item.skillId)) {
-            if (skillOf(g).strand === 'decimals') decimalGates++
-            const st = an.skills.get(g)
-            expect([seed, step.item.skillId, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, step.item.skillId, g, true])
-          }
+    for (const r of knowsEverythingRuns(6)) {
+      const rs = r.state.responses
+      rs.forEach((x, i) => {
+        // Gating is navigation (spec §7.3). A queued spot-check (§7.4) is exempt: a dec-meaning spot-check slip can reopen
+        // dec-meaning just before the queued pct-convert spot-check (Stage 4 seed 6), as with money-count (Ruling S5).
+        if (skillOf(x.item.skillId).strand !== 'ratiosPercent' || x.context === 'spotCheck') return
+        seenSkills.add(x.item.skillId)
+        const an = analysisBefore(rs, i)
+        for (const g of gatesOf(x.item.skillId)) {
+          if (skillOf(g).strand === 'decimals') decimalGates++
+          const st = an.skills.get(g)
+          expect([r.seed, x.item.skillId, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([r.seed, x.item.skillId, g, true])
         }
-        const at = state.now + 20_000
-        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-      }
+      })
     }
     expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate', 'pct-of-number', 'pct-change']))
     expect(decimalGates).toBeGreaterThan(0)
@@ -733,65 +739,54 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
   // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
     let seen = 0
-    for (let seed = 1; seed <= 6; seed++) {
-      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
-      let state = emptyState()
-      for (let i = 0; i < 500; i++) {
-        const step = nextStep(state, 7 + i)
-        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        if (step.item.skillId === 'neg-dec-add-sub' && step.context !== 'spotCheck') {
-          seen++
-          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
-          const st = an.skills.get('dec-add-sub')
-          expect([seed, st === 'mastered' || st === 'assumed' || skillDone('dec-add-sub', an)]).toEqual([seed, true])
-        }
-        const at = state.now + 20_000
-        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-      }
+    for (const r of knowsEverythingRuns(6, 500)) {
+      const rs = r.state.responses
+      rs.forEach((x, i) => {
+        if (x.item.skillId !== 'neg-dec-add-sub' || x.context === 'spotCheck') return
+        seen++
+        const an = analysisBefore(rs, i)
+        const st = an.skills.get('dec-add-sub')
+        expect([r.seed, st === 'mastered' || st === 'assumed' || skillDone('dec-add-sub', an)]).toEqual([r.seed, true])
+      })
     }
     expect(seen).toBeGreaterThan(0)
   }, 60_000)
 
   test('gating: no sci-notation item before dec-multiply and neg-meaning are resolved (mastered, assumed or done)', () => {
     let seen = 0
-    for (let seed = 1; seed <= 6; seed++) {
-      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
-      let state = emptyState()
-      for (let i = 0; i < 500; i++) {
-        const step = nextStep(state, 7 + i)
-        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
-        if (step.item.skillId === 'sci-notation' && step.context !== 'spotCheck') {
-          seen++
-          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
-          for (const g of ['dec-multiply', 'neg-meaning']) {
-            const st = an.skills.get(g)
-            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
-          }
+    for (const r of knowsEverythingRuns(6, 500)) {
+      const rs = r.state.responses
+      rs.forEach((x, i) => {
+        if (x.item.skillId !== 'sci-notation' || x.context === 'spotCheck') return
+        seen++
+        const an = analysisBefore(rs, i)
+        for (const g of ['dec-multiply', 'neg-meaning']) {
+          const st = an.skills.get(g)
+          expect([r.seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([r.seed, g, true])
         }
-        const at = state.now + 20_000
-        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
-      }
+      })
     }
     expect(seen).toBeGreaterThan(0)
   }, 60_000)
 
   // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
-  test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
+  test('fresh knows-everything runs, 18 seeds: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
     // The final sweep defers a same-strand prerequisite of an entry skill still waiting on cross-strand gating, so
     // money-change (waiting on sub-across-zeros) is asked first and money-count below it is assumed once it is mastered.
+    // Premise (Stage 5 Task F4): money-change mastered in the diagnostic; the first 18 student seeds from 1–50 meeting it
+    // (Stages 1–4 asked for at least 18 of seeds 1–20).
     let assumed = 0
-    for (let seed = 1; seed <= 20; seed++) {
-      const r = run(simStudent(new Set(ALL_UNITS), 0.05, seed))
+    for (const r of runsWhere(18, x => skillStatuses(x.diagnosticState).get('money-change') === 'mastered', seed => run(simStudent(new Set(ALL_UNITS), 0.05, seed)))) {
+      const seed = r.seed
       expect([seed, r.finished]).toEqual([seed, true])
       const diag = skillStatuses(r.diagnosticState)
-      if (diag.get('money-change') !== 'mastered') continue
       expect([seed, diag.get('money-count')]).toEqual([seed, 'assumed'])
       // During the diagnostic money-count is never asked. (A slip on a spot-check reopens it afterwards, Ruling R17.)
       expect([seed, r.diagnosticState.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'money-count')]).toEqual([seed, false])
       expect([seed, spotChecks(r, 'money-count')]).toEqual([seed, SPOT_CHECK_QUESTIONS])
       assumed++
     }
-    expect(assumed).toBeGreaterThanOrEqual(18)
+    expect(assumed).toBe(18)
     const r = run(knowsEverything())
     expect(skillStatuses(r.diagnosticState).get('money-count')).toBe('assumed')
     expect(spotChecks(r, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
