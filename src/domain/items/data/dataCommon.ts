@@ -139,7 +139,12 @@ const subsets = <T>(xs: T[], k: number): T[][] =>
   (k === 0 ? [[]] : xs.flatMap((x, i) => subsets(xs.slice(i + 1), k - 1).map(rest => [x, ...rest])))
 
 /**
- * fairPick (fairChoices.ts) with the printed-value rules added: the mixture of wrong sets that keeps every rule's chance of
+ * Ruling D6: a copy of the selection loop of `fairPick` in src/domain/items/fairChoices.ts (not this part's file to
+ * edit). It differs in: the printed-value score and its opposite "not printed" added to keyScores (setScores); the pool
+ * capped at 9, not 8; no filter keeping only sets that hold a tagged wrong (every data wrong is tagged); at least 4
+ * choices when `required` is set. The controller may replace it with a hook in fairPick at integration.
+ *
+ * fairPick with the printed-value rules added: the mixture of wrong sets that keeps every rule's chance of
  * finding the key within chance + 6 points, with fewer choices when n cannot be fair; null when even 2 cannot. The pool
  * is used in order, capped at 9. With `required` (a key between gridlines), every set shown holds at least one of those
  * values, and it shows 4 choices or none (typed).
