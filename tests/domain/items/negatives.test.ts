@@ -190,7 +190,8 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
           const ans = correctValue(item)
           expect(ans, where).not.toBeNull()
           expect(bigChecks(toBig(a), op, toBig(b), toBig(ans!)), where).toBe(true)
-          expect(isNeg(a) || isNeg(b) || isNeg(ans!), where).toBe(true)
+          // Ruling T8: "What is a − b?" may be all positive (10 − 3), so the shape "a − b" has both signs.
+          if (!(op === '-' && item.format === 'symbolic')) expect(isNeg(a) || isNeg(b) || isNeg(ans!), where).toBe(true)
           // "What is a op b?" prompts show exactly those numbers.
           const m = /^What is (.+)\?$/.exec(item.prompt)
           if (m) {

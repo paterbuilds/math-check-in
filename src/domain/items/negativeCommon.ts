@@ -177,17 +177,80 @@ export const opDraw = (base: Base, a: SDec, op: Op, b: SDec, kind: SKind = 'numb
  * choice item draws its question again (up to 100 times) until the answer has the sign of a fair coin, and fairPick
  * scores the sign and size rules as SignedBalance says. × and ÷ (balance null) have slips on both sides and are fair
  * within each item. A story whose answer always has one sign also passes null.
+ *
+ * Ruling T8: the coin is tossed within the prompt's shape (promptShape: the wording with the numbers taken out, so
+ * "… degrees colder …" and "a − (−b)" are shapes), not across the template, so a student who learns which sign a shape
+ * usually has gains nothing. The first draw picks the shape (at its usual rate); the item then draws again within that
+ * shape until the answer has the coin's sign. A shape that never gives the other sign in 300 draws has its sign fixed by
+ * the wording, and the item is typed.
  */
 export function balancedOpMade(rng: Rng, n: ChoiceCount, draw: () => OpDraw, balance: SignedBalance | null = SIGNED_BALANCE): Made {
   const typedItem = rng.next() < 0.5
-  const wantNeg = !typedItem && balance ? rng.next() < 0.5 : null
-  let d = draw()
-  for (let k = 0; wantNeg !== null && k < 100 && isNeg(sCalc(d.a, d.op, d.b)!) !== wantNeg; k++) d = draw()
+  const first = draw()
+  const typedOf = (d: OpDraw): Made => signedTypedMade({ ...d.base, signedOperands: { a: d.a, b: d.b, op: d.op } }, sCalc(d.a, d.op, d.b)!, d.kind)
+  if (typedItem) return typedOf(first)
+  let d = first
+  let four: Choice[] | null = null
+  if (balance) {
+    // Every (sign, sum or difference) cell this shape can give, each with the first draw found in it.
+    const shape = promptShape(first.base.prompt)
+    const cells = new Map<string, OpDraw>([[cellOf(first), first]])
+    for (let k = 0; k < 300 && cells.size < 4; k++) {
+      const e = draw()
+      if (promptShape(e.base.prompt) === shape && !cells.has(cellOf(e))) cells.set(cellOf(e), e)
+    }
+    const signs = new Set([...cells.keys()].map(c => c[0]))
+    if (signs.size < 2) return typedOf(first) // the wording fixes the sign
+    // Four choices when the shape gives at least three cells: a cell drawn evenly, so the key's rank among ±key and
+    // ±concept is spread over the ranks. Otherwise the sign is a fair coin within the shape and two choices show.
+    const pool = [...cells.values()]
+    const fourDraw = n === 4 && cells.size >= 3 ? rng.pick(pool) : null
+    if (fourDraw) {
+      four = plusMinusFour(rng, sCalc(fourDraw.a, fourDraw.op, fourDraw.b)!, signedOpWrongs(fourDraw.a, fourDraw.b, fourDraw.op), fourDraw.kind)
+      if (four) d = fourDraw
+    }
+    if (!four) {
+      const wantNeg = rng.next() < 0.5
+      const firstNeg = cellOf(first)[0] === '-'
+      d = wantNeg === firstNeg ? first : pool.find(e => (cellOf(e)[0] === '-') === wantNeg)!
+    }
+  }
   const value = sCalc(d.a, d.op, d.b)!
   const withOps = { ...d.base, signedOperands: { a: d.a, b: d.b, op: d.op } }
-  return typedItem ? signedTypedMade(withOps, value, d.kind)
-    : signedFairMade(withOps, rng, value, signedOpChoiceWrongs(d.a, d.b, d.op), n, d.kind, balance)
+  if (four) {
+    const { speak, ...rest } = withOps
+    return { ...rest, speak: speak ?? speakMath(withOps.prompt), answer: { kind: 'choice', choiceId: sChoiceId(value) }, choices: four }
+  }
+  return signedFairMade(withOps, rng, value, signedOpChoiceWrongs(d.a, d.b, d.op), balance ? 2 : n, d.kind, balance)
 }
+
+/**
+ * Ruling T8 (b): on + and −, four choices are the key, its opposite ('sign') and the sizes combined the other way with
+ * both signs ('concept', spec §10): −3 + 8 -> 5, −5, 11, −11. Every choice has its opposite beside it, so no sign, pair
+ * or rank rule singles the key out; whether the key is the larger size depends on the question (a sum or a difference),
+ * which the battery checks per template. Three choices are not used (one ± pair and a lone choice give the pair away),
+ * so 3 asked shows 2. Null when the item has no such concept pair.
+ */
+function plusMinusFour(rng: Rng, value: SDec, wrongs: SWrong[], kind: SKind): Choice[] | null {
+  const flip = wrongs.find(w => sEq(w.value, sNeg(value)))
+  const c = wrongs.find(w => w.error === 'concept' && !sEq(sAbs(w.value), sAbs(value)) && wrongs.some(o => o.error === 'concept' && sEq(o.value, sNeg(w.value))))
+  if (!flip || !c || isZero(c.value)) return null
+  const minusC = wrongs.find(o => sEq(o.value, sNeg(c.value)))!
+  return rng.shuffle([
+    { id: sChoiceId(value), label: sShow(value, kind) },
+    ...[flip, c, minusC].map(w => ({ id: sChoiceId(w.value), label: sShow(w.value, kind), error: w.error })),
+  ])
+}
+
+/** "-s", "+d" …: the answer's sign and whether its size is the sizes added (s) or the difference (d); Ruling T8. */
+function cellOf(d: OpDraw): string {
+  const v = sCalc(d.a, d.op, d.b)!
+  const big = sCmp(sAbs(d.a), sAbs(d.b)) >= 0 ? sAbs(d.a) : sAbs(d.b)
+  return `${isNeg(v) ? '-' : '+'}${sCmp(sAbs(v), big) > 0 ? 's' : 'd'}`
+}
+
+/** The prompt's wording with every number taken out ("What is −3 − (−8)?" -> "What is # − (#)?"); Ruling T8. */
+export const promptShape = (prompt: string): string => prompt.replace(/[−-]?\$?\d[\d,]*(\.\d+)?/g, '#')
 
 /** A signed value read from a label or typed text: "−$42.50", "−1,250.75", "8". Null when not a signed value. */
 export function readSigned(text: string): SDec | null {

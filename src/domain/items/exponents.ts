@@ -83,8 +83,9 @@ function meaningWrongs(b: number, e: number, conceptOnly = false): ExprWrong[] {
 /**
  * A square of tiles or a cube of blocks showing b² or b³: "Which means the same as 7²?" (expressions). Ruling T7 sweep:
  * when no fair set of its wrong readings exists (squares: every reading above b × b has more factors, so "pick the
- * fewest terms" found the key), the item is typed instead: "How many tiles make up 7²?" (b^e; a typed 14 or 2⁷ still
- * classifies concept through expOperands, as exp-evaluate's do).
+ * fewest terms" found the key), the item is typed instead. Ruling T8: the typed question must not be answerable by
+ * counting the tiles, so it asks for the missing factor, "7² = 7 × ?" (a cube: "4³ = 4 × 4 × ?"), answer the base. It
+ * has no expOperands, since its answer is a factor, not the power's value (powerWrongs would mis-tag a typed 14).
  */
 const meaningVisual: ItemTemplate = {
   id: `${MEANING}.visual`, skillId: MEANING, format: 'visual',
@@ -96,11 +97,13 @@ const meaningVisual: ItemTemplate = {
     const shows = cube ? `This cube of blocks shows ${pw}.` : `This square of tiles shows ${pw}.`
     const extra = { visual: cube ? { kind: 'tileSquare' as const, side: b, cube: true as const } : { kind: 'tileSquare' as const, side: b }, expOperands: { base: b, exp: e } }
     const made = exprChoiceMade({ skillId: MEANING, format: 'visual', prompt: `${shows} Which means the same as ${pw}?`, ...extra }, rng, timesText(b, e), meaningWrongs(b, e), choices)
-    return made ?? typed(MEANING, 'visual', `${shows} How many ${cube ? 'blocks' : 'tiles'} make up ${pw}?`, b ** e, extra)
+    if (made) return made
+    const prompt = `${shows} Fill in the missing number: ${pw} = ${Array(e - 1).fill(b).join(' × ')} × ?`
+    return typed(MEANING, 'visual', prompt, b, { visual: extra.visual }, speakPrompt(prompt).replace(/ times\?$/, ' times what number?'))
   },
   solve: item => {
     const { base, exp } = powerIn(item.prompt)
-    if (item.answer.kind !== 'choice') return String(base ** exp)
+    if (item.answer.kind !== 'choice') return String(base)
     return item.choices!.find(c => c.label === timesText(base, exp))!.id
   },
 }

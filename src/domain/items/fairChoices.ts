@@ -133,7 +133,7 @@ function balanced(m: Map<string, number>, c: number, b: SignedBalance, target: n
     const rank = /^rank (\d+)$/.exec(k)
     if (rank) out.set(k, (v + get(`rank ${c + 1 - Number(rank[1])}`)) / 2)
     else if (k === 'positive' || k === 'negative') out.set(k, (get('positive') + get('negative')) / 2)
-    else if (k === 'largest size' || k === 'smallest size') out.set(k, (v * target) / b.sizeCap)
+    else if (k === 'largest size' || k === 'smallest size') out.set(k, (v * target) / b.sizeCap(c))
     else out.set(k, v)
   }
   return out
@@ -156,16 +156,17 @@ export const fairTarget = (c: number): number => 1 / c + 0.06
  * mirrored, the ranks r and n + 1 − r swap and so do "positive" and "negative", and fairPick scores each pair as their
  * average. Whether the key is the largest or smallest size is set by the question too (−3 + 8 is the difference of the
  * sizes, so the smallest; −3 + (−8) the sum, so the largest), so those two rules are capped at 1/2 per item (the key
- * never alone at an end, a tie with its opposite at most) and the question mix balances the rest. (A looser cap for two
- * choices, 3/4, was measured: the story mixes lean to differences, and "pick the smaller size" found the key 69–74%.)
- * The battery checks the result for every template.
+ * never alone at an end, a tie with its opposite at most) and the question mix balances the rest. With two choices the
+ * cap is 0.58 (Ruling T8: {key, −key} mostly, {key, a concept slip} about one item in six); a cap of 3/4 was measured
+ * and the story mixes, which lean to differences, let "pick the smaller size" find the key 69–74%. The battery checks
+ * the result for every template.
  */
-export interface SignedBalance { mirror: true; sizeCap: number }
-export const SIGNED_BALANCE: SignedBalance = { mirror: true, sizeCap: 0.5 }
+export interface SignedBalance { mirror: true; sizeCap: (c: number) => number }
+export const SIGNED_BALANCE: SignedBalance = { mirror: true, sizeCap: c => (c === 2 ? 0.58 : 0.5) }
 
 /**
- * The wrongs to show beside the key (rules in acrossItems are left to the generator's own balance): n − 1 of the pool, or fewer when n − 1 cannot be fair (at least 1); null when no
- * set is fair. Every set shown holds a tagged wrong. The pool is used in order and capped at 8 (most diagnostic first).
+ * The wrongs to show beside the key: n − 1 of the pool, or fewer when n − 1 cannot be fair (at least 1); null when no
+ * set is fair. With a SignedBalance the sign and size rules are scored as it says (balanced across items). Every set shown holds a tagged wrong. The pool is used in order and capped at 8 (most diagnostic first).
  */
 export function fairPick<T>(rng: Rng, key: CueOpt, pool: Candidate<T>[], n: number, balance?: SignedBalance): T[] | null {
   const cands = pool.filter(c => c.opt.v !== key.v && !pool.slice(0, pool.indexOf(c)).some(o => o.opt.v === c.opt.v)).slice(0, 8)

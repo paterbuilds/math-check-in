@@ -4,7 +4,7 @@ import { SKILLS } from '../../../src/domain/skillmap'
 import { instantiate, templatesFor } from '../../../src/domain/items/generator'
 import { registerAllTemplates } from '../../../src/domain/items'
 import type { Item } from '../../../src/domain/types'
-import { ORDER_IS_THE_SKILL, cueBound, cueRates } from '../../helpers/cueBattery'
+import { ORDER_IS_THE_SKILL, SHAPE_SIGN, cueBound, cueRates, promptShape } from '../../helpers/cueBattery'
 
 registerAllTemplates()
 
@@ -44,6 +44,18 @@ describe('Ruling T7 cue battery: how labels are read (T7 sweep)', () => {
     expect(lists['list most like the others']).toBe(1)
     expect(lists['list least like the others']).toBe(0)
   })
+  test('the sign by prompt shape (Ruling T8): numbers taken out, brackets kept; the better sign per shape', () => {
+    expect(promptShape('What is −3 − (−8.25)?')).toBe('What is # − (#)?')
+    expect(promptShape('It was −$4 at noon.')).toBe('It was # at noon.')
+    const colder = (k: number, v: number): Item => ({ ...choiceItem('a', [String(v), String(-v)]), prompt: `It was ${k}. It got colder.` })
+    const warmer = (k: number, v: number): Item => ({ ...choiceItem('a', [String(v), String(-v)]), prompt: `It was ${k}. It got warmer.` })
+    // 20 "colder" items with negative keys and 20 "warmer" items with positive keys: the shape finds every key.
+    const fixed = [...Array.from({ length: 20 }, (_, i) => colder(i, -3)), ...Array.from({ length: 20 }, (_, i) => warmer(i, 3))]
+    expect(cueRates(fixed)[SHAPE_SIGN]).toBe(1)
+    expect(cueRates(fixed)['positive']).toBe(0.5)
+    // Shapes seen fewer than 20 times are pooled.
+    expect(cueRates([colder(1, -3), warmer(1, 3)])[SHAPE_SIGN]).toBe(0.5)
+  })
   test('ORDER_IS_THE_SKILL leaves out rank and sign rules, keeps size rules', () => {
     const r = cueRates([choiceItem('a', ['5', '−3', '−11'])], ORDER_IS_THE_SKILL)
     expect(Object.keys(r).filter(k => /rank|positive|negative|middle|odd sign/.test(k))).toEqual([])
@@ -72,6 +84,30 @@ describe('Ruling T7 cue battery over every Stage 4 choice template (T7 sweep)', 
     }
     expect(bad).toEqual([])
   }, 300_000)
+  /**
+   * Templates that are always typed (T7 sweep and Ruling T8; their format kept). Every other template must keep a share
+   * of choice items, so a template that goes fully typed by accident is caught here.
+   */
+  const ALWAYS_TYPED = [
+    'neg-meaning.visual', 'neg-meaning.story.forecast', 'neg-meaning.story.sealevel', 'neg-meaning.story.overdraft',
+    'abs-value.story.bill', 'neg-subtract.story.temperature', 'neg-subtract.story.elevation', 'neg-subtract.story.garage',
+    'exp-evaluate.story.codes', 'exp-evaluate.story.crate', 'exp-evaluate.story.room', 'sqrt.visual', 'sqrt.story.garden',
+    'sqrt.story.lot', 'sqrt.story.tiles', 'exp-order-of-ops.story.island', 'exp-order-of-ops.story.patio',
+    'exp-order-of-ops.story.rugs', 'sci-notation.toStandard', 'sci-notation.story.population', 'sci-notation.story.storage',
+    'sci-notation.story.sun', 'sci-notation.story.tiny',
+  ]
+  /** The least share of choice items at 4 choices (10%), but exp-evaluate.symbolic: only 10ᵉ has a fair set (about 1–2%). */
+  const MIN_SHARE: Record<string, number> = { 'exp-evaluate.symbolic': 0.004 }
+  test('always-typed templates are exactly the list; every other template keeps a share of choice items', () => {
+    const seen: string[] = []
+    for (const t of STAGE4) {
+      const share = Array.from({ length: 500 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, 4)).filter(i => i.choices).length / 500
+      if (ALWAYS_TYPED.includes(t.id)) expect([t.id, share]).toEqual([t.id, 0])
+      else expect([t.id, share >= (MIN_SHARE[t.id] ?? 0.1)], `${t.id}: ${share}`).toEqual([t.id, true])
+      seen.push(t.id)
+    }
+    expect(ALWAYS_TYPED.filter(id => !seen.includes(id))).toEqual([])
+  })
   test('every choice item of these templates is read by the battery (no label it cannot read)', () => {
     const unread: string[] = []
     for (const t of STAGE4) {

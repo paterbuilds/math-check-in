@@ -95,6 +95,8 @@ describe('adaptive engine', () => {
   // Task 10 fix round 2: room and root stories typed, choices only where every rank is open; seed 17 230 -> 228, mean
   // 224.25 -> 223.95, max 233, min 209.
   // T7 sweep (no single-rule guess in Stage 4 choices): seed 17 228 -> 228, mean 223.95 -> 224.7, max 233 -> 232, min 209.
+  // Ruling T8 (sign fair within prompt shapes; tile items ask the power): seed 17 228 -> 228, mean 224.7 -> 223.8, max 232
+  // -> 231, min 209.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()

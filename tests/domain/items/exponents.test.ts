@@ -126,8 +126,9 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
         expectSpeakClean(item.speak)
         expect(item.speak, where).not.toMatch(/[0-9+−×÷=$%|√]/)
         expect(item.speak, where).toMatch(/^[A-Z]/)
-        // Every item names its power (classification, Task 10); nothing here is signed.
-        expect(item.expOperands, where).toBeDefined()
+        // Every item names its power (classification, Task 10), but a tile picture's typed missing factor (Ruling T8:
+        // "7² = 7 × ?", answer 7, not the power's value); nothing here is signed.
+        if (!/Fill in the missing number/.test(item.prompt)) expect(item.expOperands, where).toBeDefined()
         expect(item.signed, where).toBeUndefined()
         if (item.answer.kind !== 'choice') expect(item.answer.kind, where).toBe('number')
         if (item.choices) {
@@ -239,6 +240,17 @@ describe('ranges (spec §7.2)', () => {
 })
 
 describe('skill-specific items', () => {
+  test('exp-meaning: a typed tile picture asks the missing factor (Ruling T8: never a tile count), answer the base', () => {
+    const typedVis = itemsOf('exp-meaning', 300, 'visual').filter(i => i.answer.kind !== 'choice')
+    expect(typedVis.length).toBeGreaterThan(0)
+    for (const i of typedVis) {
+      const v = i.visual as { side: number; cube?: true }
+      expect(i.prompt, i.prompt).not.toMatch(/how many/i)
+      expect(i.prompt, i.prompt).toMatch(v.cube ? new RegExp(`= ${v.side} × ${v.side} × \\?$`) : new RegExp(`= ${v.side} × \\?$`))
+      expect(i.answer, i.prompt).toEqual({ kind: 'number', value: v.side })
+      expect(i.speak, i.prompt).toMatch(/times what number\?$/)
+    }
+  })
   test('exp-meaning: square and cube tile pictures name the matching power; the side is the base', () => {
     const vis = itemsOf('exp-meaning', 300, 'visual')
     expect(vis.some(i => i.visual?.kind === 'tileSquare' && !i.visual.cube)).toBe(true)
@@ -255,7 +267,7 @@ describe('skill-specific items', () => {
   })
   test('exp-meaning: "which means" items never read the answer aloud (no "times", "plus" in the speak)', () => {
     for (const i of [...itemsOf('exp-meaning', 200, 'visual'), ...itemsOf('exp-meaning', 200, 'symbolic')]) {
-      if (/^Which means|Which means the same as \d/.test(i.prompt) || i.format === 'visual') expect(i.speak, i.prompt).not.toMatch(/times|plus/)
+      if (/^Which means|Which means the same as \d/.test(i.prompt)) expect(i.speak, i.prompt).not.toMatch(/times|plus/)
     }
   })
   test('exp-meaning: the base-times-exponent (3 × 4) and swapped (4 × 4 × 4) choices both appear, tagged concept', () => {
@@ -304,10 +316,10 @@ describe('skill-specific items', () => {
       expect([n, where.size >= 3], `positions ${[...where]}`).toEqual([n, true])
     }
   })
-  test('exp-order-of-ops: choice items offer the + before the power (2 + 3² -> 25) and the power taken first ((2 + 3)² -> 13), concept', () => {
+  test('exp-order-of-ops: choice items offer the + before the power (2 + 3² -> 25), concept; a bare (2 + 3)² is typed and 13 classifies concept', () => {
     const items = itemsOf('exp-order-of-ops', 400, 'symbolic', 4).filter(i => i.choices)
     expect(items.length).toBeGreaterThan(50)
-    let addFirst = 0, powerFirst = 0
+    let addFirst = 0
     for (const i of items) {
       const expr = /^(.+) = \?$/.exec(i.prompt)![1]
       let m = /^(\d+) ([+×]) (\d+)([²³])$/.exec(expr)
@@ -315,15 +327,21 @@ describe('skill-specific items', () => {
         const w = addFirstWrong(Number(m[1]), m[2] as '+' | '×', Number(m[3]), supNum(m[4]))!
         if (i.choices!.some(c => num(c.label) === w.value && c.error === 'concept')) addFirst++
       }
-      m = /^\((\d+) ([+−]) (\d+)\)([²³])$/.exec(expr)
-      if (m) {
-        const w = powerFirstWrong(Number(m[1]), m[2] === '+' ? '+' : '-', Number(m[3]), supNum(m[4]))
-        if (w && i.choices!.some(c => num(c.label) === w.value && c.error === 'concept')) powerFirst++
-      }
     }
     expect(addFirst).toBeGreaterThan(0)
-    // T7 sweep: a bare (a + b)² is typed (its slips sit on one side of the key); the power-first slip is met typed.
-    expect(powerFirst).toBeGreaterThanOrEqual(0)
+    // T7 sweep: a bare (a + b)² is typed (its slips sit on one side of the key), so the power-first slip is met typed.
+    const bare = itemsOf('exp-order-of-ops', 400, 'symbolic', 4).filter(i => /^\(\d+ [+−] \d+\)[²³] = \?$/.test(i.prompt))
+    expect(bare.length).toBeGreaterThan(0)
+    let checked = 0
+    for (const i of bare) {
+      expect(i.answer.kind, i.prompt).not.toBe('choice')
+      const m = /^\((\d+) ([+−]) (\d+)\)([²³])/.exec(i.prompt)!
+      const w = powerFirstWrong(Number(m[1]), m[2] === '+' ? '+' : '-', Number(m[3]), supNum(m[4]))
+      if (!w) continue
+      expect(classifyError(i, String(w.value)), i.prompt).toBe('concept')
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
   })
 })
 

@@ -29,6 +29,11 @@ import type { Item } from '../../src/domain/types'
  * (the one ×, + or power among the others), the choices whose term count another choice shares. The other value rules
  * (perfect square, trailing zeros, near neighbours, signs) are left out for expressions: they need the value worked out
  * and then tested, which is not a guess.
+ * The sign by prompt shape (Ruling T8): a student who has seen many items learns which sign the key usually has for a
+ * given wording ("… degrees colder …" is negative). The shape is the prompt with every number replaced by "#" (brackets
+ * kept, so "a − (−b)" and "a − b" are different shapes); shapes seen fewer than 20 times are pooled. In each shape the
+ * student picks the positive or the negative choices, whichever finds the key more often there; the rate is over all
+ * the items. Signed values only (not expressions or lists).
  * Lists (T7 sweep): the list most like the others (fewest places that differ, summed: the centre of a cluster of swaps)
  * and the least like them; the lists that start negative, start positive, end negative, end positive.
  */
@@ -123,7 +128,13 @@ const oddOut = <T>(opts: Opt[], f: (o: Opt) => T): Opt[] => {
  * list rules that need no ordering (the list most or least like the others).
  */
 export const ORDER_IS_THE_SKILL = (rule: string): boolean =>
-  /^rank /.test(rule) || ['middle', 'positive', 'negative', 'odd sign out'].includes(rule) || /^list (starts|ends) /.test(rule)
+  /^rank /.test(rule) || ['middle', 'positive', 'negative', 'odd sign out', SHAPE_SIGN].includes(rule) || /^list (starts|ends) /.test(rule)
+
+/** The sign-by-prompt-shape rule (Ruling T8). */
+export const SHAPE_SIGN = 'sign by prompt shape'
+
+/** A prompt with its numbers replaced by "#" ("What is −3 − (−8)?" -> "What is # − (#)?"). */
+export const promptShape = (prompt: string): string => prompt.replace(/[−-]?\$?\d[\d,]*(\.\d+)?/g, '#')
 
 export function cueRates(items: Item[], exempt: (rule: string) => boolean = () => false): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
@@ -133,9 +144,17 @@ export function cueRates(items: Item[], exempt: (rule: string) => boolean = () =
     sum[rule] = (sum[rule] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
     count[rule] = (count[rule] ?? 0) + 1
   }
+  const shapes = new Map<string, { pos: number; neg: number; n: number }>()
   for (const it of items) {
     const opts = optionsOf(it)
     if (!opts) continue
+    if (!opts[0].list && !opts.some(o => o.form)) {
+      const score = (set: Opt[]): number => { const s = set.length ? set : opts; return s.some(o => o.key) ? 1 / s.length : 0 }
+      const k = promptShape(it.prompt)
+      const g = shapes.get(k) ?? { pos: 0, neg: 0, n: 0 }
+      g.pos += score(opts.filter(o => o.v > 0)); g.neg += score(opts.filter(o => o.v < 0)); g.n++
+      shapes.set(k, g)
+    }
     if (opts[0].list) {
       const diff = (a: number[], b: number[]): number => a.filter((x, i) => x !== b[i]).length
       const dist = opts.map(o => opts.reduce((t, p) => t + diff(o.list!, p.list!), 0))
@@ -194,6 +213,16 @@ export function cueRates(items: Item[], exempt: (rule: string) => boolean = () =
   }
   const out: CueRates = {}
   for (const k of Object.keys(sum)) out[k] = sum[k] / count[k]
+  if (shapes.size && !exempt(SHAPE_SIGN)) {
+    const pooled = { pos: 0, neg: 0, n: 0 }
+    let hit = 0, total = 0
+    for (const g of shapes.values()) {
+      if (g.n < 20) { pooled.pos += g.pos; pooled.neg += g.neg; pooled.n += g.n; continue }
+      hit += Math.max(g.pos, g.neg); total += g.n
+    }
+    hit += Math.max(pooled.pos, pooled.neg); total += pooled.n
+    out[SHAPE_SIGN] = hit / total
+  }
   return out
 }
 

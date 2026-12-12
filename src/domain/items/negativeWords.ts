@@ -4,7 +4,7 @@ import { sEq, sLabel, sMoneyLabel, sNeg } from '../signedDec'
 import type { SDec } from '../signedDec'
 import { speakMath } from '../speakMath'
 import type { ItemTemplate } from './generator'
-import { balancedOpMade, opDraw, readSigned, sAbs, sCalc, sChoiceId, sInt, signedAnswerFor, signedChoiceMade, signedTypedMade } from './negativeCommon'
+import { balancedOpMade, opDraw, readSigned, sAbs, sCalc, sChoiceId, sInt, signedAnswerFor, signedTypedMade } from './negativeCommon'
 import type { SKind } from './negativeCommon'
 import { distanceMade, trickyFor } from './negatives'
 import type { Made } from './wholeOpsCommon'
@@ -60,36 +60,31 @@ const fair = (a: number, b: number): boolean => Math.abs(a) !== Math.abs(b) && a
 const MEANING = 'neg-meaning'
 
 /**
- * "Write … as a number" (typed) or "Which number shows …?" (two choices: the value and the sign flipped, 'sign').
- * Ruling T7 sweep: callers draw a choice item below zero half the time, so neither the smaller nor the negative choice
- * finds the key more than half the time; 0 ("you can't go below zero") is no longer offered, since it sat above every
- * negative key.
+ * "Write … as a number", typed. Ruling T8: the wording fixes the sign ("below zero" is always negative), so two choices
+ * (the value and its opposite) were answered from the wording alone by a student who had seen a few; these stories are
+ * typed (format word kept). A typed opposite is still 'sign'.
  */
-function meaningMade(rng: Rng, typed: boolean, head: string, what: string, value: SDec, kind: SKind = 'number'): Made {
-  if (typed) return signedTypedMade(base(MEANING, `${head} Write ${what} as a number.`), value, kind)
-  return signedChoiceMade(base(MEANING, `${head} Which number shows ${what}?`), rng, value, [{ value: sNeg(value), error: 'sign' }], 2, kind)
+function meaningMade(head: string, what: string, value: SDec, kind: SKind = 'number'): Made {
+  return signedTypedMade(base(MEANING, `${head} Write ${what} as a number.`), value, kind)
 }
 
 const meaningForecast = story(MEANING, 'forecast', rng => {
-  const typed = rng.next() < 0.5
-  const k = rng.int(2, 30), below = rng.next() < (typed ? 0.75 : 0.5)
+  const k = rng.int(2, 30), below = rng.next() < 0.75
   const head = below ? `The weather report says tonight's low will be ${k} degrees below zero.` : `The weather report says tomorrow's high will be ${k} degrees above zero.`
-  return meaningMade(rng, typed, head, 'that temperature', sInt(below ? -k : k))
+  return meaningMade(head, 'that temperature', sInt(below ? -k : k))
 }, item => {
   const m = match(item.prompt, /be (\d+) degrees (below|above) zero/)
   return signedAnswerFor(item, sInt((m[2] === 'below' ? -1 : 1) * Number(m[1])))
 })
 
 const meaningSeaLevel = story(MEANING, 'sealevel', rng => {
-  const typed = rng.next() < 0.5
   const k = rng.int(5, 95)
-  // Choice items: below sea level half the time (a diver or the campground), above it half the time.
-  const diver = typed ? rng.next() < 0.5 : false
-  const below = diver || rng.next() < (typed ? 0.75 : 0.5)
+  const diver = rng.next() < 0.5
+  const below = diver || rng.next() < 0.75
   const head = diver
     ? `A diver is swimming ${k} feet below sea level. Sea level is 0 feet.`
     : `A sign at a desert campground says it sits ${k} feet ${below ? 'below' : 'above'} sea level. Sea level is 0 feet.`
-  return meaningMade(rng, typed, head, diver ? "the diver's elevation in feet" : "the campground's elevation in feet", sInt(below ? -k : k))
+  return meaningMade(head, diver ? "the diver's elevation in feet" : "the campground's elevation in feet", sInt(below ? -k : k))
 }, item => {
   const m = match(item.prompt, /(\d+) feet (below|above) sea level/)
   return signedAnswerFor(item, sInt((m[2] === 'below' ? -1 : 1) * Number(m[1])))
@@ -98,7 +93,7 @@ const meaningSeaLevel = story(MEANING, 'sealevel', rng => {
 /** Always typed (Ruling T7 sweep): an overdrawn balance is always negative, so two choices put the key lowest every time. */
 const meaningOverdraft = story(MEANING, 'overdraft', rng => {
   const c = centsIn(rng, 5, 95)
-  return meaningMade(rng, true, `Your bank account is overdrawn by ${sMoneyLabel(cash(c))}.`, 'your account balance', cash(-c), 'money')
+  return meaningMade(`Your bank account is overdrawn by ${sMoneyLabel(cash(c))}.`, 'your account balance', cash(-c), 'money')
 }, item => signedAnswerFor(item, sNeg(read(match(item.prompt, /overdrawn by (\$[\d,]+\.\d{2})/)[1]))))
 
 // ---------- neg-compare (multiple choice: which value is picked is the diagnosis) ----------

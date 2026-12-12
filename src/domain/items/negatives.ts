@@ -51,14 +51,16 @@ const sized = (rng: Rng, lo: number, hi: number, negative: boolean): SDec => sIn
 /**
  * a + b (op '+') or a − b (op '-') on integers: at least one negative in the numbers or the answer, sizes different, no
  * zero, every number and the answer within 1–99. Mixed signs give a positive answer half the time.
+ * positiveOk (Ruling T8, "What is a − b?" items): a − b with both numbers positive may also have a positive answer
+ * (10 − 3), so the shape "a − b" does not always have a negative answer.
  */
-function intAddSub(rng: Rng, op: '+' | '-'): { a: SDec; b: SDec } {
+function intAddSub(rng: Rng, op: '+' | '-', positiveOk = false): { a: SDec; b: SDec } {
   for (;;) {
     const combo = op === '+' ? rng.pick(['-+', '+-', '--'] as const) : rng.pick(['+-', '-+', '--', '++'] as const)
     const a = sized(rng, 1, 99, combo[0] === '-'), b = sized(rng, 1, 99, combo[1] === '-')
     const r = sCalc(a, op, b)!
     if (sEq(sAbs(a), sAbs(b)) || r.d.units === 0 || r.d.units > 99) continue
-    if (combo === '++' && !isNeg(r)) continue // 3 − 10: every number positive, the answer negative
+    if (combo === '++' && !isNeg(r) && !positiveOk) continue // 3 − 10: every number positive, the answer negative
     return { a, b }
   }
 }
@@ -455,7 +457,7 @@ const addSpot: ItemTemplate = {
 
 const subSymbolic: ItemTemplate = {
   id: `${SUB}.symbolic`, skillId: SUB, format: 'symbolic',
-  make(rng, { choices }) { return opMade(rng, SUB, choices, () => ({ ...intAddSub(rng, '-'), op: '-' })) },
+  make(rng, { choices }) { return opMade(rng, SUB, choices, () => ({ ...intAddSub(rng, '-', true), op: '-' })) },
   solve: solveOpPrompt,
 }
 
@@ -484,7 +486,8 @@ function randSigned(rng: Rng, hi: number, negative: boolean, kind: SKind): SDec 
   return sAdd({ neg: negative, d: { units: units || 1, places } }, sInt(0))
 }
 
-function decOperands(rng: Rng, kind: SKind): { a: SDec; b: SDec; op: '+' | '-' } {
+/** Like intAddSub, with decimals or money and either operation (positiveOk as there). */
+function decOperands(rng: Rng, kind: SKind, positiveOk = false): { a: SDec; b: SDec; op: '+' | '-' } {
   for (;;) {
     const op = rng.pick(['+', '-'] as const)
     const combo = op === '+' ? rng.pick(['-+', '+-', '--'] as const) : rng.pick(['+-', '-+', '--', '++'] as const)
@@ -492,7 +495,7 @@ function decOperands(rng: Rng, kind: SKind): { a: SDec; b: SDec; op: '+' | '-' }
     const a = randSigned(rng, hi, combo[0] === '-', kind), b = randSigned(rng, hi, combo[1] === '-', kind)
     const r = sCalc(a, op, b)!
     if (sEq(sAbs(a), sAbs(b)) || r.d.units === 0) continue
-    if (combo === '++' && !isNeg(r)) continue
+    if (combo === '++' && !isNeg(r) && !positiveOk) continue
     return { a, b, op }
   }
 }
@@ -501,7 +504,7 @@ const decSymbolic: ItemTemplate = {
   id: `${DEC}.symbolic`, skillId: DEC, format: 'symbolic',
   make(rng, { choices }) {
     const kind: SKind = rng.next() < 0.5 ? 'money' : 'decimal'
-    return opMade(rng, DEC, choices, () => ({ ...decOperands(rng, kind), kind }))
+    return opMade(rng, DEC, choices, () => ({ ...decOperands(rng, kind, true), kind }))
   },
   solve: solveOpPrompt,
 }

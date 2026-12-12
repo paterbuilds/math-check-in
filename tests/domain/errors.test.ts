@@ -596,12 +596,13 @@ describe('classifyError: signed items (Negatives, spec §10)', () => {
         }
       }
     }
-    // T7 sweep: fewer choice items (some typed, some with fewer choices) than the 3,000+ before.
-    expect(checked).toBeGreaterThan(1500)
-    // T7 sweep: + and − choice items show the key and its opposite only (any other slip let 'pick the smaller size' find
-    // the key), so their concept and regrouping tags are met on typed answers (classifyError: signed items, above).
-    for (const k of ['neg-add/word/sign', 'neg-add/symbolic/sign', 'neg-subtract/word/sign', 'neg-dec-add-sub/word/sign',
-      'neg-mul-div/word/fact', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept', 'neg-meaning/word/sign']) expect(seen, k).toContain(k)
+    // T7 sweep and Ruling T8: fewer choice items than the 3,000+ before (measured 2,368 after T8).
+    expect(checked).toBeGreaterThan(2200)
+    // Ruling T8: + and − show {±key, ±concept} at 4 choices (concept: the sizes combined the other way), else 2 choices;
+    // neg-meaning and neg-subtract stories are typed (their wording fixes the sign), so their tags are met typed.
+    for (const k of ['neg-add/word/sign', 'neg-add/symbolic/sign', 'neg-add/symbolic/concept', 'neg-add/word/concept',
+      'neg-subtract/symbolic/concept', 'neg-dec-add-sub/symbolic/concept', 'neg-dec-add-sub/word/sign',
+      'neg-mul-div/word/fact', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept']) expect(seen, k).toContain(k)
     expect(unmatched.slice(0, 20)).toEqual([])
   })
 })
@@ -779,7 +780,7 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
         }
       }
     }
-    expect(checked).toBeGreaterThan(2000)
+    expect(checked).toBeGreaterThan(2300) // measured 2,494 (Ruling T8)
     // T7 sweep: √n items are typed and exp-evaluate items almost always are (their honest slips cannot hide the key), so
     // their tags are checked on typed answers above (3⁴ -> 12, 64; 10⁴ -> 1,000; √49 -> 24.5, 49; √900 -> 300, 3).
     for (const k of ['exp-meaning/symbolic/concept', 'exp-meaning/visual/concept', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept', 'exp-order-of-ops/word/lostTrack',
