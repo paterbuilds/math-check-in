@@ -669,13 +669,16 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     expect(classifyError(ooo('12² − 3²', 135, true), '81')).toBe('concept')
     expect(classifyError(ooo('12² − 3²', 135, true), '18')).toBe('concept')
   })
-  test('fix round 1: story slips — a power dropped, a term or the multiplier left out — are concept; not on symbolic items', () => {
+  test('story slips: a power dropped, one power as base × exponent, the price applied to the fee are concept; a term or the multiplier left out is lostTrack (fix round 2); none on symbolic items', () => {
     expect(classifyError(ooo('4 × 5² + 40', 140, true), '60')).toBe('concept') // 4 × 5 + 40: the square dropped
-    expect(classifyError(ooo('4 × 5² + 40', 140, true), '100')).toBe('concept') // delivery left out
-    expect(classifyError(ooo('4 × 5² + 40', 140, true), '65')).toBe('concept') // the price left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '100')).toBe('lostTrack') // delivery left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '65')).toBe('lostTrack') // the price left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '260')).toBe('concept') // 4 × (25 + 40): the price applied to the fee
     expect(classifyError(ooo('12² − 3²', 135, true), '141')).toBe('concept') // 12² − 3: the island's side not squared
-    expect(classifyError(ooo('12² − 3²', 135, true), '144')).toBe('concept') // the island left out
-    expect(classifyError(ooo('3 × 5²', 75, true), '25')).toBe('concept') // one rug
+    expect(classifyError(ooo('12² − 3²', 135, true), '144')).toBe('lostTrack') // the island left out
+    expect(classifyError(ooo('12² − 3²', 135, true), '138')).toBe('concept') // 12² − 3 × 2
+    expect(classifyError(ooo('12² − 3²', 135, true), '15')).toBe('concept') // 12 × 2 − 3²
+    expect(classifyError(ooo('3 × 5²', 75, true), '25')).toBe('lostTrack') // one rug
     expect(classifyError(ooo('3 × 5²', 75, true), '15')).toBe('concept') // 3 × 5: the square dropped
     expect(classifyError(ooo('2 + 3²', 11), '5')).toBe('unknown') // symbolic: no story rules
   })
@@ -686,8 +689,18 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
   test('fix round 1: a room story typed 4s (the distance around) and a crate typed b² (one face) are concept', () => {
     const story = (b: number, e: number): Item => ({ ...power(b, e), format: 'word' })
     expect(classifyError(story(12, 2), '48')).toBe('concept')
+    expect(classifyError(story(12, 2), '156')).toBe('fact') // room stories are typed (Ruling T7): s(s + 1) keeps its tag
     expect(classifyError(story(4, 3), '16')).toBe('concept')
     expect(classifyError(power(12, 2), '48')).not.toBe('concept')
+  })
+  test('typed root stories (Ruling T7: no choices) keep their slips: n ÷ 2, n, n ÷ 4, the zeros dropped concept; a zero off placeValue', () => {
+    const story = (k: number): Item => ({ ...root(k), format: 'word' })
+    expect(classifyError(story(12), '72')).toBe('concept')
+    expect(classifyError(story(12), '36')).toBe('concept') // 144 ÷ 4
+    expect(classifyError(story(50), '25')).toBe('concept') // 2,500 with the zeros dropped
+    expect(classifyError(story(50), '625')).toBe('concept') // 2,500 ÷ 4
+    expect(classifyError(story(50), '5')).toBe('placeValue')
+    expect(classifyError(root(12), '36')).not.toBe('concept') // symbolic: no story slips
   })
   test('fix round 1: scientific notation — the power ignored is concept; placeValue only for 1–3 places', () => {
     expect(classifyError(sci('4.5', 6), '4.5')).toBe('concept')
@@ -729,15 +742,17 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     return { item: { ...item, answer, choices: undefined }, text }
   }
 
-  test('every tagged Exponents distractor, typed as text, classifies to its own tag (300 seeds)', () => {
+  test('every tagged Exponents distractor, typed as text, classifies to its own tag (300 seeds × 2, 3 and 4 choices)', () => {
     const unmatched: string[] = []
     const seen = new Set<string>()
     let checked = 0
     for (const skillId of ['exp-meaning', 'exp-evaluate', 'sqrt', 'exp-order-of-ops', 'sci-notation']) {
       for (const format of ['visual', 'symbolic', 'word'] as const) {
-        for (let seed = 1; seed <= 300; seed++) {
+        for (let i = 0; i < 900; i++) {
+          // Stories offer choices only where their slips can hide the key at every rank (Ruling T7): often 2 or 3.
+          const seed = Math.floor(i / 3) + 1, choices = ((i % 3) + 2) as 2 | 3 | 4
           let item: Item
-          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break }
+          try { item = generateItem(skillId, { seed, choices, format }) } catch { break }
           if (item.answer.kind !== 'choice') continue
           const t = typedExp(item)
           if (!t) continue
@@ -760,8 +775,8 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     }
     expect(checked).toBeGreaterThan(2000)
     for (const k of ['exp-meaning/symbolic/concept', 'exp-meaning/visual/concept', 'exp-evaluate/symbolic/concept', 'exp-evaluate/symbolic/placeValue',
-      'exp-evaluate/symbolic/fact', 'exp-evaluate/word/concept', 'exp-evaluate/word/fact', 'sqrt/symbolic/concept', 'sqrt/symbolic/placeValue',
-      'sqrt/visual/concept', 'sqrt/word/concept', 'sqrt/word/placeValue', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept',
+      'exp-evaluate/symbolic/fact', 'exp-evaluate/word/concept', 'sqrt/symbolic/concept', 'sqrt/symbolic/placeValue',
+      'sqrt/visual/concept', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept', 'exp-order-of-ops/word/lostTrack',
       'sci-notation/symbolic/concept', 'sci-notation/symbolic/placeValue', 'sci-notation/word/concept', 'sci-notation/word/placeValue']) expect(seen, k).toContain(k)
     expect(unmatched.slice(0, 20)).toEqual([])
   })

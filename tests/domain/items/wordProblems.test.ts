@@ -23,6 +23,7 @@ import { readSigned, sCalc } from '../../../src/domain/items/negativeCommon'
 import { sEq } from '../../../src/domain/signedDec'
 import type { Dec, Item } from '../../../src/domain/types'
 import { expectSpeakClean } from '../../helpers/speakClean'
+import { cueBound, cueRates } from '../../helpers/cueBattery'
 
 registerAllTemplates()
 const WORD_TEMPLATES = [...STAGE1_WORD_TEMPLATES, ...FRACTION_WORD_TEMPLATES, ...MEASUREMENT_WORD_TEMPLATES, ...DECIMAL_WORD_TEMPLATES, ...RATIO_PERCENT_WORD_TEMPLATES, ...NEGATIVE_WORD_TEMPLATES, ...EXPONENT_WORD_TEMPLATES]
@@ -545,8 +546,10 @@ describe('exponent word problems (Task 10)', () => {
       }
     }
   })
-  test('typed and multiple-choice items appear for every skill', () => {
-    for (const id of ['exp-evaluate', 'sqrt', 'exp-order-of-ops', 'sci-notation']) {
+  test('typed and multiple-choice items appear for every skill but sqrt, whose stories are typed (Ruling T7)', () => {
+    const roots = EXPONENT_WORD_TEMPLATES.filter(t => t.skillId === 'sqrt').flatMap(t => [2, 3, 4].flatMap(n => items(t, 100, n as 2 | 3 | 4)))
+    expect(roots.every(i => i.answer.kind === 'number')).toBe(true)
+    for (const id of ['exp-evaluate', 'exp-order-of-ops', 'sci-notation']) {
       const all = EXPONENT_WORD_TEMPLATES.filter(t => t.skillId === id).flatMap(t => items(t, 60))
       expect(all.some(i => i.answer.kind === 'choice'), id).toBe(true)
       expect(all.some(i => i.answer.kind !== 'choice'), id).toBe(true)
@@ -576,8 +579,8 @@ describe('exponent word problems (Task 10)', () => {
             if (k === Math.min(...vs)) min++
           }
         }
-        // Measured (500 seeds, fix round 1): number stories 0–45% at either end at n=3 (roots: never the largest, 45% the
-        // smallest) and 0–31% at n=4 (rankedChoices); scientific
+        // Number stories now spread every rank evenly (rankedChoices, Ruling T7; the cue battery below is the stricter check);
+        // scientific
         // notation (sciChoices, as Task 9) up to 44% the largest exponent at n=3 and 41% at n=4 (all-large population, storage).
         const bound = t.skillId === 'sci-notation' ? 0.6 : n === 3 ? 0.45 : 0.35
         if (total) {
@@ -587,37 +590,19 @@ describe('exponent word problems (Task 10)', () => {
       }
     }
   })
-  /**
-   * Test-wise guessing on number stories (Task 10 review, fix round 1), averaged over 500 seeds; a strategy left with k
-   * candidates, the key among them, scores 1/k:
-   * - cluster: the choices with another choice 2–50 away (near misses built around the key would all sit there);
-   * - zeros: the choices with the most trailing zeros (a round key among unround fills).
-   */
-  function cueRates(t: (typeof EXPONENT_WORD_TEMPLATES)[number], n: 3 | 4): { cluster: number; zeros: number; items: number } {
-    const its = items(t, 500, n).filter(i => i.choices)
-    let cluster = 0, zeros = 0
-    for (const it of its) {
-      const vs = it.choices!.map(c => ({ v: Number(c.label.replace(/,/g, '')), key: c.id === (it.answer as { choiceId: string }).choiceId }))
-      const score = (set: typeof vs): number => (set.some(x => x.key) ? 1 / set.length : 0)
-      const near = vs.filter(x => vs.some(y => y !== x && Math.abs(y.v - x.v) >= 2 && Math.abs(y.v - x.v) <= 50))
-      cluster += score(near.length ? near : vs)
-      const tz = (v: number): number => { let k = 0; while (v > 0 && v % 10 === 0) { v /= 10; k++ } return k }
-      const most = Math.max(...vs.map(x => tz(x.v)))
-      zeros += score(vs.filter(x => tz(x.v) === most))
-    }
-    return { cluster: cluster / Math.max(1, its.length), zeros: zeros / Math.max(1, its.length), items: its.length }
-  }
-  test('no cue from near misses or round numbers: cluster and zeros guessing ≤ 45% at n=3, ≤ 35% at n=4', () => {
-    for (const t of EXPONENT_WORD_TEMPLATES.filter(x => x.skillId !== 'sci-notation')) {
-      for (const n of [3, 4] as const) {
-        const r = cueRates(t, n)
-        if (!r.items) continue
-        const bound = n === 3 ? 0.45 : 0.35
-        expect(r.cluster, `${t.id} n=${n} cluster`).toBeLessThanOrEqual(bound)
-        expect(r.zeros, `${t.id} n=${n} zeros`).toBeLessThanOrEqual(bound)
+  test('Ruling T7 cue battery: no single-rule guess beats chance + 15 points at n = 2, 3, 4 (1000 seeds per story)', () => {
+    const bad: string[] = []
+    for (const t of EXPONENT_WORD_TEMPLATES) {
+      for (const n of [2, 3, 4] as const) {
+        const its = items(t, 1000, n).filter(i => i.choices)
+        for (const size of [2, 3, 4]) {
+          const rates = cueRates(its.filter(i => i.choices!.length === size))
+          for (const [rule, v] of Object.entries(rates)) if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n}: ${rule} ${(100 * v).toFixed(0)}%`)
+        }
       }
     }
-  })
+    expect(bad).toEqual([])
+  }, 120_000)
   test('choices are mostly the tagged slips: ≥ 1 tagged wrong in every item, and ≥ 1.5 on average at n=3', () => {
     for (const t of EXPONENT_WORD_TEMPLATES) {
       for (const n of [2, 3, 4] as const) {

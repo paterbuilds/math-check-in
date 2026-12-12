@@ -10,6 +10,7 @@ import { evalExpr, firstFalseLine } from '../../../src/domain/items/wholeOpsComm
 import type { Item } from '../../../src/domain/types'
 import { exponentSignIgnored, notNormalised, pointMovedWrong, sciText, standardText } from '../../../src/domain/items/sciNotation'
 import { expectSpeakClean } from '../../helpers/speakClean'
+import { cueBound, cueRates } from '../../helpers/cueBattery'
 
 registerAllTemplates()
 
@@ -725,5 +726,24 @@ describe('scientific notation: read-aloud (spec §8.4)', () => {
         }
       }
     }
+  })
+})
+
+describe('Ruling T7 cue battery on the Task 9 scientific notation choice items', () => {
+  // The Task 8 exp-evaluate, sqrt and exp-order-of-ops choice items are not in this battery yet: measured at fix round 2
+  // they exceed it (√n: the key the smallest 80% at n = 2), which needs its own generator change.
+  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (1000 seeds)', () => {
+    const bad: string[] = []
+    for (const t of templatesFor('sci-notation').filter(x => x.format !== 'word')) {
+      for (const n of [2, 3, 4] as const) {
+        const its = Array.from({ length: 1000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
+        for (const size of [2, 3, 4]) {
+          for (const [rule, v] of Object.entries(cueRates(its.filter(i => i.choices!.length === size)))) {
+            if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n}: ${rule} ${(100 * v).toFixed(0)}%`)
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([])
   })
 })

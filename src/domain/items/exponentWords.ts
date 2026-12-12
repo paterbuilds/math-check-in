@@ -5,7 +5,7 @@ import { parseDecimal } from '../answers'
 import { choiceIdFor, formatNumber as fmt } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
-import { baseTimesExp, swappedPower, exprWrongs, powerZeros, rootWrongList, speakPrompt, storyExprWrongs, storyPowerWrongs, storyRootWrongs, sumFirstWrongs } from './exponentCommon'
+import { baseTimesExp, swappedPower, exprWrongs, powerZeros, speakPrompt, storyExprWrongs, storyPowerWrongs, sumFirstWrongs } from './exponentCommon'
 import { answerFor, firstPower } from './exponents'
 import { render, reduce } from './orderOfOps'
 import type { Tok } from './orderOfOps'
@@ -34,16 +34,18 @@ function match(text: string, re: RegExp): RegExpExecArray {
 const numIn = (text: string, re: RegExp): number => Number(match(text, re)[1].replace(/,/g, ''))
 
 /**
- * n choices over numbers above 0 whose key sits at an even place among them, made of the story's tagged slips. The
- * wrongs are deduplicated in order (a value listed twice keeps its first tag, so a tag never depends on the seed) and
- * split into those below and above the key. The key's rank r (how many choices are smaller) is drawn evenly from the
- * ranks the wrongs allow, so it is not always the largest (a room's area beats 2s and 4s) or the smallest (a root is
- * below n ÷ 2 and n). A side short of wrongs adds near misses tagged 'unknown', spread from one of that side's own wrongs
- * (10, 20, 5, 30, 2 … further out), never from the key: near misses built around the key would leave it in the middle
- * of the only cluster (Task 10 fix round 1). A near miss is never 1 from the key and never the mirror of a listed value
- * across the key, so the key is not the middle of x − d, x, x + d (R13).
+ * n choices over numbers above 0, all of them the story's own slips (no made-up near misses), or null when its slips
+ * cannot hide the key; the story is then typed. Ruling T7: no single fixed rule may find the key more often than chance
+ * + 15 points (n = 2: 65%, n = 3: 48%, n = 4: 40%). So:
+ * - Every set of n − 1 slips is considered (deduplicated in order: a value listed twice keeps its first tag, so a tag
+ *   never depends on the seed). A set is kept when it holds a tagged slip, and when the key is not the one choice that
+ *   is a perfect square, has the most trailing zeros, stands alone (singlesOut) or is the only one in a group.
+ * - The key's rank (how many choices are smaller) is drawn evenly from the ranks the kept sets allow, then a set with
+ *   that rank. Every rank must be open (the key can sit anywhere), so each rank rule finds the key 1 time in n; when
+ *   one is closed (a root has almost no slip below it): null.
+ * The key is never the middle of x − 1, x, x + 1 (R13): the pool never holds both neighbours.
  */
-export function rankedChoices(rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Choice[] {
+export function rankedChoices(rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Choice[] | null {
   const pool: Wrong[] = []
   for (const w of wrongs) {
     if (w === null || w.value === value || w.value <= 0 || !Number.isFinite(w.value) || pool.some(o => o.value === w.value)) continue
@@ -51,45 +53,63 @@ export function rankedChoices(rng: Rng, value: number, wrongs: (Wrong | null)[],
     if (Math.abs(w.value - value) === 1 && pool.some(o => o.value === 2 * value - w.value)) continue
     pool.push(w)
   }
-  const below = pool.filter(w => w.value < value), above = pool.filter(w => w.value > value)
-  // How many choices each side can hold: its wrongs, and two near misses when it has a wrong to spread from.
-  const room = (side: Wrong[]): number => (side.length ? side.length + 2 : 0)
-  const tagged = (side: Wrong[]): boolean => side.some(w => w.error !== 'unknown')
-  // Ranks the wrongs allow, keeping at least one tagged slip among the choices when the story has one.
-  const ranks: number[] = []
-  for (let r = Math.max(0, n - 1 - room(above)); r <= Math.min(n - 1, room(below)); r++) {
-    if (!tagged(pool) || (r > 0 && tagged(below)) || (r < n - 1 && tagged(above))) ranks.push(r)
+  const byRank = new Map<number, Wrong[][]>()
+  for (const set of subsets(pool, n - 1)) {
+    if (!set.some(w => w.error !== 'unknown') || singlesOut(value, set.map(w => w.value), Math.floor(n / 2))) continue
+    const r = set.filter(w => w.value < value).length
+    byRank.set(r, [...(byRank.get(r) ?? []), set])
   }
-  const r = ranks.length ? rng.pick(ranks) : Math.min(n - 1, below.length)
-  const listed: Wrong[] = [...pool]
-  const take = (side: Wrong[], k: number, sign: 1 | -1, anchors: Wrong[] = side): Wrong[] => {
-    // Tagged slips first, then the 'unknown' ones.
-    const out = [...rng.shuffle(side.filter(w => w.error !== 'unknown')), ...rng.shuffle(side.filter(w => w.error === 'unknown'))].slice(0, k)
-    const from = rng.shuffle(anchors)
-    for (const d of [10, 20, 5, 30, 2, 40, 50, 60, 80, 100]) {
-      for (const w of from) {
-        if (out.length >= k) break
-        const v = w.value + sign * d
-        // Stay on this side of the key, more than 1 away, and never the mirror of a listed value.
-        if (v <= 0 || sign * (v - value) <= 1 || listed.some(o => o.value === v || o.value === 2 * value - v)) continue
-        const fill: Wrong = { value: v, error: 'unknown' }
-        out.push(fill); listed.push(fill)
-      }
-    }
-    return out
-  }
-  const picked = [...take(below, r, -1), ...take(above, n - 1 - r, 1)]
-  // A side that ran out: the rest come from the other side.
-  if (picked.length < n - 1) picked.push(...take(above.filter(w => !picked.includes(w)), n - 1 - picked.length, 1, above))
-  if (picked.length < n - 1) picked.push(...take(below.filter(w => !picked.includes(w)), n - 1 - picked.length, -1, below))
-  return rng.shuffle([{ id: choiceIdFor(value), label: fmt(value) }, ...picked.slice(0, n - 1).map(w => ({ id: choiceIdFor(w.value), label: fmt(w.value), error: w.error }))])
+  const ranks = [...byRank.keys()].sort((a, b) => a - b)
+  if (ranks.length < n) return null
+  // Within the rank, the sets with the most tagged slips.
+  const sets = byRank.get(rng.pick(ranks))!
+  const tags = (set: Wrong[]): number => set.filter(w => w.error !== 'unknown').length
+  const most = Math.max(...sets.map(tags))
+  const picked = rng.pick(sets.filter(set => tags(set) === most))
+  return rng.shuffle([{ id: choiceIdFor(value), label: fmt(value) }, ...picked.map(w => ({ id: choiceIdFor(w.value), label: fmt(w.value), error: w.error }))])
 }
 
-/** Typed half the time, else n choices (rankedChoices). */
+/** Every k-element subset of xs, in order. */
+function subsets<T>(xs: T[], k: number): T[][] {
+  if (k === 0) return [[]]
+  return xs.flatMap((x, i) => subsets(xs.slice(i + 1), k - 1).map(rest => [x, ...rest]))
+}
+
+/**
+ * True when one simple rule picks out the key in a group of at most `most` choices (1: alone): the perfect squares,
+ * the most trailing zeros, the choices with no other within 2–100 (or a tenth of the larger, for big numbers), or the
+ * choices with such a neighbour; with 4 choices, also the middle choice (middleOf). With 4 choices a group of 2 holding
+ * the key is already a 50% guess, so most = n ÷ 2.
+ */
+export function singlesOut(key: number, others: number[], most = 1): boolean {
+  const all = [key, ...others]
+  const alone = (pred: (v: number) => boolean): boolean => pred(key) && others.filter(pred).length < most
+  const square = (v: number): boolean => Number.isInteger(v) && Number.isInteger(Math.sqrt(v))
+  const zeros = (v: number): number => { let k = 0; while (Number.isInteger(v) && v !== 0 && v % 10 === 0) { v /= 10; k++ } return k }
+  const near = (a: number, b: number): boolean => { const d = Math.abs(a - b); return d >= 2 && d <= Math.max(100, Math.max(a, b) / 10) }
+  const isolated = (v: number): boolean => !all.some(o => o !== v && near(v, o))
+  return alone(square) || (zeros(key) > 0 && alone(v => zeros(v) >= zeros(key))) || alone(isolated) || alone(v => !isolated(v)) || middleOf(key, others)
+}
+
+/**
+ * Four or more choices: the key is the inner choice nearest the midpoint of the smallest and largest (the "middle"
+ * guess). With three, the middle is a rank, which rankedChoices already spreads.
+ */
+function middleOf(key: number, others: number[]): boolean {
+  if (others.length < 3) return false
+  const all = [key, ...others].sort((a, b) => a - b)
+  const mid = (all[0] + all[all.length - 1]) / 2
+  const inner = all.slice(1, -1)
+  if (!inner.includes(key)) return false
+  return inner.every(v => v === key || Math.abs(v - mid) > Math.abs(key - mid))
+}
+
+/** Typed half the time, else n choices (rankedChoices); typed when the story's slips cannot hide the key. */
 function numberStory(rng: Rng, n: ChoiceCount, skillId: string, prompt: string, value: number, wrongs: (Wrong | null)[], extra: Partial<Made>, typedOnly = false): Made {
   const base = { skillId, format: 'word' as const, prompt, speak: speakPrompt(prompt), ...extra }
-  if (typedOnly || rng.next() < 0.5) return { ...base, answer: { kind: 'number', value } }
-  return { ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices: rankedChoices(rng, value, wrongs, n) }
+  const choices = typedOnly || rng.next() < 0.5 ? null : rankedChoices(rng, value, wrongs, n)
+  if (!choices) return { ...base, answer: { kind: 'number', value } }
+  return { ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices }
 }
 
 // ---------- exp-evaluate ----------
@@ -97,16 +117,17 @@ function numberStory(rng: Rng, n: ChoiceCount, skillId: string, prompt: string, 
 const EVAL = 'exp-evaluate'
 
 /**
- * The area of a square room, sides 8, 9, 11 and 12 feet (a square in the times table, not 10). Wrongs: the side doubled
- * (base × exponent, concept), s(s + 1) (fact) and the distance around (4s, concept; storyPowerWrongs).
+ * The area of a square room, sides 8, 9, 11 and 12 feet (a square in the times table, not 10). Always typed: the key is
+ * a perfect square and its honest slips are not (the side doubled, s(s + 1), the distance around 4s), so "pick the
+ * square" found it 79–94% of the time (Ruling T7); squares made up to hide it left a tagged slip or less per item. A
+ * typed slip still gets its tag: 2s concept, s(s + 1) fact, 4s concept (classify.ts, storyPowerWrongs).
  */
 const evalRoom = story(EVAL, 'room', (rng, { choices }) => {
   const s = rng.pick([8, 9, 11, 12])
   const room = rng.pick(['bedroom', 'home office', 'living room', 'storage room', 'meeting room'])
   const floor = rng.pick(['carpet', 'vinyl flooring', 'wood flooring', 'floor tile'])
   const prompt = `A square ${room} measures ${s} feet on each side. How many square feet of ${floor} will cover the whole floor?`
-  const wrongs: Wrong[] = [baseTimesExp(s, 2), { value: s * (s + 1), error: 'fact' }, ...storyPowerWrongs(s, 2)]
-  return numberStory(rng, choices, EVAL, prompt, s * s, wrongs, { expOperands: { base: s, exp: 2 } })
+  return numberStory(rng, choices, EVAL, prompt, s * s, [], { expOperands: { base: s, exp: 2 } }, true)
 }, item => { const s = numIn(item.prompt, /measures (\d+) feet/); return answerFor(item, s * s) })
 
 /**
@@ -150,12 +171,13 @@ const unsup = (s: string): number => Number([...s].map(c => SUP.indexOf(c)).join
 const ROOT = 'sqrt'
 
 /**
- * Wrongs for √n (rootWrongList): halved and n itself (concept), a zero off for 20–100 (placeValue); the area shared
- * among four sides (n ÷ 4, concept; storyRootWrongs); and, for the small squares only, the root one less ('unknown'),
- * so a smaller wrong is there to pick from. A round side (the lot) never gets k − 1 beside it.
+ * Root stories are typed (Ruling T7). Every honest slip of a small root is larger than it (halved, n itself, n ÷ 4),
+ * so choices put the key at the bottom; for a round side (20, 30, 50, 100) the slips below it (k ÷ 10, the zeros
+ * dropped as in 2,500 -> 25) are the only choices without a trailing zero. A typed slip still gets its tag
+ * (classify.ts: rootWrongList, storyRootWrongs).
  */
 const rootStory = (rng: Rng, n: ChoiceCount, prompt: string, k: number): Made =>
-  numberStory(rng, n, ROOT, prompt, k, [...rootWrongList(k * k, k), ...storyRootWrongs(k * k, k), ...(k % 10 === 0 ? [] : [{ value: k - 1, error: 'unknown' as const }])], { expOperands: { base: k, exp: 2 } })
+  numberStory(rng, n, ROOT, prompt, k, [], { expOperands: { base: k, exp: 2 } }, true)
 
 /** The side of a square garden or patio from its area, sides 4–15 feet. */
 const rootGarden = story(ROOT, 'garden', (rng, { choices }) => {
@@ -183,14 +205,15 @@ const rootTiles = story(ROOT, 'tiles', (rng, { choices }) => {
 const OOO = 'exp-order-of-ops'
 
 /**
- * A story worked as an expression with a power (kept in expOperands.expr; the prompt does not show it). Wrongs: the
- * story's own set-up slips first (storyExprWrongs: the square dropped, the fee or the island left out, one rug), then
- * the expression's tagged wrongs (exprWrongs, sumFirstWrongs); all concept. Any 10 times the answer or more is left out
+ * A story worked as an expression with a power (kept in expOperands.expr; the prompt does not show it). Wrongs, in the
+ * classifier's order so a value keeps one tag: the expression's tagged wrongs (exprWrongs, sumFirstWrongs; concept),
+ * then the story's own slips (storyExprWrongs: the square dropped, one power as base × exponent, the price paid on the
+ * fee, concept; the fee, the island or the price left out, one rug, lostTrack). Any 10 times the answer or more is left out
  * (a left-to-right reading of 12² − 3² is (144 − 3)², which no one would offer for a floor).
  */
 function oooStory(rng: Rng, n: ChoiceCount, prompt: string, toks: Tok[]): Made {
   const value = reduce(toks)!
-  const wrongs = [...storyExprWrongs(toks), ...exprWrongs(toks), ...sumFirstWrongs(toks)].filter(w => w && w.value < 10 * value)
+  const wrongs = [...exprWrongs(toks), ...sumFirstWrongs(toks), ...storyExprWrongs(toks)].filter(w => w && w.value < 10 * value)
   return numberStory(rng, n, OOO, prompt, value, wrongs, { expOperands: { ...firstPower(toks), expr: render(toks) } })
 }
 /** Pavers for a square patio plus delivery: price × side² + fee. */
@@ -241,7 +264,9 @@ const tenths = (x: string): Sci['mantissa'] => parseDecimal(x)!
  */
 function sciStory(rng: Rng, n: ChoiceCount, s: Sci, head: (shown: string) => string, what: string, typedOnly = false): Made {
   const base = { skillId: SCI, format: 'word' as const }
-  if (typedOnly || rng.next() < 0.5) {
+  // Four choices are typed: a story's exponents sit in a narrow range, so its ends push the key to the top or the bottom
+  // of four (Ruling T7: 45% the largest for populations).
+  if (typedOnly || n === 4 || rng.next() < 0.5) {
     const prompt = `${head(sciText(s))} Write this ${what} as a regular number.`
     return { ...base, prompt, speak: sciSpeak(prompt), ...standardAnswer(s) }
   }

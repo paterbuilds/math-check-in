@@ -158,16 +158,25 @@ export function sumFirstWrongs(t: Tok[]): Wrong[] {
 }
 
 /**
- * Story slips on an expression with powers (concept; order-of-operations stories only, where the expression is the
- * student's own set-up of the story): a power dropped (5 × 6² + 40 worked as 5 × 6 + 40), a later term left out (the
- * delivery fee, the island), and the number multiplying a power left out (the price, the count of rugs). Values that
- * are not whole, not above 0 or equal to the answer are left out.
+ * Story slips on an expression with powers (order-of-operations stories only, where the expression is the student's
+ * own set-up of the story), first tag wins:
+ * - concept: a power dropped (5 × 6² + 40 worked as 5 × 6 + 40); one power of several worked as base × exponent
+ *   (12² − 3² as 12² − 3 × 2); the leading number applied to everything after it (5 × (6² + 40): the price paid on the
+ *   delivery fee too);
+ * - lostTrack: a later term left out (the delivery fee, the island) or the number multiplying a power left out (the
+ *   price, the count of rugs). These are reading or set-up omissions, not exponent misconceptions (fix round 2).
+ * Values that are not whole, not above 0 or equal to the answer are left out.
  */
 export function storyExprWrongs(t: Tok[]): Wrong[] {
   const right = reduce(t)
   const out: Wrong[] = []
-  const push = (toks: Tok[]): void => { const v = reduce(toks); if (v !== null && v > 0 && v !== right) out.push({ value: v, error: 'concept' }) }
-  for (let i = 0; i < t.length; i++) if (t[i] === '^') push([...t.slice(0, i), ...t.slice(i + 2)])
+  const push = (toks: Tok[], error: Wrong['error']): void => {
+    const v = reduce(toks)
+    if (v !== null && Number.isSafeInteger(v) && v > 0 && v !== right) out.push({ value: v, error })
+  }
+  const powers = t.flatMap((x, i) => (x === '^' ? [i] : []))
+  for (const i of powers) push([...t.slice(0, i), ...t.slice(i + 2)], 'concept')
+  if (powers.length > 1) for (const i of powers) push([...t.slice(0, i), '×', ...t.slice(i + 1)], 'concept')
   // Top-level terms (outside brackets), each with the + or − before it.
   const terms: Tok[][] = [[]]
   let depth = 0
@@ -177,11 +186,12 @@ export function storyExprWrongs(t: Tok[]): Wrong[] {
     if (depth === 0 && (x === '+' || x === '-')) terms.push([x])
     else terms[terms.length - 1].push(x)
   }
-  for (let j = 1; j < terms.length; j++) push(terms.filter((_, k) => k !== j).flat())
+  if (terms.length > 1 && typeof t[0] === 'number' && t[1] === '×') push([t[0], '×', '(', ...t.slice(2), ')'], 'concept')
+  for (let j = 1; j < terms.length; j++) push(terms.filter((_, k) => k !== j).flat(), 'lostTrack')
   for (let i = 0; i + 3 < t.length; i++) {
     if (typeof t[i] !== 'number' || t[i + 1] !== '×' || typeof t[i + 2] !== 'number' || t[i + 3] !== '^') continue
     if (i > 0 && t[i - 1] !== '+' && t[i - 1] !== '-') continue
-    push([...t.slice(0, i), ...t.slice(i + 2)])
+    push([...t.slice(0, i), ...t.slice(i + 2)], 'lostTrack')
   }
   return out
 }
@@ -194,10 +204,14 @@ export const storyPowerWrongs = (b: number, e: number): Wrong[] =>
   e === 2 ? [{ value: 4 * b, error: 'concept' }] : e === 3 ? [{ value: b * b, error: 'concept' }] : []
 
 /**
- * Story slip on a root read from a shape (concept; sqrt stories only): the area shared among the four sides (n ÷ 4),
- * as if it were the distance around. Left out when not whole or equal to the root (√16).
+ * Story slips on a root read from a shape (concept; sqrt stories only): the area shared among the four sides (n ÷ 4),
+ * as if it were the distance around; and for an area ending in 00, the two zeros dropped with no root taken (2,500 ->
+ * 25). Each is left out when not whole or equal to the root (√16, √10,000).
  */
-export const storyRootWrongs = (n: number, k: number): Wrong[] => (n % 4 === 0 && n / 4 !== k ? [{ value: n / 4, error: 'concept' }] : [])
+export const storyRootWrongs = (n: number, k: number): Wrong[] => [
+  ...(n % 4 === 0 && n / 4 !== k ? [{ value: n / 4, error: 'concept' as const }] : []),
+  ...(n % 100 === 0 && n / 100 !== k ? [{ value: n / 100, error: 'concept' as const }] : []),
+]
 
 // ---------- choices and worked lines ----------
 

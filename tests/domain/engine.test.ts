@@ -92,6 +92,8 @@ describe('adaptive engine', () => {
   // Stage 4 Task 8: four Exponents skills with templates; measured 20-seed max 230 (mean 221.5), still within 245.
   // Stage 4 Task 9: sci-notation added; measured 20-seed max 233 (mean 223.25, min 209), seed 17 230; still within 245.
   // Stage 4 Task 10: Exponents word stories added; measured 20-seed max 233 (mean 224.25, min 209), seed 17 230; within 245.
+  // Task 10 fix round 2: room and root stories typed, choices only where every rank is open; seed 17 230 -> 228, mean
+  // 224.25 -> 223.95, max 233, min 209.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
