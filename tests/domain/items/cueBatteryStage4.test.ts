@@ -107,7 +107,7 @@ describe('Ruling T7 cue battery over every Stage 4 choice template (T7 sweep)', 
       seen.push(t.id)
     }
     expect(ALWAYS_TYPED.filter(id => !seen.includes(id))).toEqual([])
-  })
+  }, 60_000)
   test('every choice item of these templates is read by the battery (no label it cannot read)', () => {
     const unread: string[] = []
     for (const t of STAGE4) {

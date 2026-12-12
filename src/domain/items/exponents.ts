@@ -84,8 +84,9 @@ function meaningWrongs(b: number, e: number, conceptOnly = false): ExprWrong[] {
  * A square of tiles or a cube of blocks showing b² or b³: "Which means the same as 7²?" (expressions). Ruling T7 sweep:
  * when no fair set of its wrong readings exists (squares: every reading above b × b has more factors, so "pick the
  * fewest terms" found the key), the item is typed instead. Ruling T8: the typed question must not be answerable by
- * counting the tiles, so it asks for the missing factor, "7² = 7 × ?" (a cube: "4³ = 4 × 4 × ?"), answer the base. It
- * has no expOperands, since its answer is a factor, not the power's value (powerWrongs would mis-tag a typed 14).
+ * counting the tiles, so it asks for the missing factor, "7² = 7 × ?" (a cube: "4³ = 4 × 4 × ?"), answer the base. Its
+ * typed slips (missingFactorWrongs in classify) are the exponent (2: 7² read as 7 × 2, concept, spec §10), the base
+ * times the exponent (14, concept) and the power's value (49, lostTrack: the whole power, not the blank).
  */
 const meaningVisual: ItemTemplate = {
   id: `${MEANING}.visual`, skillId: MEANING, format: 'visual',
@@ -99,7 +100,7 @@ const meaningVisual: ItemTemplate = {
     const made = exprChoiceMade({ skillId: MEANING, format: 'visual', prompt: `${shows} Which means the same as ${pw}?`, ...extra }, rng, timesText(b, e), meaningWrongs(b, e), choices)
     if (made) return made
     const prompt = `${shows} Fill in the missing number: ${pw} = ${Array(e - 1).fill(b).join(' × ')} × ?`
-    return typed(MEANING, 'visual', prompt, b, { visual: extra.visual }, speakPrompt(prompt).replace(/ times\?$/, ' times what number?'))
+    return typed(MEANING, 'visual', prompt, b, extra, speakPrompt(prompt).replace(/ times\?$/, ' times what number?'))
   },
   solve: item => {
     const { base, exp } = powerIn(item.prompt)

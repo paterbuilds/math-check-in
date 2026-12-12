@@ -126,9 +126,8 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
         expectSpeakClean(item.speak)
         expect(item.speak, where).not.toMatch(/[0-9+−×÷=$%|√]/)
         expect(item.speak, where).toMatch(/^[A-Z]/)
-        // Every item names its power (classification, Task 10), but a tile picture's typed missing factor (Ruling T8:
-        // "7² = 7 × ?", answer 7, not the power's value); nothing here is signed.
-        if (!/Fill in the missing number/.test(item.prompt)) expect(item.expOperands, where).toBeDefined()
+        // Every item names its power (classification, Task 10); nothing here is signed.
+        expect(item.expOperands, where).toBeDefined()
         expect(item.signed, where).toBeUndefined()
         if (item.answer.kind !== 'choice') expect(item.answer.kind, where).toBe('number')
         if (item.choices) {
@@ -249,6 +248,13 @@ describe('skill-specific items', () => {
       expect(i.prompt, i.prompt).toMatch(v.cube ? new RegExp(`= ${v.side} × ${v.side} × \\?$`) : new RegExp(`= ${v.side} × \\?$`))
       expect(i.answer, i.prompt).toEqual({ kind: 'number', value: v.side })
       expect(i.speak, i.prompt).toMatch(/times what number\?$/)
+      // The exponent read as a factor (7² -> 7 × 2) and the base times the exponent are concept; the power's value is
+      // lostTrack (Ruling T8, spec §10).
+      const e = v.cube ? 3 : 2
+      if (e !== v.side) expect(classifyError(i, String(e)), i.prompt).toBe('concept')
+      expect(classifyError(i, String(v.side * e)), i.prompt).toBe('concept')
+      expect(classifyError(i, String(v.side ** e)), i.prompt).toBe('lostTrack')
+      expect(classifyError(i, String(v.side)), i.prompt).toBe('unknown')
     }
   })
   test('exp-meaning: square and cube tile pictures name the matching power; the side is the base', () => {

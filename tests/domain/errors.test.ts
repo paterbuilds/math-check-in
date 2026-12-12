@@ -596,8 +596,8 @@ describe('classifyError: signed items (Negatives, spec §10)', () => {
         }
       }
     }
-    // T7 sweep and Ruling T8: fewer choice items than the 3,000+ before (measured 2,368 after T8).
-    expect(checked).toBeGreaterThan(2200)
+    // T7 sweep and Ruling T8: fewer choice items than the 3,000+ before (measured 2,063; "a − b" with b positive is typed).
+    expect(checked).toBeGreaterThan(1900)
     // Ruling T8: + and − show {±key, ±concept} at 4 choices (concept: the sizes combined the other way), else 2 choices;
     // neg-meaning and neg-subtract stories are typed (their wording fixes the sign), so their tags are met typed.
     for (const k of ['neg-add/word/sign', 'neg-add/symbolic/sign', 'neg-add/symbolic/concept', 'neg-add/word/concept',
@@ -608,6 +608,29 @@ describe('classifyError: signed items (Negatives, spec §10)', () => {
 })
 
 describe('classifyError: exponents and scientific notation (spec §10, Task 10)', () => {
+  test('a tile picture\'s missing factor (Ruling T8): 7² = 7 × ? typed 2 or 14 is concept, 49 lostTrack; 4³ = 4 × 4 × ? typed 3 concept', () => {
+    const tile = (b: number, e: number): Item => ({
+      id: 't', seed: 1, templateId: 'exp-meaning.visual', skillId: 'exp-meaning', format: 'visual', speak: '',
+      prompt: `This square of tiles shows ${b}${e === 2 ? '²' : '³'}. Fill in the missing number: ${b}${e === 2 ? '²' : '³'} = ${Array(e - 1).fill(b).join(' × ')} × ?`,
+      answer: { kind: 'number', value: b }, expOperands: { base: b, exp: e },
+    }) as Item
+    expect(classifyError(tile(7, 2), '2')).toBe('concept')
+    expect(classifyError(tile(7, 2), '14')).toBe('concept')
+    expect(classifyError(tile(7, 2), '49')).toBe('lostTrack')
+    expect(classifyError(tile(4, 3), '3')).toBe('concept')
+    expect(classifyError(tile(4, 3), '12')).toBe('concept')
+    expect(classifyError(tile(4, 3), '64')).toBe('lostTrack')
+    // The generated items carry expOperands, so the same tags hold for them.
+    let seen = 0
+    for (let seed = 1; seed <= 200; seed++) {
+      const it = generateItem('exp-meaning', { seed, choices: 2, format: 'visual' })
+      if (it.answer.kind === 'choice') continue
+      const { base, exp } = it.expOperands as { base: number; exp: number }
+      if (exp !== base) expect(classifyError(it, String(exp)), it.prompt).toBe('concept')
+      seen++
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
   registerAllTemplates()
   const base = { id: 'e', format: 'symbolic' as const, speak: '', seed: 1, templateId: 'e' }
   /** A typed power item: "What is 3⁴?". */

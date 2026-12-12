@@ -403,6 +403,7 @@ function classifySigned(item: Item, given: string): ErrorType {
  * add their own set-up slips (storyExprWrongs, storyPowerWrongs: 5 × 6 + 40 for 5 × 6² + 40, 4s for a room's area).
  */
 function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }): Wrong[] {
+  if (MISSING_FACTOR.test(item.prompt)) return missingFactorWrongs(ops.base, ops.exp)
   if (item.skillId === 'sqrt') {
     const n = ops.base * ops.base
     return [...rootWrongList(n, ops.base), ...(item.format === 'word' ? storyRootWrongs(n, ops.base) : [])]
@@ -415,6 +416,18 @@ function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }
     return [...exprWrongs(t), ...sumFirstWrongs(t), ...(ops.expr ? storyExprWrongs(t) : [])].filter((w): w is Wrong => w !== null)
   }
   return [...powerWrongs(ops.base, ops.exp), ...(item.format === 'word' ? storyPowerWrongs(ops.base, ops.exp) : [])]
+}
+
+/** A tile picture's typed missing factor (Ruling T8): "7² = 7 × ?" or "4³ = 4 × 4 × ?", answer the base. */
+const MISSING_FACTOR = /= \d+(?: × \d+)* × \?$/
+
+/**
+ * The slips of a missing-factor item: the exponent (7² read as 7 × 2, so the blank is 2) and the base times the exponent
+ * (14) are concept (spec §10: base × exponent); the power's value (49, the whole power, not the blank) is lostTrack.
+ * First tag wins; a value equal to the base (3³ -> 3) is the right answer and never reaches here.
+ */
+export function missingFactorWrongs(b: number, e: number): Wrong[] {
+  return [{ value: e, error: 'concept' as const }, { value: b * e, error: 'concept' as const }, { value: b ** e, error: 'lostTrack' as const }]
 }
 
 /**
