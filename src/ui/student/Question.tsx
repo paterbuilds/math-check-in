@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { SPEECH_FORMATS } from '../../domain/engine/analysis'
 import { SKILLS, STRANDS } from '../../domain/skillmap'
 import type { Item, StrandId, StudentSettings } from '../../domain/types'
 import { Block, strandColor } from '../blocks/Block'
 import { AnswerInputs, picksLines } from './AnswerInputs'
 import { Calculator } from './Calculator'
+import { FormulaSheet } from './FormulaSheet'
 import { MathText } from './MathText'
 import { Visual } from './Visual'
 
@@ -34,10 +35,18 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
   const strand = STRANDS.find(s => s.id === skill?.strand) ?? STRANDS[0]
   const showSpeaker = settings.readAloud !== 'off' || SPEECH_FORMATS.includes(item.format)
   const [calcOpen, setCalcOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetButton = useRef<HTMLButtonElement>(null)
+  /** Escape closes the sheet; focus goes back to its button only when it was in the panel. Nothing is recorded. */
+  const closeSheet = (fromInside: boolean): void => {
+    setSheetOpen(false)
+    if (fromInside) sheetButton.current?.focus()
+  }
 
   useEffect(() => {
     if (settings.readAloud === 'auto' && !preview) onSpeak(spokenText(item))
     setCalcOpen(false)
+    setSheetOpen(false)
   }, [item.id])
 
   return (
@@ -47,6 +56,7 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
         <div class="q-tools">
           {showSpeaker && <button type="button" class="tool" onClick={() => onSpeak(spokenText(item))}>Read aloud</button>}
           {skill?.calculator && <button type="button" class="tool" aria-expanded={calcOpen} onClick={() => setCalcOpen(o => !o)}>Calculator</button>}
+          {skill?.formulaSheet && <button ref={sheetButton} type="button" class="tool" aria-expanded={sheetOpen} onClick={() => setSheetOpen(o => !o)}>Formula sheet</button>}
         </div>
         <div class="tower" aria-label={`${tower.length} blocks built`} role="img">
           {tower.map((s, i) => (
@@ -56,6 +66,7 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
       </header>
       {speechUnavailable && <p class="quiet" role="status">Read aloud isn’t available on this device.</p>}
       {calcOpen && <Calculator />}
+      {sheetOpen && <FormulaSheet onSpeak={showSpeaker ? onSpeak : undefined} onClose={closeSheet} />}
       <h1 class="prompt" data-prompt><MathText text={item.prompt} /></h1>
       {item.visual && !picksLines(item) && <Visual v={item.visual} />}
       <AnswerInputs item={item} disabled={busy} onAnswer={onAnswer} />
