@@ -21,3 +21,26 @@ Read this ledger, then `git log`, then continue at the first task not marked com
 - engine.test.ts (shared) no longer depends on one lucky seed (Task F4): knows-everything premise tests use slip 0, the question bound and the not-yet rate run over seeds 1–20, and the remaining random-student tests search seeds for one meeting their stated premise. If a shared engine test still breaks on this branch, message the controller; never edit it.
 
 ## Tasks
+Session start 2026-12-12. Worktree branch: `claude/infallible-thompson-dc1bad` (the app's worktree branch; it stands in for `plan/stage5-geometry` — integration merges this branch). The fast-forward from master was refused (master had 64050e5, d9f102d, docs and .gitignore only); on the controller's word the branch was reset to `plan/stage5-geometry-and-data`, HEAD 376fa68 (02b1d02 is an ancestor). Baseline here: vitest 2600 passed / 6 skipped.
+Models (user: by fit, not cost): Opus implementers and reviewers G1–G8 and G9's sample review; Sonnet for small fix re-reviews.
+Briefs/reports: .superpowers/sdd/2026-12-11-stage5-geometry-and-data/ in this worktree (git-ignored).
+
+### Pre-flight scan (Part G)
+| Tasks | Shared file/interface | Finding |
+|---|---|---|
+| G1 self | GeometryVisual kinds fixed by F3 (shape2d incl. rectangleWithHole, circle, solid, unitGrid), SHAPE2D_LABEL_KEYS | OK: G1 draws exactly these |
+| G2 self | classifier "unrounded → unknown" lives in classifyGeometry, but G2's file list omits errors/geometry.ts | Ruling G1 |
+| G2 self | `press(s, key)` = existing `calcStep` (P4); `exact` field exists | OK |
+| G2↔G6/G7/G8 | round.ts (`piKeys`, `sqrtRounded`, `roundHalfUp`, `PI_15`) consumed by circle, solid and Pythagorean templates | OK: sequential |
+| G3 self | Step 1 fetch of the official sheet — implementers never dispatch subagents | Ruling G2 |
+| G3 self | e2e "both panels open at 1366 × 650" needs a calculator-on formulaSheet skill, first registered in G5 | Ruling G3 |
+| G3 self | button on "every item of a formulaSheet skill (hand-built until G4)": Question.tsx reads `SKILLS.find(item.skillId)` | OK: unit test injects a hand-built skill or mocks SKILLS; no shared edit |
+| G4↔G5..G8 | geoCommon.ts tagged builders; classifyGeometry reads geoOperands | OK: sequential, each task extends |
+| G4..G8 | cross-strand prerequisites add-multidigit, mul-facts, mul-multidigit, div-facts, dec-multiply, exp-evaluate, sqrt | OK: all exist |
+| G4..G8 ↔ shared skillmap.test / engine.test | new skills must not break shared tests | OK per F4; if one breaks, message the controller |
+| G4/G6/G8 | GEOMETRY_ENTRIES grows ['area-triangle'] → + 'circle-area' → + 'pythagorean' | OK |
+| G9 | e2e and sample review over all templates | OK (absorbs G3's e2e, Ruling G3) |
+
+Ruling G1: G2 may edit `errors/geometry.ts` (owned by this part) for "correct value left unrounded → unknown", tested on hand-built items in a `tests/domain/errors.geometry.test.ts` — the plan puts the rule in classifyGeometry but omits the file from G2's list — cost: none.
+Ruling G2: the controller (this session) fetches the official GED formula sheet before G3 and hands the implementer the transcription file plus URL and date; implementers never dispatch subagents — cost: none.
+Ruling G3: G3 writes the formula-sheet unit tests (Escape, button, speaker, no Response change) but no e2e; `tests/e2e/geometry.spec.ts` is created in G9 and checks Review Focus #4 (calculator and sheet open together at 1366 × 650, Done reachable by scrolling, each closes with Escape and its button) once calculator-on geometry skills exist — cost: Review Focus #4 is verified in G9 instead of G3.
