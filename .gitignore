@@ -11,3 +11,4 @@ playwright-report/
 .netlify/
 setup-log.txt
 .claude/launch.json
+push-to-github.cmd

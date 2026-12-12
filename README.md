@@ -1,5 +1,12 @@
 # Math check-in
 
+**Live app:** https://math-check-in.netlify.app
+
+Built by Michael Pater for the GED students he teaches. TypeScript, Preact and Vite, installable as an offline PWA,
+with about 2,500 unit and property tests (Vitest, fast-check) and Playwright end-to-end tests. Built with AI coding
+agents from written specs and plans, with independent review passes; the specs, plans and decision log are in
+`docs/superpowers/`.
+
 A math check-in for adult learners. It runs in Chrome on a Chromebook and works with no internet
 once it is installed. Everything a student does stays on that Chromebook. Nothing is sent anywhere.
 
