@@ -40,3 +40,13 @@ Task F2: minor (deferred): SkillDetail keeps fractions || note>0 (superset of br
 Task F2: fix round 1/5 (2 addressed, 0 open — fixture tests derive later strands from STRANDS order; geometry↔data no-edge guard; commits 7f44c81..b748cdd)
 Task F2: complete (commits 7a6c97c..b748cdd, review clean after fix round 1). Note for checkpoint: eyeball the two new colours (#B08050, #8E9AAF; slate is near Number sense blue).
 Task F3: BASE (set after ledger commit); implementer dispatched (Opus)
+Task F3: BASE ff4bea7. implementer DONE_WITH_CONCERNS (63670d4). signedNumber exported from cueBattery.ts.
+Ruling F2: pictureCues counts axis tick labels as printed numbers; a dotPlot labels every whole number min..max (binds the Data renderer, D1); table numbers are labelled by their row; a choice matches tallest/shortest/first/last by value or by category name; dot plots have no first/last rule; pictures without values are skipped — cost if wrong: a cue rule slightly over- or under-counts; the parts can ask the controller to amend.
+Task F3: review dispatched (Opus)
+Task F3: review spec ✅; Important: unit-bearing choices ("25%", "12 ft") read null → items score at chance instead of being left out. ⚠️ pie fraction labels (design §8.6 allows) and yard-minus-patio shape missing.
+Ruling F3: fixed in F3 now, since parts cannot edit shared types later — pieChart `show?: 'percent' | 'fraction'`; Shape2d 'rectangleWithHole' (width, height, inner a, b); trapezoid side/slant keys documented; SHAPE2D_LABEL_KEYS const; bar/line length assert; dot plot 'tallestStack' rule — cost: small, additive.
+Task F3: fix round 1 dispatched
+Task F3: fix round 1/5 (7 addressed, 0 open — unit-tolerant readNumber, unreadable items left out; pie show fraction; rectangleWithHole; trapezoid keys; SHAPE2D_LABEL_KEYS; length asserts; tallestStack; commits 63670d4..59254df)
+Task F3: minor (deferred): readNumber reads "2nd shift" as 2 (category labels starting with a number); shape labels type allows any key on any shape (parts test against SHAPE2D_LABEL_KEYS); D1 renderer test should check tick labels match printedNumbers.
+Task F3: complete (commits ff4bea7..59254df, review clean after fix round 1)
+Task F4: implementer dispatched (Opus)
