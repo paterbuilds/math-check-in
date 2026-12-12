@@ -27,20 +27,19 @@ const DATA: ItemTemplate[] = [...new Map(SKILLS.filter(s => s.strand === 'data')
  */
 const PICTURE_SKILL_RULE: Record<string, string> = { largest: 'tallest', smallest: 'shortest' }
 
-/** Picture-rule rates over a group, with the rule that is the skill left out per ask (rates pooled over the group). */
+/**
+ * Picture-rule rates over a group, with the rule that is the skill left out per ask. Rates are pooled item by item
+ * (Ruling D12): pictureCueRates on one item gives that item's score for each rule it can read, so a rule counts only the
+ * items it applies to, whatever mix of asks and choice kinds the group holds.
+ */
 function pictureRates(group: Item[]): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
-  const byAsk = new Map<string, Item[]>()
   for (const it of group) {
     const ask = it.dataOperands?.ask ?? ''
-    byAsk.set(ask, [...(byAsk.get(ask) ?? []), it])
-  }
-  for (const [ask, its] of byAsk) {
-    const r = pictureCueRates(its)
-    for (const [rule, v] of Object.entries(r)) {
+    for (const [rule, v] of Object.entries(pictureCueRates([it]))) {
       if (PICTURE_SKILL_RULE[ask] === rule) continue
-      sum[rule] = (sum[rule] ?? 0) + v * its.length
-      count[rule] = (count[rule] ?? 0) + its.length
+      sum[rule] = (sum[rule] ?? 0) + v
+      count[rule] = (count[rule] ?? 0) + 1
     }
   }
   // The opposite of the printed-value rule (this file's own addition): a value NOT printed on the picture, as a bar

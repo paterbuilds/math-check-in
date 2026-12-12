@@ -1,8 +1,9 @@
 import type { Rng } from '../../rng'
 import type { Item, VisualSpec } from '../../types'
 import type { ItemTemplate } from '../generator'
-import { amountText, cellValue, gridOf, namedChoiceItem, numericDataItem, readingLabel, solveNamed, solveNumeric, spotMade, spotSolve } from './dataCommon'
+import { amountText, cellValue, gridOf, namedChoiceItem, numericDataItem, readingLabel, solveNamed, solveNumeric } from './dataCommon'
 import type { DataBase } from './dataCommon'
+import { spotMade, spotSolve } from './dataSpot'
 
 /**
  * read-table (spec §7.1): find a value, compare rows, a total or difference of two cells. Visual: find a cell, or which

@@ -1,8 +1,9 @@
 import type { Rng } from '../../rng'
 import type { Item, VisualSpec } from '../../types'
 import type { ItemTemplate } from '../generator'
-import { gridNeighbours, gridlineSlip, numericDataItem, solveNumeric, spotMade, spotSolve } from './dataCommon'
+import { gridNeighbours, gridlineSlip, numericDataItem, solveNumeric } from './dataCommon'
 import type { DataBase } from './dataCommon'
+import { spotMade, spotSolve } from './dataSpot'
 
 /**
  * read-bar-graph (spec §7.1): scales counting by 1s, 2s, 5s, 10s, 50s and 100s; a bar between gridlines; the difference

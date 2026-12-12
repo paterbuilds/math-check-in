@@ -1,10 +1,9 @@
 import type { Rng } from '../../rng'
 import { speakMath } from '../../speakMath'
 import type { Choice, ErrorType, Item, VisualSpec } from '../../types'
-import { formatNumber, lineChoices } from '../distractors'
+import { formatNumber } from '../distractors'
 import { fairTarget, keyScores, minimaxMix } from '../fairChoices'
 import type { ChoiceCount } from '../generator'
-import { speakLines } from '../wholeOpsCommon'
 import type { Made } from '../wholeOpsCommon'
 
 /**
@@ -279,55 +278,4 @@ export function solveNamed(item: Item): string {
   const target = ops.ask === 'largest' ? Math.max(...vals) : Math.min(...vals)
   const label = ops.labels![vals.indexOf(target)]
   return item.choices!.find(c => c.label === label)!.id
-}
-
-// ---------- spot-the-mistake: two copied readings and one sum or difference ----------
-
-/** A short slip in a written-out sum or difference (worked lines only, never a choice). */
-const arithSlip = (x: number): number => x + (x >= 20 ? 10 : 1)
-
-const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
-
-/**
- * The worked lines of a data spot-the-mistake item: 1. A: a, 2. B: b, 3. a − b = r (or a + b). One line is wrong: a
- * reading copied wrongly (`wrongs`: a neighbouring row, a gridline either side, gridlines counted), or the sum done for a
- * difference (or the other way round), or a slip in the sum. Later lines carry the wrong reading forward, so the first
- * wrong line is the mistake. Every line is a choice (U-1209c). null when the draw must be repeated (a negative line).
- */
-export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels: [string, string]; values: [number, number]; wrongs: [number, number]; ask: 'difference' | 'total'; money: boolean }): Made | null {
-  const bad = rng.int(1, 3)
-  const a = bad === 1 ? r.wrongs[0] : r.values[0]
-  const b = bad === 2 ? r.wrongs[1] : r.values[1]
-  let op: '+' | '−' = r.ask === 'difference' ? '−' : '+'
-  let result = op === '−' ? a - b : a + b
-  if (bad === 3) {
-    const swapped = op === '−' ? a + b : a - b
-    if (rng.next() < 0.5 && swapped >= 0) { op = op === '−' ? '+' : '−'; result = swapped } else result = arithSlip(result)
-  }
-  if (result < 0 || (bad === 1 && a === r.values[0]) || (bad === 2 && b === r.values[1])) return null
-  const t = (v: number): string => amountText(v, r.money)
-  const lines = [`1. ${cap(r.labels[0])}: ${t(a)}`, `2. ${cap(r.labels[1])}: ${t(b)}`, `3. ${t(a)} ${op} ${t(b)} = ${t(result)}`]
-  return {
-    skillId, format: 'spotMistake', prompt,
-    speak: `${speakMath(prompt)} ${speakLines(lines, t => cap(speakMath(t)))}`,
-    answer: { kind: 'choice', choiceId: `line${bad}` },
-    choices: lineChoices(lines.length, bad),
-    visual: { kind: 'worked', lines },
-  }
-}
-
-/** solve() for spotMade's lines: the first line that is not true, given each label's true reading and the prompt's ask. */
-export function spotSolve(item: Item, truth: (label: string) => number): string {
-  if (item.visual?.kind !== 'worked') throw new Error('no worked lines')
-  const [l1, l2, l3] = item.visual.lines
-  const read = (line: string): [string, number] => { const m = /^\d\. (.+): (\$?[\d,]+)$/.exec(line)!; return [m[1], cellValue(m[2])] }
-  const [la, a] = read(l1), [lb, b] = read(l2)
-  const ta = truth(la.toLowerCase()), tb = truth(lb.toLowerCase())
-  if (a !== ta) return 'line1'
-  if (b !== tb) return 'line2'
-  const m = /^3\. (\$?[\d,]+) ([+−]) (\$?[\d,]+) = (\$?[\d,]+)$/.exec(l3)!
-  const difference = /how (many|much) more/.test(item.prompt)
-  const ok = cellValue(m[1]) === ta && cellValue(m[3]) === tb && m[2] === (difference ? '−' : '+') && cellValue(m[4]) === (difference ? ta - tb : ta + tb)
-  if (!ok) return 'line3'
-  throw new Error('no mistake found')
 }
