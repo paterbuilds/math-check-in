@@ -187,8 +187,9 @@ export function radiusDiameterSwap(op: GeoOperands): Wrong[] {
  * A circle's tagged wrongs (spec §10; Ruling G18), most diagnostic first, as multiples of π:
  * - a half or quarter circle given as the whole one, or a quarter as a half (formula, as the ½ dropped in a triangle);
  * - radiusDiameterSwap (formula);
- * - area: r × 2 for r² (concept), which for a whole circle is also the circumference given for the area and keeps
- *   concept (Ruling G18); on a part circle the whole circle's circumference (formula); π squared along with r, (π × r)²
+ * - area: on a whole circle π × 2r, the circumference given for the area (formula, Ruling G21: the sheet shows both
+ *   formulas, so 2πr most likely is the circumference picked; it is also r × 2 for r²); on a part circle r × 2 for r²
+ *   (concept, Ruling G18) and the whole circle's circumference (formula), two different values; π squared along with r, (π × r)²
  *   (concept: the multiplication done before the power, as Stage 4's exp-evaluate); 2 × π × r², the circumference's 2
  *   kept (formula);
  * - circumference: the area given for it, π × r² (formula); the diameter given for it, π left out (formula: another
@@ -202,12 +203,25 @@ function circleMultiples(op: GeoOperands, p: { R: Dec; share: Dec }): PiWrong[] 
     if (!decEq(share, ONE)) list.push({ c: sq, k: 1, error: 'formula' })
     if (decEq(share, PART[4])) list.push({ c: decMul(sq, HALF), k: 1, error: 'formula' })
     list.push(...swapMultiples(op, p))
-    list.push({ c: decMul(decMul(TWO, R), share), k: 1, error: 'concept' }, { c: decMul(TWO, R), k: 1, error: 'formula' },
-      { c: decMul(sq, share), k: 2, error: 'concept' }, { c: decMul(decMul(TWO, sq), share), k: 1, error: 'formula' })
+    // Ruling G21: on a whole circle r × 2 for r² is the circumference's value, tagged formula; it stays concept only where it differs.
+    if (!decEq(share, ONE)) list.push({ c: decMul(decMul(TWO, R), share), k: 1, error: 'concept' })
+    list.push({ c: decMul(TWO, R), k: 1, error: 'formula' }, { c: decMul(sq, share), k: 2, error: 'concept' }, { c: decMul(decMul(TWO, sq), share), k: 1, error: 'formula' })
   } else {
     list.push(...swapMultiples(op, p), { c: sq, k: 1, error: 'formula' }, { c: decMul(TWO, R), k: 0, error: 'formula' }, { c: decMul(TWO, sq), k: 1, error: 'formula' })
   }
   return list
+}
+
+/**
+ * A rounded item's exact value rounded half-up at `places` (any number of places), with the π key and with π = 3.14,
+ * worked out exactly: the values an entry with that many places would be had the student not rounded as asked (Ruling
+ * G23). Empty for an item this file cannot work out exactly (not a rounded circle item).
+ */
+export function exactRoundedAt(op: GeoOperands, places: number): Dec[] {
+  const p = circleParts(op)
+  if (!p) return []
+  const r = piMultipleRounded(p.c, 1, places)
+  return [r.pi, r.p314]
 }
 
 /**

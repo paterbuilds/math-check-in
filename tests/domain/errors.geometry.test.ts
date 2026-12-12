@@ -38,6 +38,50 @@ const rectangle: Item = {
   geoOperands: { figure: 'rectangle', ask: 'area', dims: { l: 7, w: 3.5 } },
 }
 
+/** A circle of radius 9, area to the whole number: π gives 254.469… → 254 (its tenth 254.5 rounds on to 255); 3.14 gives 254.34. */
+const circleNine: Item = {
+  ...base,
+  answer: { kind: 'decimal', units: 254, places: 0 },
+  geoOperands: { figure: 'circle', ask: 'area', dims: { r: 9, roundPlaces: 0 } },
+}
+/** A circumference of radius 2.3 to the whole number: π gives 14.451… → 14; 3.14 gives 14.444. */
+const circNear: Item = {
+  ...base, skillId: 'circumference',
+  answer: { kind: 'decimal', units: 14, places: 0 },
+  geoOperands: { figure: 'circle', ask: 'circumference', dims: { r: 2.3, roundPlaces: 0 } },
+}
+
+describe('Ruling G23: rounded one place too far is unknown (Review Focus #2)', () => {
+  test('pinned (found by search over radii in tenths): r = 9 area to the whole number, typed 254.5 (the exact value to the tenth)', () => {
+    expect(isCorrect(circleNine, '254.5')).toBe(false)
+    expect(classifyGeometry(circleNine, '254.5')).toBe('unknown')
+    expect(classifyError(circleNine, '254.5')).toBe('unknown')
+    // 3.14 to the tenth, and the π value to two places, are unknown too.
+    expect(classifyGeometry(circleNine, '254.3')).toBe('unknown')
+    expect(classifyGeometry(circleNine, '254.47')).toBe('unknown')
+    expect(classifyGeometry(circleNine, '254.34')).toBe('unknown')
+  })
+  test('pinned: r = 2.3 circumference to the whole number, typed 14.5 (π) is unknown, and cut values still are', () => {
+    expect(classifyGeometry(circNear, '14.5')).toBe('unknown')
+    expect(classifyGeometry(circNear, '14.45')).toBe('unknown')
+    expect(classifyGeometry(circNear, '14.4')).toBe('unknown')
+    expect(classifyGeometry(circNear, '14.451')).toBe('unknown')
+  })
+  test('the existing cut-not-rounded cases stay unknown, and other values are not this rule', () => {
+    expect(classifyGeometry(circleTenth, '50.26')).toBe('unknown')
+    expect(classifyGeometry(circleTenth, '50.265')).toBe('unknown')
+    expect(classifyGeometry(circleWhole, '615.7')).toBe('unknown')
+    expect(classifyGeometry(circleNine, '254.6')).toBeNull()
+    expect(classifyGeometry(circleNine, '255.5')).toBeNull()
+  })
+  test('a correctly rounded wrong keeps its tag', () => {
+    // r = 9 whole: the diameter as the radius, 324π = 1017.876… → 1018 (formula); π × 2r = 56.5… → 57 (formula, G21).
+    expect(classifyError(circleNine, '1018')).toBe('formula')
+    expect(classifyError(circleNine, '57')).toBe('formula')
+    expect(classifyError(circleTenth, '201.1')).toBe('formula')
+  })
+})
+
 describe('classifyGeometry: a correct value left unrounded is unknown', () => {
   test.each([
     [circleTenth, '50.27'], [circleTenth, '50.265'], [circleTenth, '50.265482'], [circleTenth, '50.24'], [circleTenth, '50.25'],

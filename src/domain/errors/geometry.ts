@@ -1,22 +1,27 @@
 import type { ErrorType, Item } from '../types'
 import { isCorrect, normalizeNumber, parseDecimal } from '../answers'
 import { decEq, decNorm } from '../decimals'
-import { geoTypedWrongs, geoWrongs } from '../items/geometry/geoCommon'
+import { exactRoundedAt, geoTypedWrongs, geoWrongs } from '../items/geometry/geoCommon'
 import { roundHalfUp } from '../items/geometry/round'
 
 /**
  * A rounded item (spec §8.4) left unrounded: the entry has more places than the item's rounding place
- * (geoOperands.dims.roundPlaces, Ruling G5) and rounds to the key or an alsoAccept value. The student found the value
- * but did not round it as asked: `unknown`, never a formula or concept error.
+ * (geoOperands.dims.roundPlaces, Ruling G5) and rounds to the key or an alsoAccept value, or is the exact value (π key or
+ * 3.14) rounded half-up at its own places (Ruling G23). The student found the value but did not round it as asked: `unknown`, never a formula or concept error.
  */
 function leftUnrounded(item: Item, given: string): boolean {
   const a = item.answer
   const places = item.geoOperands?.dims.roundPlaces
   if (a.kind !== 'decimal' || (places !== 0 && places !== 1 && places !== 2) || isCorrect(item, given)) return false
   const d = parseDecimal(given)
-  if (d === null || decNorm(d).places <= places) return false
-  const r = roundHalfUp(d, places)
-  return [{ units: a.units, places: a.places }, ...(a.alsoAccept ?? [])].some(v => decEq(r, v))
+  if (d === null) return false
+  const e = decNorm(d)
+  if (e.places <= places) return false
+  // Cut or rounded to more places than asked, it rounds to the key (Ruling G5) …
+  if ([{ units: a.units, places: a.places }, ...(a.alsoAccept ?? [])].some(v => decEq(roundHalfUp(d, places), v))) return true
+  // … or it is the exact value rounded half-up at its own places, rounded one place too far (Ruling G23: 34.46 asked
+  // to the whole number, typed 34.5).
+  return item.geoOperands !== undefined && exactRoundedAt(item.geoOperands, e.places).some(v => decEq(v, e))
 }
 
 /**

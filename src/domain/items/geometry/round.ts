@@ -46,7 +46,7 @@ export function piKeys(exactWith: (pi: Dec) => Dec, places: 0 | 1 | 2): { key: D
  * two roundings: the arithmetic of another formula (k = 1), π squared along with r, (π × r)² (k = 2), or a measure with
  * no π (k = 0, the two equal), as a student would work it with either value of π. c ≥ 0.
  */
-export function piMultipleRounded(c: Dec, k: 0 | 1 | 2, places: 0 | 1 | 2): { pi: Dec; p314: Dec } {
+export function piMultipleRounded(c: Dec, k: 0 | 1 | 2, places: number): { pi: Dec; p314: Dec } {
   const pi = BigInt(PI_15.units) ** BigInt(k), p314 = BigInt(PI_314.units) ** BigInt(k)
   return {
     pi: roundScaled(BigInt(c.units) * pi, c.places + k * PI_15.places, places),

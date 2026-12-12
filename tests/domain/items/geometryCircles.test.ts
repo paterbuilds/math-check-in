@@ -205,10 +205,25 @@ describe('G6 tags (design §10, Rulings G12, G18)', () => {
     expect(radiusDiameterSwap(op('circumference', { r: 5 }))).toEqual([{ value: 15.7, error: 'formula' }, { value: 62.8, error: 'formula' }])
     expect(radiusDiameterSwap(op('circumference', { d: 10 }))).toEqual([{ value: 62.8, error: 'formula' }, { value: 15.7, error: 'formula' }])
   })
-  test('r × 2 for r² is concept (Ruling G18: it is also the circumference, and keeps concept)', () => {
+  test('Ruling G21: on a whole circle π × 2r (the circumference, also r × 2 for r²) is formula; r × 2 stays concept on a part circle', () => {
     // r = 6: π × 12 = 37.7.
-    expect(tagOf(op('area', { r: 6 }), 37.7)).toBe('concept')
-    expect(tagOf(op('area', { d: 12 }), 37.7)).toBe('concept')
+    expect(tagOf(op('area', { r: 6 }), 37.7)).toBe('formula')
+    expect(tagOf(op('area', { d: 12 }), 37.7)).toBe('formula')
+    // 3.14 version: 37.68 → 37.7, same tag.
+    expect(tagOf(op('area', { r: 6, roundPlaces: 0 }), 38)).toBe('formula')
+    // Half circle r = 6: r × 2 for r², halved, 6π = 18.8 (concept), apart from the whole circumference 37.7 (formula).
+    expect(tagOf(op('area', { r: 6, part: 2 }), 18.8)).toBe('concept')
+  })
+  test('no whole-circle area item has a concept wrong other than (π × r)²; no value carries two tags', () => {
+    for (const i of ALL.filter(x => !isSpot(x))) {
+      const ws = geoTypedWrongs(i.geoOperands!, i.visual !== undefined)
+      expect(new Set(ws.map(w => w.value)).size, where(i)).toBe(ws.length)
+      const d = i.geoOperands!.dims
+      if (i.geoOperands!.ask !== 'area' || d.part !== undefined) continue
+      const r = d.r ?? d.d / 2
+      const twoPiR = ws.find(w => Math.abs(w.value - 2 * Math.PI * r) < 0.6 && w.value === Number((2 * Math.PI * r).toFixed(d.roundPlaces)))
+      if (twoPiR) expect(twoPiR.error, where(i)).toBe('formula')
+    }
   })
   test('the area given for the circumference is formula; on a half circle the whole circle’s circumference is formula', () => {
     // Circumference r = 5: π × 25 = 78.5.
@@ -224,6 +239,19 @@ describe('G6 tags (design §10, Rulings G12, G18)', () => {
     expect(tagOf(op('area', { r: 6, part: 2 }), 113.1)).toBe('formula')
     expect(tagOf(op('area', { r: 6, part: 4 }), 113.1)).toBe('formula')
     expect(tagOf(op('area', { r: 6, part: 4 }), 56.5)).toBe('formula')
+  })
+  test('Ruling G19: a wrong typed with more places than asked is rounded first and keeps its tag', () => {
+    // Circumference d = 7.5 to the whole number: the diameter given (π left out) is 7.5 → 8, formula; typed "7.5".
+    const o = op('circumference', { d: 7.5, roundPlaces: 0 })
+    const k = circleKeys(o)!
+    const item = { id: 'g', skillId: 'circumference', format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'g', geoOperands: o,
+      answer: { kind: 'decimal', units: k.key.units, places: k.key.places, ...(k.alsoAccept ? { alsoAccept: [k.alsoAccept] } : {}) } } as Item
+    expect(decText(k.key)).toBe('24')
+    expect(isCorrect(item, '7.5')).toBe(false)
+    expect(classifyError(item, '7.5')).toBe('formula')
+    expect(classifyError(item, '8')).toBe('formula')
+    // The area given for it, unrounded: 14.0625π = 44.178… typed 44.18 → 44, formula.
+    expect(classifyError(item, '44.18')).toBe('formula')
   })
   test('the 3.14 version of a wrong carries the same tag', () => {
     // Area r = 4 to the tenth: d as r, 64π = 201.06… → 201.1; 64 × 3.14 = 200.96 → 201.
