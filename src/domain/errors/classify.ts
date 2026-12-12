@@ -6,7 +6,7 @@ import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
 import type { Wrong } from '../items/distractors'
 import { exprWrongs, powerWrongs, rootWrongList, storyExprWrongs, storyPowerWrongs, storyRootWrongs, sumFirstWrongs, tokensOf } from '../items/exponentCommon'
 import { sciValue } from '../items/sciNotation'
-import { factSlip as signedFactSlip, signedOpWrongs, sizeWork } from '../items/negativeCommon'
+import { factSlip as signedFactSlip, sCalc, signedOpWrongs, sizeWork } from '../items/negativeCommon'
 import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
 import { sCmp, sEq, sNeg } from '../signedDec'
 import type { SDec } from '../signedDec'
@@ -324,6 +324,9 @@ function timesFactSlip(ops: NonNullable<Item['signedOperands']>, size: Dec): boo
   if ((op !== '×' && op !== '÷') || a.d.places !== 0 || b.d.places !== 0 || size.places !== 0) return false
   const tagged = signedFactSlip(a, b, op)
   if (tagged && tagged.value.d.units === size.units) return true
+  // The quotient one less (56 ÷ 8 -> 6), as rowSlips offers it (T7 sweep); one more is factSlip.
+  const right = sCalc(a, op, b)
+  if (op === '÷' && right && right.d.places === 0 && size.units === right.d.units - 1 && size.units > 0) return true
   return oneRowSlips(a.d.units, b.d.units, op).includes(size.units)
 }
 

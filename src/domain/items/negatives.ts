@@ -5,7 +5,7 @@ import type { SDec } from '../signedDec'
 import { speakMath } from '../speakMath'
 import type { ChoiceCount, ItemTemplate } from './generator'
 import {
-  factSlip, flippedSign, readSigned, sAbs, sCalc, sExpr, sInt, sShow, signedAnswerFor, signedChoiceMade, signedOpMade, signedOpWrongs, signedTypedMade, signedWorkedMade,
+  factSlip, readSigned, sAbs, sCalc, sExpr, sInt, sShow, signedAnswerFor, signedChoiceMade, balancedOpMade, opDraw, signedOpWrongs, signedTypedMade, signedWorkedMade,
 } from './negativeCommon'
 import type { SKind, SWrong } from './negativeCommon'
 import { formatNumber } from './distractors'
@@ -65,9 +65,9 @@ function intAddSub(rng: Rng, op: '+' | '-'): { a: SDec; b: SDec } {
 
 // ---------- shared "What is a op b?" items ----------
 
-/** Half typed (signed), half multiple choice with the tagged wrongs; signedOperands always set. */
-const opMade = (rng: Rng, skillId: string, a: SDec, op: Op, b: SDec, n: ChoiceCount, kind: SKind = 'number'): Made =>
-  signedOpMade(rng, { skillId, format: 'symbolic', prompt: `What is ${sExpr(a, op, b, kind)}?` }, a, op, b, n, kind)
+/** Half typed (signed), half multiple choice with the tagged wrongs (balancedOpMade); signedOperands always set. */
+const opMade = (rng: Rng, skillId: string, n: ChoiceCount, draw: () => { a: SDec; op: Op; b: SDec; kind?: SKind }, balance?: null): Made =>
+  balancedOpMade(rng, n, () => { const { a, op, b, kind = 'number' } = draw(); return opDraw({ skillId, format: 'symbolic', prompt: `What is ${sExpr(a, op, b, kind)}?` }, a, op, b, kind) }, balance)
 
 const solveOpPrompt = (item: Item): string => {
   const m = /^What is (.+)\?$/.exec(item.prompt)!
@@ -203,18 +203,23 @@ const meaningVisual: ItemTemplate = {
   },
 }
 
+/**
+ * "Which number is k less than 0?" is typed (Ruling T7 sweep): its honest slips, k (below zero read as above it) and 0
+ * ("you can't go below zero"), are both above the key, so as choices the key was always the smallest; a typed k still
+ * classifies sign. "What is the opposite of x?" shows two choices, −x and x (sign), x negative half the time, so neither
+ * the smaller nor the negative choice finds the key more than half the time (no third honest slip: 0 or x ± 1 would sit
+ * on one side of the key or beside it).
+ */
 const meaningSymbolic: ItemTemplate = {
   id: `${MEANING}.symbolic`, skillId: MEANING, format: 'symbolic',
-  make(rng, { choices }) {
+  make(rng) {
     const base = { skillId: MEANING, format: 'symbolic' as const }
     if (rng.next() < 0.5) {
       const k = rng.int(2, 50)
-      // Below zero read as above it; "you can't go below zero".
-      const wrongs: SWrong[] = [{ value: sInt(k), error: 'sign' }, { value: sInt(0), error: 'concept' }]
-      return signedChoiceMade({ ...base, prompt: `Which number is ${k} less than 0?` }, rng, neg(k), wrongs, choices)
+      return signedTypedMade({ ...base, prompt: `Which number is ${k} less than 0?` }, neg(k))
     }
-    const x = sized(rng, 2, 99, rng.next() < 0.4)
-    return signedChoiceMade({ ...base, prompt: `What is the opposite of ${sLabel(x)}?` }, rng, sNeg(x), [{ value: x, error: 'sign' }], choices)
+    const x = sized(rng, 2, 99, rng.next() < 0.5)
+    return signedChoiceMade({ ...base, prompt: `What is the opposite of ${sLabel(x)}?` }, rng, sNeg(x), [{ value: x, error: 'sign' }], 2)
   },
   solve: item => {
     let m = /^Which number is (\d+) less than 0\?$/.exec(item.prompt)
@@ -246,9 +251,33 @@ export function trickySet(k: number, pick: () => number, rng?: Rng, maxNeg = k):
   }
 }
 
+/**
+ * k distinct whole numbers (sizes different, none 0) where comparing digits picks wrong for the question asked (T7
+ * sweep): for the greatest the largest size is not the greatest (so it is a negative), for the least the smallest size
+ * is not the least. Negatives as trickySet: at least two (a pair is a negative and a positive about one time in three),
+ * at most maxNeg. Unlike trickySet, a positive often has the largest size when the least is asked, so "pick the largest
+ * size" does not find the least every time.
+ */
+export function trickyFor(high: boolean, k: number, pick: () => number, rng: Rng, maxNeg = k): number[] {
+  const mixedPair = k === 2 && rng.next() < 1 / 3
+  for (;;) {
+    const vs = Array.from({ length: k }, pick)
+    const sizes = vs.map(Math.abs)
+    if (vs.includes(0) || new Set(sizes).size !== k) continue
+    const negs = vs.filter(v => v < 0).length
+    if (mixedPair ? negs !== 1 : negs < 2 || negs > Math.max(maxNeg, 2)) continue
+    const digits = vs[sizes.indexOf(high ? Math.max(...sizes) : Math.min(...sizes))]
+    const key = high ? Math.max(...vs) : Math.min(...vs)
+    if (digits === key) continue
+    // The least is the most negative, so it tends to have the largest size; with three or more numbers, redraw such a set
+    // 85 times in 100 ("pick the largest size" must not find the least).
+    if (!high && k > 2 && Math.abs(key) === Math.max(...sizes) && rng.next() < 0.85) continue
+    return vs
+  }
+}
+
 /** Greatest/least (greater/less for two) of the values as choices; the digits pick tagged, the rest 'unknown'. */
-function pickMade(rng: Rng, base: Pick<Made, 'skillId' | 'format'> & Partial<Pick<Made, 'visual'>>, intro: string, values: number[], n: ChoiceCount): Made {
-  const high = rng.next() < 0.5
+function pickMade(rng: Rng, base: Pick<Made, 'skillId' | 'format'> & Partial<Pick<Made, 'visual'>>, intro: string, values: number[], n: ChoiceCount, high = rng.next() < 0.5): Made {
   const two = values.length === 2
   const word = two ? (high ? 'greater' : 'less') : (high ? 'the greatest' : 'the least')
   const vs = values.map(v => sInt(v))
@@ -264,11 +293,12 @@ const compareVisual: ItemTemplate = {
   id: `${COMPARE}.visual`, skillId: COMPARE, format: 'visual',
   make(rng, { choices }) {
     const { min, max, step } = lineThroughZero(rng, [1, 2, 5], [5, 7])
-    const values = trickySet(choices, () => min + rng.int(1, 9) * step, rng)
+    const high = rng.next() < 0.5
+    const values = trickyFor(high, choices, () => min + rng.int(1, 9) * step, rng)
     // The arrows are on ticks and the prompt does not list them: the student reads each one off the line (ends and 0 labelled).
     const shown = rng.shuffle(values)
     return pickMade(rng, { skillId: COMPARE, format: 'visual', visual: { kind: 'numberLine', min, max, marks: shown } },
-      `${lineText(min, max)} Each arrow points to one of the choices. `, values, choices)
+      `${lineText(min, max)} Each arrow points to one of the choices. `, values, choices, high)
   },
   solve: solveCompare,
 }
@@ -295,11 +325,14 @@ function orderMade(rng: Rng, n: ChoiceCount): Made {
     ...[0, 1, 2].map(i => ({ vs: [...right.slice(0, i), right[i + 1], right[i], ...right.slice(i + 2)], error: 'unknown' as const })),
   ]
   const distinct = wrongs.filter((w, i) => orderId(w.vs) !== orderId(right) && wrongs.findIndex(o => orderId(o.vs) === orderId(w.vs)) === i)
-  // The digits order first, so it is always shown; then the other tagged orders; swaps only to fill.
+  // The digits order first, so it is always shown; then the other tagged orders. No swapped orders (T7 sweep): one
+  // swap away from the key, they made the key the list most like the others; fewer choices when too few remain.
   const tagged = distinct.filter(w => w.error !== 'unknown')
-  const picked = [tagged[0], ...rng.shuffle(tagged.slice(1)), ...rng.shuffle(distinct.filter(w => w.error === 'unknown'))]
+  const picked = [tagged[0], ...rng.shuffle(tagged.slice(1))]
   const cs: Choice[] = [{ id: orderId(right), label: orderLabel(right) },
-    ...picked.slice(0, n - 1).map(w => ({ id: orderId(w.vs), label: orderLabel(w.vs), error: w.error }))]
+    // With too few tagged orders for n, two choices (key and digits order): three with only two wrongs made the key and
+    // the digits order the two lists most like each other.
+    ...picked.slice(0, picked.length < n - 1 ? 1 : n - 1).map(w => ({ id: orderId(w.vs), label: orderLabel(w.vs), error: w.error }))]
   const prompt = 'Which list is in order from least to greatest?'
   return { skillId: COMPARE, format: 'symbolic', prompt, speak: speakMath(prompt), answer: { kind: 'choice', choiceId: orderId(right) }, choices: rng.shuffle(cs) }
 }
@@ -317,8 +350,9 @@ const compareSymbolic: ItemTemplate = {
   id: `${COMPARE}.symbolic`, skillId: COMPARE, format: 'symbolic',
   make(rng, { choices }) {
     if (choices > 2 && rng.next() < 0.4) return orderMade(rng, choices)
-    const values = trickySet(choices, () => rng.int(-60, 40), rng)
-    return pickMade(rng, { skillId: COMPARE, format: 'symbolic' }, '', values, choices)
+    const high = rng.next() < 0.5
+    const values = trickyFor(high, choices, () => rng.int(-60, 40), rng)
+    return pickMade(rng, { skillId: COMPARE, format: 'symbolic' }, '', values, choices, high)
   },
   solve: solveCompare,
 }
@@ -327,35 +361,46 @@ const compareSymbolic: ItemTemplate = {
 
 const ABS = 'abs-value'
 
-/** Two numbers: one each side of zero (three times in four), or both negative. */
-function distancePair(rng: Rng, lo: number, step: number): [number, number] {
+/**
+ * Two numbers: one each side of zero (three times in four), or both negative; `bothNeg` asks for one kind (choice items,
+ * T7 sweep: half and half, so the sizes-combined-the-other-way slip is above the key half the time).
+ */
+function distancePair(rng: Rng, lo: number, step: number, bothNeg?: boolean): [number, number] {
   for (;;) {
     const x = lo + rng.int(1, 9) * step, y = lo + rng.int(1, 9) * step
     if (x === 0 || y === 0 || x === y) continue
     const [l, r] = x < y ? [x, y] : [y, x]
-    if (l < 0 && (r > 0 || rng.next() < 0.33)) return [l, r]
+    if (l >= 0) continue
+    if (bothNeg === undefined ? r > 0 || rng.next() < 0.33 : (r < 0) === bothNeg) return [l, r]
   }
 }
 
-/** The distance from l to r as a typed item (signedOperands: r − l) or choices. Wrong: sizes combined the other way. */
+/**
+ * The distance from l to r as a typed item (signedOperands: r − l) or two choices: the distance and the sizes combined
+ * the other way (concept: |r| − |l| across zero, |l| + |r| for two negatives). Ruling T7 sweep: no negative choice (a
+ * distance is never negative, so −d always sat below the key and "the positives" found it); callers ask for two
+ * negatives half the time (distancePair's bothNeg), when that slip is above the key, else it is below.
+ */
 export function distanceMade(rng: Rng, base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Pick<Made, 'visual'>>, l: number, r: number, n: ChoiceCount, typed: boolean): Made {
   const a = sInt(r), b = sInt(l)
   const right = sSub(a, b)
   const withOps = { ...base, signedOperands: { a, b, op: '-' as const } }
   if (typed) return signedTypedMade(withOps, right)
   const other = r > 0 ? sInt(Math.abs(r - Math.abs(l))) : sInt(Math.abs(l) + Math.abs(r))
-  const wrongs: SWrong[] = [{ value: other, error: 'concept' }, flippedSign(right)!]
-  return signedChoiceMade(withOps, rng, right, wrongs, n)
+  return signedChoiceMade(withOps, rng, right, [{ value: other, error: 'concept' }], Math.min(n, 2) as ChoiceCount)
 }
 
 const absVisual: ItemTemplate = {
   id: `${ABS}.visual`, skillId: ABS, format: 'visual',
   make(rng, { choices }) {
-    const { min, max, step } = lineThroughZero(rng, [1, 2, 5, 10])
-    const [l, r] = distancePair(rng, min, step)
+    const typed = rng.next() < 0.6
+    const bothNeg = typed ? undefined : rng.next() < 0.5
+    // Two arrows below zero need at least two ticks there besides the end.
+    const { min, max, step } = lineThroughZero(rng, [1, 2, 5, 10], bothNeg ? [3, 8] : [2, 8])
+    const [l, r] = distancePair(rng, min, step, bothNeg)
     const marks = rng.shuffle([l, r])
     return distanceMade(rng, { skillId: ABS, format: 'visual', prompt: `${lineText(min, max)} How far apart are the two arrows?`, visual: { kind: 'numberLine', min, max, marks } },
-      l, r, choices, rng.next() < 0.6)
+      l, r, choices, typed)
   },
   solve: item => {
     const v = item.visual
@@ -369,15 +414,15 @@ const absSymbolic: ItemTemplate = {
   make(rng, { choices }) {
     const base = { skillId: ABS, format: 'symbolic' as const }
     if (rng.next() < 0.55) {
+      // Typed (Ruling T7 sweep): |x| is never negative, and its honest slips (−|x|, the sign kept; 0) are both below it,
+      // so as choices the key was always the largest. A typed −|x| still classifies sign.
       const x = sized(rng, 2, 99, rng.next() < 0.8)
-      const prompt = `What is |${sLabel(x)}|?`
-      if (rng.next() < 0.5) return signedTypedMade({ ...base, prompt }, sAbs(x))
-      // |−8| -> −8 (the sign kept) is the exact negation; 0 is "absolute value means nothing there".
-      return signedChoiceMade({ ...base, prompt }, rng, sAbs(x), [{ value: sNeg(sAbs(x)), error: 'sign' }, { value: sInt(0), error: 'concept' }], choices)
+      return signedTypedMade({ ...base, prompt: `What is |${sLabel(x)}|?` }, sAbs(x))
     }
-    const [l, r] = distancePair(rng, -50, 10).map(v => v + (v % 5 === 0 && rng.next() < 0.6 ? Math.sign(v) * rng.int(1, 4) : 0)) as [number, number]
+    const typed = rng.next() < 0.5
+    const [l, r] = distancePair(rng, -50, 10, typed ? undefined : rng.next() < 0.5).map(v => v + (v % 5 === 0 && rng.next() < 0.6 ? Math.sign(v) * rng.int(1, 4) : 0)) as [number, number]
     const [p, q] = rng.next() < 0.5 ? [l, r] : [r, l]
-    return distanceMade(rng, { ...base, prompt: `How far apart are ${numLabel(p)} and ${numLabel(q)} on a number line?` }, Math.min(l, r), Math.max(l, r), choices, rng.next() < 0.5)
+    return distanceMade(rng, { ...base, prompt: `How far apart are ${numLabel(p)} and ${numLabel(q)} on a number line?` }, Math.min(l, r), Math.max(l, r), choices, typed)
   },
   solve: item => {
     let m = /^What is \|(.+)\|\?$/.exec(item.prompt)
@@ -394,7 +439,7 @@ const ADD = 'neg-add', SUB = 'neg-subtract'
 
 const addSymbolic: ItemTemplate = {
   id: `${ADD}.symbolic`, skillId: ADD, format: 'symbolic',
-  make(rng, { choices }) { const { a, b } = intAddSub(rng, '+'); return opMade(rng, ADD, a, '+', b, choices) },
+  make(rng, { choices }) { return opMade(rng, ADD, choices, () => ({ ...intAddSub(rng, '+'), op: '+' })) },
   solve: solveOpPrompt,
 }
 
@@ -410,7 +455,7 @@ const addSpot: ItemTemplate = {
 
 const subSymbolic: ItemTemplate = {
   id: `${SUB}.symbolic`, skillId: SUB, format: 'symbolic',
-  make(rng, { choices }) { const { a, b } = intAddSub(rng, '-'); return opMade(rng, SUB, a, '-', b, choices) },
+  make(rng, { choices }) { return opMade(rng, SUB, choices, () => ({ ...intAddSub(rng, '-'), op: '-' })) },
   solve: solveOpPrompt,
 }
 
@@ -456,8 +501,7 @@ const decSymbolic: ItemTemplate = {
   id: `${DEC}.symbolic`, skillId: DEC, format: 'symbolic',
   make(rng, { choices }) {
     const kind: SKind = rng.next() < 0.5 ? 'money' : 'decimal'
-    const { a, b, op } = decOperands(rng, kind)
-    return opMade(rng, DEC, a, op, b, choices, kind)
+    return opMade(rng, DEC, choices, () => ({ ...decOperands(rng, kind), kind }))
   },
   solve: solveOpPrompt,
 }
@@ -488,7 +532,7 @@ function mulDivOperands(rng: Rng): { a: SDec; b: SDec; op: '×' | '÷' } {
 
 const mdSymbolic: ItemTemplate = {
   id: `${MD}.symbolic`, skillId: MD, format: 'symbolic',
-  make(rng, { choices }) { const { a, b, op } = mulDivOperands(rng); return opMade(rng, MD, a, op, b, choices) },
+  make(rng, { choices }) { return opMade(rng, MD, choices, () => mulDivOperands(rng), null) },
   solve: solveOpPrompt,
 }
 

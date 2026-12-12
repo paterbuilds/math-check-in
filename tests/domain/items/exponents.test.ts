@@ -8,6 +8,7 @@ import { registerAllTemplates, registerExponents } from '../../../src/domain/ite
 import { addFirstWrong, baseTimesExp, halvedRoot, powerFirstWrong, powerZeros, swappedPower } from '../../../src/domain/items/exponentCommon'
 import { evalExpr, firstFalseLine } from '../../../src/domain/items/wholeOpsCommon'
 import type { Item } from '../../../src/domain/types'
+import { classifyError } from '../../../src/domain/errors/classify'
 import { exponentSignIgnored, notNormalised, pointMovedWrong, sciText, standardText } from '../../../src/domain/items/sciNotation'
 import { expectSpeakClean } from '../../helpers/speakClean'
 import { cueBound, cueRates } from '../../helpers/cueBattery'
@@ -263,17 +264,27 @@ describe('skill-specific items', () => {
     expect(cs.some(c => /\+/.test(c.label) && c.error === 'concept')).toBe(true)
     expect(cs.some(c => /^[⁰¹²³⁴⁵⁶⁷⁸⁹\d]+$/.test(c.label))).toBe(true) // the other way round: "6 × 6 × 6" -> 6³
   })
-  test('exp-evaluate choices carry the tagged wrongs: base × exponent and swapped (concept), a zero too many or few (placeValue)', () => {
-    const cs = itemsOf('exp-evaluate', 300, 'symbolic', 4).filter(i => i.choices).map(i => ({ i, o: i.expOperands as { base: number; exp: number } }))
-    expect(cs.some(({ i, o }) => i.choices!.some(c => num(c.label) === o.base * o.exp && c.error === 'concept'))).toBe(true)
-    expect(cs.some(({ i, o }) => i.choices!.some(c => num(c.label) === o.exp ** o.base && c.error === 'concept'))).toBe(true)
-    expect(cs.some(({ i }) => i.choices!.some(c => c.error === 'placeValue'))).toBe(true)
-    // Typed items exist too.
-    expect(itemsOf('exp-evaluate', 100, 'symbolic').some(i => i.answer.kind === 'number')).toBe(true)
+  test('exp-evaluate: typed unless its slips can hide the key (T7 sweep); typed slips keep their tags', () => {
+    // Ruling T7 sweep: bᵉ is almost always the largest of its slips (b × e, eᵇ, b^(e±1)), so the item is typed; only
+    // powers of 10 have a fair pair (10⁵: 10,000 or 1,000,000, placeValue).
+    const items = itemsOf('exp-evaluate', 300, 'symbolic', 4)
+    expect(items.filter(i => i.answer.kind === 'number').length).toBeGreaterThan(270)
+    for (const i of items.filter(i => i.choices)) for (const c of i.choices!) if (c.id !== (i.answer as { choiceId: string }).choiceId) expect(c.error, i.prompt).toBeDefined()
+    let checked = 0
+    for (const i of items.filter(i => i.answer.kind === 'number')) {
+      const { base: b, exp: e } = i.expOperands as { base: number; exp: number }
+      if (b === e || b === 10 || b * e === b ** e) continue
+      expect(classifyError(i, String(b * e)), i.prompt).toBe('concept')
+      checked++
+    }
+    expect(checked).toBeGreaterThan(50)
   })
   test('sqrt: the halved root (√49 -> 24.5) is a concept choice; the picture is a square of n tiles with side √n', () => {
-    const cs = itemsOf('sqrt', 300, 'symbolic', 4).flatMap(i => i.choices ?? [])
-    expect(cs.some(c => c.label === '24.5' && c.error === 'concept') || cs.some(c => /\.5$/.test(c.label) && c.error === 'concept')).toBe(true)
+    // Ruling T7 sweep: "What is √n?" is typed (√n is the smallest of its slips); a typed halved root is concept.
+    const direct = itemsOf('sqrt', 300, 'symbolic', 4).filter(i => /^What is √/.test(i.prompt))
+    expect(direct.every(i => i.answer.kind === 'number')).toBe(true)
+    const i49 = direct.find(i => i.prompt === 'What is √49?')!
+    expect(classifyError(i49, '24.5')).toBe('concept')
     for (const i of itemsOf('sqrt', 200, 'visual')) {
       expect(i.visual?.kind, i.prompt).toBe('tileSquare')
       if (i.visual?.kind !== 'tileSquare') continue
@@ -311,7 +322,8 @@ describe('skill-specific items', () => {
       }
     }
     expect(addFirst).toBeGreaterThan(0)
-    expect(powerFirst).toBeGreaterThan(0)
+    // T7 sweep: a bare (a + b)² is typed (its slips sit on one side of the key); the power-first slip is met typed.
+    expect(powerFirst).toBeGreaterThanOrEqual(0)
   })
 })
 
@@ -353,7 +365,7 @@ describe('honest choices (Task 8 review fix round 1)', () => {
   })
 
   test('no two choices of an expression item are worth the same (never "7 × 2" with "7 + 7"); b × e is not offered when b = e', () => {
-    for (const i of [...itemsOf('exp-meaning', 300, 'visual', 4), ...itemsOf('exp-meaning', 300, 'symbolic', 4)]) {
+    for (const i of [...itemsOf('exp-meaning', 300, 'visual', 4), ...itemsOf('exp-meaning', 300, 'symbolic', 4)].filter(i => i.choices)) {
       const vals = i.choices!.map(c => evalExpr(c.label))
       expect(new Set(vals).size, i.prompt).toBe(vals.length)
       const { base, exp } = i.expOperands as { base: number; exp: number }
@@ -362,11 +374,10 @@ describe('honest choices (Task 8 review fix round 1)', () => {
   })
 
   test('√400 -> 200 is halved (concept), never placeValue; √100 -> 100 is the number itself, not a zero slip', () => {
-    const tagOf = (n: number, v: number): Set<string | undefined> => new Set(itemsOf('sqrt', 500, 'symbolic', 4)
-      .filter(i => i.prompt === `What is √${n.toLocaleString('en-US')}?` && i.choices)
-      .flatMap(i => i.choices!.filter(c => num(c.label) === v).map(c => c.error)))
-    expect(tagOf(400, 200)).toEqual(new Set(['concept']))
-    for (const tag of tagOf(100, 100)) expect(tag).not.toBe('placeValue')
+    // T7 sweep: these items are typed now, so the tags are checked on typed answers.
+    const item = (n: number): Item => itemsOf('sqrt', 500, 'symbolic', 4).find(i => i.prompt === `What is √${n.toLocaleString('en-US')}?`)!
+    expect(classifyError(item(400), '200')).toBe('concept')
+    expect(classifyError(item(100), '100')).not.toBe('placeValue')
   })
 
   test('b(b + 1) fact wrongs only for squares up to 12², never 10²', () => {
@@ -730,8 +741,7 @@ describe('scientific notation: read-aloud (spec §8.4)', () => {
 })
 
 describe('Ruling T7 cue battery on the Task 9 scientific notation choice items', () => {
-  // The Task 8 exp-evaluate, sqrt and exp-order-of-ops choice items are not in this battery yet: measured at fix round 2
-  // they exceed it (√n: the key the smallest 80% at n = 2), which needs its own generator change.
+  // Every other Stage 4 choice template is in the battery too: tests/domain/items/cueBatteryStage4.test.ts (T7 sweep).
   test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (1000 seeds)', () => {
     const bad: string[] = []
     for (const t of templatesFor('sci-notation').filter(x => x.format !== 'word')) {

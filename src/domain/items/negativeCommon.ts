@@ -6,6 +6,8 @@ import { sAdd, sCmp, sDiv, sEq, sLabel, sMoneyLabel, sMul, sNeg, sSub, sText, sd
 import type { SDec } from '../signedDec'
 import { speakMath } from '../speakMath'
 import { lineChoices, noCarry } from './distractors'
+import { SIGNED_BALANCE, fairPick } from './fairChoices'
+import type { SignedBalance } from './fairChoices'
 import type { ChoiceCount } from './generator'
 import { toWords } from './numberSense'
 import { SYMBOL } from './wholeOpsCommon'
@@ -113,14 +115,78 @@ export function signedTypedMade(base: Base, value: SDec, kind: SKind = 'number')
   return { ...rest, speak: speak ?? speakMath(base.prompt), answer, signed: true }
 }
 
+/** A signed value as a JS number, only for the cue rules (fairPick), never for an answer key. */
+const cueValue = (v: SDec): number => Number(sText(v))
+
 /**
- * A one-operation signed item: half typed, half multiple choice with signedOpWrongs, so a typed wrong answer gets the tag
- * of the matching choice. signedOperands are always set.
+ * Choices from honest wrongs only, no made-up near misses (Ruling T7 sweep): the key and up to n − 1 of the wrongs, as
+ * fairPick picks them so that no single guessing rule finds the key more than chance + 6 points; fewer choices when n
+ * cannot be fair; null when no set is fair (the caller types the item).
  */
-export function signedOpMade(rng: Rng, base: Base, a: SDec, op: Op, b: SDec, n: ChoiceCount, kind: SKind = 'number'): Made {
-  const value = sCalc(a, op, b)!
-  const withOps = { ...base, signedOperands: { a, b, op } }
-  return rng.next() < 0.5 ? signedTypedMade(withOps, value, kind) : signedChoiceMade(withOps, rng, value, signedOpWrongs(a, b, op), n, kind)
+export function fairSignedChoices(rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number', balance: SignedBalance | null = null): Choice[] | null {
+  const pool = firstTagWins(correct, wrongs).map(w => ({ opt: { v: cueValue(w.value) }, tagged: w.error !== 'unknown', wrong: w }))
+  const picked = fairPick(rng, { v: cueValue(correct) }, pool, n, balance ?? undefined)
+  if (!picked) return null
+  return rng.shuffle([
+    { id: sChoiceId(correct), label: sShow(correct, kind) },
+    ...picked.map(w => ({ id: sChoiceId(w.value), label: sShow(w.value, kind), error: w.error })),
+  ])
+}
+
+/** A signed choice item with fairSignedChoices, or the same item typed when no fair set exists. */
+export function signedFairMade(base: Base, rng: Rng, correct: SDec, wrongs: SWrong[], n: ChoiceCount, kind: SKind = 'number', balance: SignedBalance | null = null): Made {
+  const choices = fairSignedChoices(rng, correct, wrongs, n, kind, balance)
+  if (!choices) return signedTypedMade(base, correct, kind)
+  const { speak, ...rest } = base
+  return { ...rest, speak: speak ?? speakMath(base.prompt), answer: { kind: 'choice', choiceId: sChoiceId(correct) }, choices }
+}
+
+/**
+ * Honest times-table slips beside factSlip for choices (T7 sweep), so a set has sizes above and below the answer: on ×,
+ * one factor one row off ((|a| ± 1) × |b|, |a| × (|b| ± 1)); on ÷, the quotient one less. Each with the answer's sign
+ * and with the other sign (a compound slip is fact, Ruling T4). Whole operands only; none on + and −.
+ */
+export function rowSlips(a: SDec, b: SDec, op: Op): SWrong[] {
+  const right = sCalc(a, op, b)
+  if ((op !== '×' && op !== '÷') || !right || a.d.places !== 0 || b.d.places !== 0 || right.d.places !== 0) return []
+  const x = a.d.units, y = b.d.units, r = right.d.units
+  const sizes = op === '×' ? [(x - 1) * y, (x + 1) * y, x * (y - 1), x * (y + 1)] : [r - 1]
+  const neg = isNeg(right)
+  return sizes.filter(v => v > 0 && v !== r).flatMap(v => [{ neg, d: { units: v, places: 0 } }, { neg: !neg, d: { units: v, places: 0 } }])
+    .map(value => ({ value, error: 'fact' as const }))
+}
+
+/** The wrongs a one-operation choice item may show: signedOpWrongs first (their tags win), then rowSlips. */
+export const signedOpChoiceWrongs = (a: SDec, b: SDec, op: Op): SWrong[] => {
+  const ws = signedOpWrongs(a, b, op)
+  const f = factSlip(a, b, op)
+  // The fact slip with the other sign is a compound slip, fact (Ruling T4).
+  return [...ws, ...(f ? [{ value: sNeg(f.value), error: 'fact' as const }] : []), ...rowSlips(a, b, op)]
+}
+
+/** One drawn question a op b with its prompt (balancedOpMade). */
+export interface OpDraw { base: Base; a: SDec; op: Op; b: SDec; kind: SKind }
+export const opDraw = (base: Base, a: SDec, op: Op, b: SDec, kind: SKind = 'number'): OpDraw => ({ base, a, op, b, kind })
+
+/**
+ * A one-operation signed item: half typed, half multiple choice (signedFairMade over signedOpChoiceWrongs, typed when no
+ * fair set exists), so a typed wrong answer gets the tag of the matching choice. signedOperands are always set.
+ *
+ * Ruling T7 sweep: + and − (balance SIGNED_BALANCE) cannot hide the key's sign or size within one item (the honest
+ * slips of −3 + 8 are all larger, those of −3 + (−8) all smaller), so their choice items balance it across items: a
+ * choice item draws its question again (up to 100 times) until the answer has the sign of a fair coin, and fairPick
+ * scores the sign and size rules as SignedBalance says. × and ÷ (balance null) have slips on both sides and are fair
+ * within each item. A story whose answer always has one sign also passes null.
+ */
+export function balancedOpMade(rng: Rng, n: ChoiceCount, draw: () => OpDraw, balance: SignedBalance | null = SIGNED_BALANCE): Made {
+  const typedItem = rng.next() < 0.5
+  const wantNeg = !typedItem && balance ? rng.next() < 0.5 : null
+  let d = draw()
+  for (let k = 0; wantNeg !== null && k < 100 && isNeg(sCalc(d.a, d.op, d.b)!) !== wantNeg; k++) d = draw()
+  const value = sCalc(d.a, d.op, d.b)!
+  const withOps = { ...d.base, signedOperands: { a: d.a, b: d.b, op: d.op } }
+  return typedItem ? signedTypedMade(withOps, value, d.kind)
+    : signedFairMade(withOps, rng, value, signedOpChoiceWrongs(d.a, d.b, d.op), n, d.kind, balance)
 }
 
 /** A signed value read from a label or typed text: "−$42.50", "−1,250.75", "8". Null when not a signed value. */

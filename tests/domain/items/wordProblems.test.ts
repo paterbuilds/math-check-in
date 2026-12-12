@@ -78,8 +78,12 @@ describe.each(WORD_TEMPLATES.map(t => [t.id, t] as const))('word template %s', (
       for (const b of BANNED) expect(lower, `${it.id} mentions ${b}`).not.toContain(b)
       if (it.choices) {
         const n = (seed % 3) + 2
-        expect(it.choices).toHaveLength(n)
-        expect(new Set(it.choices.map(c => c.label)).size).toBe(n)
+        // Ruling T7 sweep: a Stage 4 item shows fewer choices (at least 2) when n of its honest wrongs cannot be fair.
+        const stage4 = ['negatives', 'exponents'].includes(SKILLS.find(s => s.id === it.skillId)!.strand)
+        if (stage4) expect(it.choices.length).toBeGreaterThanOrEqual(2)
+        if (stage4) expect(it.choices.length).toBeLessThanOrEqual(n)
+        else expect(it.choices).toHaveLength(n)
+        expect(new Set(it.choices.map(c => c.label)).size).toBe(it.choices.length)
         for (const c of it.choices.filter(c => !isCorrect(it, c.id))) {
           expect(c.error, `${it.id} ${c.label}`).toBeDefined()
           const swapped: Item = { ...it, answer: { kind: 'choice', choiceId: c.id } }

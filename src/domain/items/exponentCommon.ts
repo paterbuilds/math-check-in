@@ -2,6 +2,7 @@ import type { Rng } from '../rng'
 import type { Choice, ErrorType } from '../types'
 import { speakMath } from '../speakMath'
 import { formatNumber, lineChoices } from './distractors'
+import { fairPick } from './fairChoices'
 import type { Wrong } from './distractors'
 import type { ChoiceCount } from './generator'
 import { applyAt, leftmostIndex, nextOpIndex, reduce } from './orderOfOps'
@@ -224,16 +225,26 @@ export function exprId(label: string): string {
 
 export interface ExprWrong { label: string; error: ErrorType }
 
+/** An expression label as the cue rules read it: its value, its number of terms and its form (×, + or a power). */
+function exprCue(label: string): { v: number; terms: number; form: string } {
+  const times = label.split(' × '), plus = label.split(' + ')
+  return times.length > 1 ? { v: evalExpr(label), terms: times.length, form: '×' }
+    : plus.length > 1 ? { v: evalExpr(label), terms: plus.length, form: '+' } : { v: evalExpr(label), terms: 1, form: 'power' }
+}
+
 /**
  * A multiple-choice item whose choices are expressions ("3 × 3 × 3 × 3", "3⁴"). Wrongs worth the right value (4 × 4 for
  * 2⁴) are dropped, so every wrong choice is wrong, and no two wrongs shown are worth the same ("7 × 2" and "7 + 7": one
- * of them, at random); then n − 1 of them, shuffled with the right one.
+ * of them, at random). Ruling T7 sweep: the wrongs shown are the set fairPick draws (no rule on the values, the number
+ * of terms or the form finds the key more than chance + 6 points), fewer than n when n cannot be fair; null when no set
+ * is fair.
  */
-export function exprChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Made>, rng: Rng, right: string, wrongs: ExprWrong[], n: ChoiceCount): Made {
+export function exprChoiceMade(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Made>, rng: Rng, right: string, wrongs: ExprWrong[], n: ChoiceCount): Made | null {
   const value = evalExpr(right)
   const seen = new Set([value])
   const ok = rng.shuffle(wrongs).filter(w => { const v = evalExpr(w.label); if (seen.has(v)) return false; seen.add(v); return true })
-  const picked = ok.slice(0, n - 1)
+  const picked = fairPick(rng, exprCue(right), ok.map(w => ({ opt: exprCue(w.label), tagged: w.error !== 'unknown', wrong: w })), n)
+  if (!picked) return null
   const choices: Choice[] = rng.shuffle([{ id: exprId(right), label: right }, ...picked.map(w => ({ id: exprId(w.label), label: w.label, error: w.error }))])
   return { speak: speakPrompt(base.prompt), ...base, answer: { kind: 'choice', choiceId: exprId(right) }, choices }
 }

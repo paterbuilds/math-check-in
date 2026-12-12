@@ -4,10 +4,11 @@ import { speakMath } from '../speakMath'
 import { choiceIdFor, formatNumber as fmt } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
-import { exprChoiceMade, exprWrongs, plusText, powerText, powerWrongs, rootWrongList, speakPrompt, timesText, workedMade } from './exponentCommon'
+import { exprChoiceMade, exprWrongs, plusText, powerText, powerWrongs, speakPrompt, timesText, workedMade } from './exponentCommon'
 import type { ExprWrong } from './exponentCommon'
 import { applyAt, leftmostIndex, nextOpIndex, reduce, render } from './orderOfOps'
 import type { Tok } from './orderOfOps'
+import { fairPick } from './fairChoices'
 import { evalExpr, firstFalseLine, typedMade } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
@@ -28,33 +29,29 @@ const typed = (skillId: string, format: Made['format'], prompt: string, value: n
   typedMade(skillId, format, prompt, speak, value, extra)
 
 /**
- * n choices over whole (or .5) numbers: the answer and n − 1 tagged wrongs. A value listed twice keeps its first tag, so
- * a choice's tag never depends on the seed. Distractors are numbers a student could reach (a swapped power of 6¹⁰, 60
- * million, is not offered). Only if too few remain, near misses tagged 'unknown' fill in, all on one side of the answer,
- * so the answer never sits in the middle of a run x − 1, x, x + 1 (a giveaway, R13).
+ * Choices over whole (or .5) numbers from the answer and honest wrongs only (Ruling T7 sweep): no made-up near misses.
+ * A value listed twice keeps its first tag, so a choice's tag never depends on the seed; values above 1,000,000 are not
+ * offered (a swapped power of 6¹⁰, 60 million, is not a slip anyone reaches). fairPick draws the set so that no single
+ * guessing rule finds the key more than chance + 6 points, with fewer than n choices when n cannot be fair; null when
+ * no set is fair.
  */
-export function honestChoices(rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Choice[] {
+export function honestChoices(rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Choice[] | null {
   const ws: Wrong[] = []
   for (const w of wrongs) {
     if (w === null || w.value === value || w.value <= 0 || w.value > 1_000_000 || ws.some(o => o.value === w.value)) continue
     ws.push(w)
   }
-  const picked = rng.shuffle(ws).slice(0, n - 1)
-  const has = (v: number): boolean => v === value || picked.some(w => w.value === v)
-  const side = has(value + 1) ? 1 : has(value - 1) ? -1 : rng.next() < 0.5 ? 1 : -1
-  // A step of 1, then 10 before 2, so the fill does not make a run (14, 15, 16) either.
-  const offsets = [1, 10, 2, 20, 3, 5].map(d => side * d).concat([-10, -2, -20, -3].map(d => side * d))
-  for (const d of offsets) {
-    if (picked.length >= n - 1) break
-    const v = value + d
-    if (v > 0 && Number.isInteger(v) && !has(v)) picked.push({ value: v, error: 'unknown' })
-  }
+  const picked = fairPick(rng, { v: value }, ws.map(w => ({ opt: { v: w.value }, tagged: w.error !== 'unknown', wrong: w })), n)
+  if (!picked) return null
   return rng.shuffle([{ id: choiceIdFor(value), label: fmt(value) }, ...picked.map(w => ({ id: choiceIdFor(w.value), label: fmt(w.value), error: w.error }))])
 }
 
-/** A multiple-choice item over numbers (honestChoices), read with speakMath. */
+/** A multiple-choice item over numbers (honestChoices), read with speakMath; the same item typed when no set is fair. */
 function numberChoices(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Partial<Made>, rng: Rng, value: number, wrongs: (Wrong | null)[], n: ChoiceCount): Made {
-  return { speak: speakPrompt(base.prompt), ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices: honestChoices(rng, value, wrongs, n) }
+  const choices = honestChoices(rng, value, wrongs, n)
+  const { skillId, format, prompt, speak, ...extra } = base
+  if (!choices) return typed(skillId, format as Made['format'], prompt, value, extra, speak ?? speakPrompt(prompt))
+  return { speak: speakPrompt(prompt), ...base, answer: { kind: 'choice', choiceId: choiceIdFor(value) }, choices }
 }
 
 /** solve() answer: the id of the choice worth v, or v as typed text. */
@@ -78,9 +75,17 @@ function meaningWrongs(b: number, e: number, conceptOnly = false): ExprWrong[] {
     { label: plusText(b, e), error: 'concept' },
     ...(b <= (e === 2 ? 8 : 6) ? [{ label: timesText(e, b), error: 'concept' as const }] : []),
     ...(conceptOnly ? [] : [{ label: timesText(b, e + 1), error: 'unknown' as const }]),
+    // One factor too few as well (T7 sweep: a miscount on either side, so the key is not always below it).
+    ...(conceptOnly || e < 3 ? [] : [{ label: timesText(b, e - 1), error: 'unknown' as const }]),
   ]
 }
 
+/**
+ * A square of tiles or a cube of blocks showing b² or b³: "Which means the same as 7²?" (expressions). Ruling T7 sweep:
+ * when no fair set of its wrong readings exists (squares: every reading above b × b has more factors, so "pick the
+ * fewest terms" found the key), the item is typed instead: "How many tiles make up 7²?" (b^e; a typed 14 or 2⁷ still
+ * classifies concept through expOperands, as exp-evaluate's do).
+ */
 const meaningVisual: ItemTemplate = {
   id: `${MEANING}.visual`, skillId: MEANING, format: 'visual',
   make(rng, { choices }) {
@@ -88,11 +93,16 @@ const meaningVisual: ItemTemplate = {
     const b = cube ? rng.int(2, 5) : rng.int(3, 9)
     const e = cube ? 3 : 2
     const pw = powerText(b, e)
-    const prompt = cube ? `This cube of blocks shows ${pw}. Which means the same as ${pw}?` : `This square of tiles shows ${pw}. Which means the same as ${pw}?`
-    return exprChoiceMade({ skillId: MEANING, format: 'visual', prompt, visual: cube ? { kind: 'tileSquare', side: b, cube: true } : { kind: 'tileSquare', side: b }, expOperands: { base: b, exp: e } },
-      rng, timesText(b, e), meaningWrongs(b, e), choices)
+    const shows = cube ? `This cube of blocks shows ${pw}.` : `This square of tiles shows ${pw}.`
+    const extra = { visual: cube ? { kind: 'tileSquare' as const, side: b, cube: true as const } : { kind: 'tileSquare' as const, side: b }, expOperands: { base: b, exp: e } }
+    const made = exprChoiceMade({ skillId: MEANING, format: 'visual', prompt: `${shows} Which means the same as ${pw}?`, ...extra }, rng, timesText(b, e), meaningWrongs(b, e), choices)
+    return made ?? typed(MEANING, 'visual', `${shows} How many ${cube ? 'blocks' : 'tiles'} make up ${pw}?`, b ** e, extra)
   },
-  solve: item => { const { base, exp } = powerIn(item.prompt); return item.choices!.find(c => c.label === timesText(base, exp))!.id },
+  solve: item => {
+    const { base, exp } = powerIn(item.prompt)
+    if (item.answer.kind !== 'choice') return String(base ** exp)
+    return item.choices!.find(c => c.label === timesText(base, exp))!.id
+  },
 }
 
 /** b 2–9, e 2–5, b^e ≤ 10,000; never 2² (2 × 2 is both readings). */
@@ -107,19 +117,29 @@ function meaningPower(rng: Rng): { b: number; e: number } {
 const meaningSymbolic: ItemTemplate = {
   id: `${MEANING}.symbolic`, skillId: MEANING, format: 'symbolic',
   make(rng, { choices }) {
-    const { b, e } = meaningPower(rng)
-    const base = { skillId: MEANING, format: 'symbolic' as const, expOperands: { base: b, exp: e } }
-    const pw = powerText(b, e)
-    if (rng.next() < 0.6) return exprChoiceMade({ ...base, prompt: `Which means ${pw}?` }, rng, timesText(b, e), meaningWrongs(b, e), choices)
-    // The other way round: a product of equal factors as a power. Wrongs: swapped, base × count, one factor off.
-    const wrongs: ExprWrong[] = [
-      { label: powerText(e, b), error: 'concept' },
-      ...(b !== e ? [{ label: `${b} × ${e}`, error: 'concept' as const }] : []),
-      // One factor off, on one side only, so the right exponent is not the middle of e − 1, e, e + 1.
-      { label: powerText(b, e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
-      { label: plusText(b, e), error: 'concept' },
-    ]
-    return exprChoiceMade({ ...base, prompt: `Which is the same as ${timesText(b, e)}?` }, rng, pw, wrongs, choices)
+    // A power whose wrong readings cannot make a fair set (exprChoiceMade null) is drawn again (T7 sweep).
+    for (let tries = 0; ; tries++) {
+      if (tries === 200) throw new Error('exp-meaning: no fair choice set in 200 draws')
+      const { b, e } = meaningPower(rng)
+      const base = { skillId: MEANING, format: 'symbolic' as const, expOperands: { base: b, exp: e } }
+      const pw = powerText(b, e)
+      if (rng.next() < 0.6) {
+        const made = exprChoiceMade({ ...base, prompt: `Which means ${pw}?` }, rng, timesText(b, e), meaningWrongs(b, e), choices)
+        if (made) return made
+        continue
+      }
+      // The other way round: a product of equal factors as a power. Wrongs: swapped, base × count, one factor too many
+      // or too few (fairPick keeps the right exponent from sitting between e − 1 and e + 1), repeated addition.
+      const wrongs: ExprWrong[] = [
+        { label: powerText(e, b), error: 'concept' },
+        ...(b !== e ? [{ label: `${b} × ${e}`, error: 'concept' as const }] : []),
+        { label: powerText(b, e + 1), error: 'unknown' },
+        ...(e > 2 ? [{ label: powerText(b, e - 1), error: 'unknown' as const }] : []),
+        { label: plusText(b, e), error: 'concept' },
+      ]
+      const made = exprChoiceMade({ ...base, prompt: `Which is the same as ${timesText(b, e)}?` }, rng, pw, wrongs, choices)
+      if (made) return made
+    }
   },
   solve: item => {
     const m = /^Which is the same as (.+)\?$/.exec(item.prompt)
@@ -170,12 +190,12 @@ function evalPower(rng: Rng): { b: number; e: number } {
 }
 
 /**
- * The tagged wrongs for b^e, first tag wins: base × exponent and swapped (concept), a zero off for powers of 10
- * (placeValue), b(b + 1) for a square in the times table (fact), and one factor too many or too few, one side only
- * ('unknown').
+ * The wrongs for b^e, first tag wins: base × exponent and swapped (concept), a zero off for powers of 10 (placeValue),
+ * b(b + 1) for a square in the times table (fact), and one factor too many or too few ('unknown': a miscount of the
+ * factors, not a number beside the key). fairPick chooses among them (T7 sweep), so both sides are offered.
  */
-export const evalWrongs = (rng: Rng, b: number, e: number): Wrong[] => [
-  ...powerWrongs(b, e), { value: b ** (e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
+export const evalWrongs = (b: number, e: number): Wrong[] => [
+  ...powerWrongs(b, e), { value: b ** (e + 1), error: 'unknown' }, ...(e > 2 ? [{ value: b ** (e - 1), error: 'unknown' as const }] : []),
 ]
 
 const evalSymbolic: ItemTemplate = {
@@ -184,7 +204,7 @@ const evalSymbolic: ItemTemplate = {
     const { b, e } = evalPower(rng)
     const base = { skillId: EVAL, format: 'symbolic' as const, prompt: `What is ${powerText(b, e)}?`, expOperands: { base: b, exp: e } }
     if (rng.next() < 0.5) return typed(EVAL, 'symbolic', base.prompt, b ** e, { expOperands: base.expOperands })
-    return numberChoices(base, rng, b ** e, evalWrongs(rng, b, e), choices)
+    return numberChoices(base, rng, b ** e, evalWrongs(b, e), choices)
   },
   solve: item => { const { base, exp } = powerIn(item.prompt); return answerFor(item, base ** exp) },
 }
@@ -220,14 +240,6 @@ const evalSpot: ItemTemplate = {
 
 // ---------- sqrt ----------
 
-/**
- * Tagged wrongs for √n (n = k²), first tag wins: halved and the number itself, the root not taken (concept); for 10, 20,
- * 30, 50, 100 a zero too many or too few (placeValue; k × 10 only when it is not n ÷ 2 or n, as for √400 -> 200, which
- * is halved); one neighbouring root, one side only ('unknown').
- */
-export const rootWrongs = (rng: Rng, n: number, k: number): Wrong[] => [
-  ...rootWrongList(n, k), { value: k > 2 && rng.next() < 0.5 ? k - 1 : k + 1, error: 'unknown' },
-]
 
 /** Which two consecutive whole numbers √n lies between: "7 and 8" (id "b7_8"). */
 const pairId = (x: number): string => `b${x}_${x + 1}`
@@ -263,9 +275,10 @@ const rootSymbolic: ItemTemplate = {
     if (rng.next() < 0.35) return estimateMade(rng, choices)
     const k = rng.next() < 0.2 ? rng.pick([20, 30, 50, 100]) : rng.int(2, 15)
     const n = k * k
-    const base = { skillId: ROOT, format: 'symbolic' as const, prompt: `What is √${fmt(n)}?`, expOperands: { base: k, exp: 2 } }
-    if (rng.next() < 0.5) return typed(ROOT, 'symbolic', base.prompt, k, { expOperands: base.expOperands })
-    return numberChoices(base, rng, k, rootWrongs(rng, n, k), choices)
+    // Typed (Ruling T7 sweep): every honest slip of √n (n ÷ 2, n, k × 10) is above the root but k ÷ 10, so choices put
+    // the key lowest (81% at two choices); only a made-up neighbour (k ± 1) could sit below it. A typed slip keeps its tag
+    // (classify.ts: rootWrongList).
+    return typed(ROOT, 'symbolic', `What is √${fmt(n)}?`, k, { expOperands: { base: k, exp: 2 } })
   },
   solve: item => {
     const n = rootIn(item.prompt)
@@ -276,17 +289,17 @@ const rootSymbolic: ItemTemplate = {
 }
 
 /** A square of k × k tiles (k 3–10): the root is the side. */
+/** Typed (Ruling T7 sweep), as the symbolic √n: its honest slips are all above the root. */
 const rootVisual: ItemTemplate = {
   id: `${ROOT}.visual`, skillId: ROOT, format: 'visual',
-  make(rng, { choices }) {
+  make(rng) {
     const k = rng.int(3, 10)
     const n = k * k
     const base = {
       skillId: ROOT, format: 'visual' as const, prompt: `This square is made of ${n} tiles. What is √${n}?`,
       visual: { kind: 'tileSquare' as const, side: k }, expOperands: { base: k, exp: 2 },
     }
-    if (rng.next() < 0.5) return typed(ROOT, 'visual', base.prompt, k, { visual: base.visual, expOperands: base.expOperands })
-    return numberChoices(base, rng, k, rootWrongs(rng, n, k), choices)
+    return typed(ROOT, 'visual', base.prompt, k, { visual: base.visual, expOperands: base.expOperands })
   },
   solve: item => answerFor(item, floorRoot(rootIn(item.prompt))),
 }

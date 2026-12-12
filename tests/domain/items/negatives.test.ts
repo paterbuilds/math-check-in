@@ -269,7 +269,7 @@ describe('skill-specific coverage', () => {
     expect(items.some(i => { const v = valuesOfChoices(i); return v.filter(isNeg).length >= 2 })).toBe(true)
     expect(items.some(i => { const v = valuesOfChoices(i); return v.some(isNeg) && v.some(x => !isNeg(x) && x.d.units > 0) })).toBe(true)
   })
-  test('neg-compare: an ordering item lists −10, −3, 2 style numbers with the digits order as a wrong choice, at full choice count', () => {
+  test('neg-compare: an ordering item lists −10, −3, 2 style numbers with the digits order as a wrong choice', () => {
     const t = templatesFor('neg-compare').find(x => x.format === 'symbolic')!
     let seen = 0
     for (const n of [3, 4] as const) {
@@ -278,7 +278,9 @@ describe('skill-specific coverage', () => {
         if (!/in order/.test(i.prompt)) continue
         seen++
         expect(i.choices!.some(c => c.error === 'wholeNumberThinking'), i.prompt).toBe(true)
-        expect(i.choices, i.prompt).toHaveLength(n) // three negatives sorted by digits, by size and reversed can coincide
+        // T7 sweep: no made-up swaps; when too few tagged orders exist the item shows 2 (the key and the digits order).
+        expect(i.choices!.length, i.prompt).toBeGreaterThanOrEqual(2)
+        expect(i.choices!.length, i.prompt).toBeLessThanOrEqual(n)
         expect(i.choices!.some(c => signedIn(c.label).some(v => !isNeg(v))), i.prompt).toBe(true)
       }
     }
