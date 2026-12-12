@@ -91,7 +91,7 @@ const perVisualTriangle = tpl(PER, 'visual', 'triangle', (rng, { choices }) => {
   return geoMade(rng, choices, {
     skillId: PER, format: 'visual', prompt: `What is the perimeter of this triangle, in ${u.many}?`,
     visual: shapeVisual('triangle', { side: sideLabel(a, u), base: sideLabel(b, u), slant: sideLabel(c, u) }),
-  }, { figure: 'triangle', ask: 'perimeter', dims: { a, b, c } }, true)
+  }, { figure: 'triangle', ask: 'perimeter', dims: { a, b, c } }, { typedOnly: true })
 }, item => geoAnswer(item, labelNum(item, 'side') + labelNum(item, 'base') + labelNum(item, 'slant')))
 
 /**
@@ -108,7 +108,7 @@ const perVisualMissing = tpl(PER, 'visual', 'missingSide', (rng, { choices }) =>
   return geoMade(rng, choices, {
     skillId: PER, format: 'visual', visual: shapeVisual('rectangle', labels),
     prompt: `The perimeter of this rectangle is ${P} ${u.many}. How long is the side with the question mark, in ${u.many}?`,
-  }, { figure: 'rectangle', ask: 'missingSide', dims: { P, l: known } }, true)
+  }, { figure: 'rectangle', ask: 'missingSide', dims: { P, l: known } }, { typedOnly: true })
 }, item => {
   const v = item.visual as { labels: Record<string, string> }
   const known = parseInt(v.labels.width === '?' ? v.labels.height : v.labels.width, 10)
@@ -156,7 +156,7 @@ const perTrim = tpl(PER, 'word', 'trim', (rng, { choices }) => {
     const { a, b, c } = triangleSides(rng, 8, 48)
     const thing = rng.pick(['shop sign', 'garden flag', 'corner shelf', 'wall plaque'])
     return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A ${thing} is a triangle with sides of ${a}, ${b} and ${c} inches. How many inches of trim go around its edge?` },
-      { figure: 'triangle', ask: 'perimeter', dims: { a, b, c } }, true)
+      { figure: 'triangle', ask: 'perimeter', dims: { a, b, c } }, { typedOnly: true })
   }
   const { l, w } = rectSides(rng, [24, 72], [18, 48])
   const thing = rng.pick(['window', 'mirror', 'bulletin board'])
@@ -176,7 +176,7 @@ const perMissing = tpl(PER, 'word', 'missingSide', (rng, { choices }) => {
   return geoMade(rng, choices, {
     skillId: PER, format: 'word',
     prompt: `${name} put ${P} feet of fencing all the way around a rectangular ${thing}. It is ${l} feet long. How many feet wide is it?`,
-  }, { figure: 'rectangle', ask: 'missingSide', dims: { P, l } }, true)
+  }, { figure: 'rectangle', ask: 'missingSide', dims: { P, l } }, { typedOnly: true })
 }, item => {
   const [P, l] = nums(item.prompt)
   return geoAnswer(item, P / 2 - l)

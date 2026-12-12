@@ -152,3 +152,65 @@ describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)',
     expect(classifyGeometry(gridWords, '21')).toBeNull()
   })
 })
+
+// Task G5 (spec §10): area-composite and volume-box. Calculator on, so lengths may have one decimal place and the key is
+// typed on the decimal pad; typed wrongs are matched exactly (Dec), against the same geoWrongs that make the choices.
+describe('classifyGeometry: composite areas and box volumes (Task G5)', () => {
+  const dec = (figure: string, ask: string, dims: Record<string, number>, units: number, places: number, pictured: Item['visual'] = undefined): Item =>
+    ({ ...base, skillId: ask === 'volume' ? 'volume-box' : 'area-composite', answer: { kind: 'decimal', units, places }, geoOperands: { figure, ask, dims }, ...(pictured ? { format: 'visual', visual: pictured } : {}) })
+  const shape = { kind: 'shape2d', shape: 'lShape', labels: {} } as const
+  // a 12, b 9, c 12.5, d 11 (e 24.5, f 20): a·f + c·d = 240 + 137.5 = 377.5. c is the side left to work out.
+  const lShape = dec('lShape', 'area', { a: 12, b: 9, c: 12.5, d: 11, missing: 2 }, 3775, 1, shape)
+  const lWords = dec('lShape', 'area', { a: 12, b: 9, c: 12.5, d: 11, missing: 2 }, 3775, 1)
+  // Wall 12.5 × 7, roof 4 tall: 87.5 + 25 = 112.5.
+  const house = dec('house', 'area', { w: 12.5, h: 7, r: 4 }, 1125, 1, { kind: 'shape2d', shape: 'houseShape', labels: {} })
+  // Yard 40 × 25.5, patio 12 × 10: 1,020 − 120 = 900.
+  const yard = dec('yard', 'area', { l: 40, w: 25.5, a: 12, b: 10 }, 900, 0)
+  // Rectangle 10 × 6 with a triangle 3 wide at each end: 60 + 18 = 78.
+  const bed = dec('rectTris', 'area', { w: 10, h: 6, t: 3 }, 78, 0)
+  // Two rooms 14 × 12 and 8.5 × 6: 168 + 51 = 219.
+  const rooms = dec('twoRects', 'area', { l: 14, w: 12, l2: 8.5, w2: 6 }, 219, 0)
+  // A box 18 × 12.5 × 10: 2,250.
+  const box = dec('box', 'volume', { l: 18, w: 12.5, h: 10 }, 2250, 0)
+  const cubes: Item = { ...base, skillId: 'volume-box', format: 'visual', answer: { kind: 'number', value: 24 }, geoOperands: { figure: 'cubes', ask: 'volume', dims: { cols: 4, rows: 3, layers: 2 } }, visual: { kind: 'unitGrid', cols: 4, rows: 3, layers: 2 } }
+
+  test.each([
+    ['L-shape: the whole side used for the missing one', lShape, '509.5', 'misread'],
+    ['L-shape: the corner not taken away', lShape, '490', 'concept'],
+    ['L-shape: the perimeter', lShape, '89', 'formula'],
+    ['L-shape: one piece only', lShape, '240', 'lostTrack'],
+    ['L-shape in words: the whole side (no picture to misread) is not misread', lWords, '509.5', null],
+    ['house: the ½ dropped', house, '137.5', 'formula'],
+    ['house: the roof left off', house, '87.5', 'lostTrack'],
+    ['house: wall and roof heights swapped', house, '93.75', 'misread'],
+    ['house: all as one triangle', house, '68.75', 'formula'],
+    ['yard: the patio not taken away', yard, '1020', 'lostTrack'],
+    ['yard: the patio added', yard, '1,140', 'concept'],
+    ['yard: the sides taken away, then multiplied', yard, '434', 'concept'],
+    ['yard: the perimeters', yard, '87', 'formula'],
+    ['bed: the triangles’ ½ dropped', bed, '96', 'formula'],
+    ['bed: one triangle only', bed, '69', 'lostTrack'],
+    ['bed: the rectangle only', bed, '60', 'lostTrack'],
+    ['rooms: one room only', rooms, '168', 'lostTrack'],
+    ['rooms: the sides added up', rooms, '81', 'formula'],
+    ['box: the area of the base', box, '225', 'formula'],
+    ['box: a side face', box, '180', 'formula'],
+    ['box: the three lengths added', box, '40.5', 'formula'],
+    ['box: the surface area', box, '1060', 'formula'],
+    ['cubes: one layer', cubes, '12', 'formula'],
+    ['cubes: the faces that show', cubes, '26', 'misread'],
+    ['cubes: a layer miscounted', cubes, '36', 'misread'],
+    ['cubes: the edges added', cubes, '9', 'formula'],
+  ] as [string, Item, string, string | null][])('%s (%s → %s)', (_name, it, given, tag) => {
+    expect(classifyGeometry(it, given)).toBe(tag)
+    if (tag) expect(classifyError(it, given)).toBe(tag)
+  })
+
+  test('the key (with or without trailing zeros), unreadable entries and other values are not this rule', () => {
+    expect(classifyGeometry(lShape, '377.5')).toBeNull()
+    expect(classifyGeometry(lShape, '377.50')).toBeNull()
+    expect(classifyGeometry(box, '2,250')).toBeNull()
+    expect(classifyGeometry(box, 'lots')).toBeNull()
+    expect(classifyGeometry(box, '2251')).toBeNull()
+  })
+})

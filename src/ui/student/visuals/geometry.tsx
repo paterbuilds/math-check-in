@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import type { GeometryVisual, Shape2d, Shape2dLabel } from '../../../domain/types'
-import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRIANGLE_APEX, clamp, fit, heightOverDiameter, measure, ratio } from '../../../domain/items/geometry/scale'
+import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRIANGLE_APEX, clamp, fit, heightOverDiameter, lShapeArms, ratio } from '../../../domain/items/geometry/scale'
 import './geometry.css'
 
 /**
@@ -267,10 +267,10 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
       // a…f clockwise from the top edge: a top, b down the arm's right side, c along the step, d down the right side,
       // e the bottom, f up the left side.
       const w = MAX_W, h = L_SHAPE_H
-      const across = measure(labels.c) ? ratio(labels.a, labels.c) : null
-      const aFrac = clamp(across !== null ? across / (1 + across) : ratio(labels.a, labels.e) ?? 0.45, RANGE.lShapeAcross)
-      const down = measure(labels.d) ? ratio(labels.b, labels.d) : null
-      const bFrac = clamp(down !== null ? down / (1 + down) : ratio(labels.b, labels.f) ?? 0.45, RANGE.lShapeDown)
+      // The arm's shares come from scale.ts (lShapeArms), so a side left for the student to work out still draws to scale.
+      const arms = lShapeArms(labels)
+      const aFrac = clamp(arms.across ?? 0.45, RANGE.lShapeAcross)
+      const bFrac = clamp(arms.down ?? 0.45, RANGE.lShapeDown)
       const l = L(w), B = T + h, R = l + w
       const w1 = aFrac * w, h1 = bFrac * h
       return {

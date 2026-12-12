@@ -88,6 +88,25 @@ export function heightOverDiameter(labels: SolidLabels): number | null {
   return labels.diameter !== undefined ? ratio(labels.height, labels.diameter) : ratio(labels.height, labels.radius, 2)
 }
 
+type Shape2dLabels = Extract<GeometryVisual, { kind: 'shape2d' }>['labels']
+
+/**
+ * An L-shape's top arm as a share of the width (across) and of the height (down), from whatever its labels give: a / (a +
+ * c), else a / e, else 1 − c / e (Task G5: a side the student works out from two others may be left off); likewise b with
+ * d and f. null when the labels do not give it. The renderer draws these shares (clamped); drawnToScale checks them.
+ */
+export function lShapeArms(l: Shape2dLabels): { across: number | null; down: number | null } {
+  const share = (arm: string | undefined, rest: string | undefined, whole: string | undefined): number | null => {
+    const r = ratio(arm, rest)
+    if (r !== null) return r / (1 + r)
+    const a = ratio(arm, whole)
+    if (a !== null) return a
+    const b = ratio(rest, whole)
+    return b === null ? null : 1 - b
+  }
+  return { across: share(l.a, l.c, l.e), down: share(l.b, l.d, l.f) }
+}
+
 const inRange = (x: number | null, [lo, hi]: Range): boolean => x !== null && x >= lo - 1e-9 && x <= hi + 1e-9
 
 /** A slanted side's label against the length drawn: run along the base (in the base's unit) and the height. */
@@ -138,9 +157,8 @@ export function drawnToScale(v: GeometryVisual): boolean {
           return inRange(wallH, HOUSE.wall) && inRange((ratio(l.slant, l.height) ?? -1) * wallH, HOUSE.roof)
         }
         case 'lShape': {
-          const across = ratio(l.a, l.c), down = ratio(l.b, l.d)
-          return across !== null && down !== null && inRange(across / (1 + across), RANGE.lShapeAcross) &&
-            inRange(down / (1 + down), RANGE.lShapeDown) && inRange(ratio(l.e, l.f), LSHAPE_ASPECT)
+          const { across, down } = lShapeArms(l)
+          return inRange(across, RANGE.lShapeAcross) && inRange(down, RANGE.lShapeDown) && inRange(ratio(l.e, l.f), LSHAPE_ASPECT)
         }
       }
       return false

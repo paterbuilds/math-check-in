@@ -31,5 +31,13 @@ export function classifyGeometry(item: Item, given: string): ErrorType | null {
     const g = normalizeNumber(given)
     if (g !== null && g !== item.answer.value) return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => w.value === g)?.error ?? null
   }
+  // An exact answer on the decimal pad (Task G5, calculator on): the same wrongs, compared exactly. Rounded items
+  // (roundPlaces) are left to their own rules.
+  const a = item.answer
+  if (a.kind === 'decimal' && item.geoOperands && item.geoOperands.dims.roundPlaces === undefined) {
+    const d = parseDecimal(given)
+    if (d === null || decEq(d, { units: a.units, places: a.places })) return null
+    return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, d) })?.error ?? null
+  }
   return null
 }

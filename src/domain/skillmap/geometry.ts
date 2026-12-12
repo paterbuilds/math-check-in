@@ -12,6 +12,8 @@ export const GEOMETRY_SKILLS: Skill[] = [
   geo('perimeter', 'Perimeter', ['add-multidigit', 'mul-facts'], VWS, false),
   geo('area-rect', 'Area of rectangles and squares', ['perimeter', 'mul-multidigit'], VSW, false),
   geo('area-triangle', 'Area of triangles and parallelograms', ['area-rect', 'div-facts'], VWS, false),
+  geo('area-composite', 'Area of combined shapes', ['area-triangle'], VWS, true),
+  geo('volume-box', 'Volume of a box', ['area-rect'], VSW, true),
 ]
 
 /** The strand's entry skills, read by strands.ts (spec §13.1 item 12). Task G4: the polygon chain enters at area-triangle. */

@@ -26,7 +26,13 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
       expect(nextItem(r.state, 99)).toBeNull()
       counts.push(r.asked.length)
       const st = statuses(r.state)
-      for (const id of geometry) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed|notYet)$/)])
+      // Every geometry skill is reached, unless a skill it builds on ended not yet after slips (Task G5: area-composite and
+      // volume-box sit above the entry, and the engine never tests a skill above a not-yet one).
+      const blocked = (id: string): boolean => SKILLS.find(s => s.id === id)!.prereqs.some(p => geometry.includes(p) && (st.get(skillUnit(p))?.status === 'notYet' || blocked(p)))
+      for (const id of geometry) {
+        if (blocked(id)) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, 'untested'])
+        else expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed|notYet)$/)])
+      }
       for (const [u, v] of st) {
         if (!v.evidence || v.evidence.n === 0) continue
         tested++
@@ -39,5 +45,13 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
     expect(Math.max(...counts)).toBeLessThanOrEqual(KNOWS_EVERYTHING_BOUND)
     expect(GEOMETRY_ALLOWANCE).toBeGreaterThanOrEqual(Math.max(...counts) - BASE_BOUND + 20)
     expect(notYet / tested).toBeLessThanOrEqual(0.02)
+  }, 120_000)
+  test('with no slips (seeds 1–20), every geometry skill ends mastered or assumed', () => {
+    const units = allUnits()
+    const geometry = SKILLS.filter(s => s.strand === 'geometry').map(s => s.id)
+    for (let seed = 1; seed <= 20; seed++) {
+      const st = statuses(run(simStudent(new Set(units), 0, seed)).state)
+      for (const id of geometry) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed)$/)])
+    }
   }, 120_000)
 })
