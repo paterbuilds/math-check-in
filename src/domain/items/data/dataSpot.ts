@@ -34,6 +34,14 @@ export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels:
   if (result < 0 || (bad === 1 && a === r.values[0]) || (bad === 2 && b === r.values[1])) return null
   const t = (v: number): string => amountText(v, r.money)
   const lines = [`1. ${cap(r.labels[0])}: ${t(a)}`, `2. ${cap(r.labels[1])}: ${t(b)}`, `3. ${t(a)} ${op} ${t(b)} = ${t(result)}`]
+  return workedMade(skillId, prompt, lines, bad)
+}
+
+/**
+ * A spot-the-mistake item from its numbered worked lines ("1. …") and the wrong line's number: every line is a choice
+ * (U-1209c); the read-aloud reads the prompt, then each line in words.
+ */
+export function workedMade(skillId: string, prompt: string, lines: string[], bad: number): Made {
   return {
     skillId, format: 'spotMistake', prompt,
     speak: `${speakMath(prompt)} ${speakLines(lines, t => cap(speakMath(t)))}`,

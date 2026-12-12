@@ -50,8 +50,8 @@ describe('Data skills read-table, read-bar-graph, read-line-graph and read-pie-c
       for (const p of prereqs) expect(SKILLS.some(x => x.id === p), p).toBe(true)
     }
   })
-  test('DATA_ENTRIES is read-bar-graph (median joins in D4)', () => {
-    expect(DATA_ENTRIES).toEqual(['read-bar-graph'])
+  test('DATA_ENTRIES is read-bar-graph and median (median joined in D4)', () => {
+    expect(DATA_ENTRIES).toEqual(['read-bar-graph', 'median'])
   })
   test('every format of each skill has a template', () => {
     for (const id of D_SKILLS) {
@@ -193,7 +193,10 @@ describe('spot the mistake: the wrong line is not given away by its place', () =
 describe('read-aloud never gives away the picture (Review Focus #3)', () => {
   test('speak reads only the prompt; neither restates a value printed on the picture or drawn in it', () => {
     let checked = 0
-    for (const t of templates.filter(x => x.format !== 'spotMistake')) {
+    // Task D4: the dot plot items of mode-range and median too (their symbolic and word items print their list).
+    const dotPlots = ['mode-range', 'median'].flatMap(id => templatesFor(id)).filter(t => t.format === 'visual')
+    expect(dotPlots.length).toBe(2)
+    for (const t of [...templates.filter(x => x.format !== 'spotMistake'), ...dotPlots]) {
       for (const n of [2, 3, 4] as const) {
         for (let seed = 1; seed <= 300; seed++) {
           const item = build(t, seed, n)

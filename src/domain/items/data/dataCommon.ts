@@ -192,12 +192,17 @@ function printedOf(g: DataGrid): Set<number> {
  * wrongs), so `unprintedFree` leaves it out for those items; they show 4 choices or are typed, and the keys on gridlines
  * balance them across items. The battery checks both rules over every template.
  */
-function setScores(key: number, wrongs: number[], printed: Set<number>, unprintedFree: boolean): Map<string, number> {
+function setScores(key: number, wrongs: number[], printed: Set<number>, unprintedFree: boolean, points: boolean): Map<string, number> {
   const opts = [key, ...wrongs]
   const out = keyScores(opts.map(v => ({ v })))
   const add = (rule: string, set: number[]): void => { const s = set.length ? set : opts; out.set(rule, s.includes(key) ? 1 / s.length : 0) }
   add('printed', opts.filter(v => printed.has(v)))
   if (!unprintedFree) add('not printed', opts.filter(v => !printed.has(v)))
+  // Task D4: on decimal and money pads, the choices with a decimal point (7.5 among whole numbers), and the whole ones.
+  if (points) {
+    add('point', opts.filter(v => !Number.isInteger(v)))
+    add('whole', opts.filter(v => Number.isInteger(v)))
+  }
   return out
 }
 
@@ -213,15 +218,16 @@ const subsets = <T>(xs: T[], k: number): T[][] =>
  * fairPick with the printed-value rules added: the mixture of wrong sets that keeps every rule's chance of
  * finding the key within chance + 6 points, with fewer choices when n cannot be fair; null when even 2 cannot. The pool
  * is used in order, capped at 9. With `required` (a key between gridlines), every set shown holds at least one of those
- * values, and it shows 4 choices or none (typed).
+ * values, and it shows 4 choices or none (typed). With `points` (Task D4: measure items on a decimal or money pad), the
+ * choices with a decimal point, and the whole ones, are scored as rules too.
  */
-export function fairDataPick(rng: Rng, key: number, pool: DataWrong[], n: number, g: DataGrid, required: number[] = []): DataWrong[] | null {
+export function fairDataPick(rng: Rng, key: number, pool: DataWrong[], n: number, g: DataGrid, required: number[] = [], points = false): DataWrong[] | null {
   const cands = pool.filter((w, i) => w.value !== key && !pool.slice(0, i).some(o => o.value === w.value)).slice(0, 9)
   const printed = printedOf(g)
   for (let c = n; c >= (required.length ? 4 : 2); c--) {
     const sets = subsets(cands, c - 1).filter(set => !required.length || set.some(w => required.includes(w.value)))
     if (!sets.length) continue
-    const scores = sets.map(s => setScores(key, s.map(w => w.value), printed, required.length > 0))
+    const scores = sets.map(s => setScores(key, s.map(w => w.value), printed, required.length > 0, points))
     const rules = [...new Set(scores.flatMap(m => [...m.keys()]))]
     const M = rules.map(r => scores.map(m => m.get(r) ?? 0))
     const { value, p: best } = minimaxMix(M)

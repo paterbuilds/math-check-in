@@ -25,8 +25,39 @@ const DATA: ItemTemplate[] = [...new Map(SKILLS.filter(s => s.strand === 'data')
  * Picture rules that are the skill itself, by the item's ask (Ruling D9, as 4-T7's ORDER_IS_THE_SKILL): "which row is
  * largest" (a table, a bar graph, or a pie's "largest share", Task D3) is answered by finding the largest, so the tallest
  * rule is left out for it, and the shortest rule for "which is smallest". Every other rule still applies to those items.
+ * Task D4: a dot plot's mode is its tallest stack (Ruling F3's tallestStack rule), so that rule is left out for mode asks.
  */
-const PICTURE_SKILL_RULE: Record<string, string> = { largest: 'tallest', smallest: 'shortest' }
+const PICTURE_SKILL_RULE: Record<string, string> = { largest: 'tallest', smallest: 'shortest', mode: 'tallestStack' }
+
+/**
+ * Task D4 (this file's own rules, for measure items): on a decimal or money pad a key of 7.5 among whole choices would be
+ * found by its decimal point, so "pick a choice with a point" and "pick a whole one" are judged; and a list item prints
+ * its values in the prompt, so "pick a value from the list" and "pick one not in the list" are judged as the printed
+ * picture rules are.
+ */
+function measureRates(group: Item[]): CueRates {
+  const sum: Record<string, number> = {}, count: Record<string, number> = {}
+  const add = (rule: string, opts: { v: number; key: boolean }[], set: { v: number; key: boolean }[]): void => {
+    const s = set.length ? set : opts
+    sum[rule] = (sum[rule] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
+    count[rule] = (count[rule] ?? 0) + 1
+  }
+  for (const it of group) {
+    const opts = it.choices!.map(c => ({ v: readNumber(c.label), key: c.id === (it.answer as { choiceId: string }).choiceId }))
+    if (opts.some(o => o.v === null)) continue
+    const read = opts as { v: number; key: boolean }[]
+    add('decimal point', read, read.filter(o => !Number.isInteger(o.v)))
+    add('whole', read, read.filter(o => Number.isInteger(o.v)))
+    const ops = it.dataOperands
+    if (it.visual || !ops || !['mode', 'range', 'median', 'mean'].includes(ops.ask)) continue
+    const listed = (o: { v: number }): boolean => ops.values.some(x => Math.abs(x - o.v) < 1e-9)
+    add('listed', read, read.filter(listed))
+    add('not listed', read, read.filter(o => !listed(o)))
+  }
+  const out: CueRates = {}
+  for (const k of Object.keys(sum)) out[k] = sum[k] / count[k]
+  return out
+}
 
 /**
  * The generic battery reads "45%" as no number (cueBattery.ts is shared), so percent choices (what percent two pie slices
@@ -106,7 +137,7 @@ describe('Data cue battery (generic rules and picture rules)', () => {
         for (const size of [2, 3, 4]) {
           const group = its.filter(i => i.choices!.length === size)
           if (!group.length) continue
-          const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group) }
+          const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group), ...measureRates(group) }
           for (const [rule, v] of Object.entries(rates)) {
             if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
           }

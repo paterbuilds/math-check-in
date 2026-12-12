@@ -1,6 +1,7 @@
 import { registerTemplates } from '../generator'
 import { BAR_GRAPH_TEMPLATES } from './barGraphs'
 import { LINE_GRAPH_TEMPLATES } from './lineGraphs'
+import { MEASURE_TEMPLATES } from './measures'
 import { PIE_CHART_TEMPLATES } from './pieCharts'
 import { TABLE_TEMPLATES } from './tables'
 
@@ -10,4 +11,5 @@ export function registerData(): void {
   registerTemplates(BAR_GRAPH_TEMPLATES)
   registerTemplates(LINE_GRAPH_TEMPLATES)
   registerTemplates(PIE_CHART_TEMPLATES)
+  registerTemplates(MEASURE_TEMPLATES)
 }
