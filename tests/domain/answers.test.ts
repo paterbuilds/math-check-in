@@ -1,5 +1,6 @@
-import { normalizeNumber, isCorrect } from '../../src/domain/answers'
+import { normalizeNumber, isCorrect, parseSignedDecimal, parseSignedMoney, parseSignedNumber, signedEntry } from '../../src/domain/answers'
 import type { Item } from '../../src/domain/types'
+import { sdec, sText } from '../../src/domain/signedDec'
 
 test.each([['1,200', 1200], ['1 200', 1200], ['1200.', 1200], [' 36 ', 36], ['-5', -5], ['abc', null], ['', null], ['1.5', null], ['12..', null]] as [string, number | null][])
   ('normalizeNumber(%s) = %s', (raw, out) => expect(normalizeNumber(raw)).toBe(out))
@@ -218,4 +219,99 @@ test('answerText for decimals and percents', () => {
   expect(answerText({ answer: { kind: 'decimal', units: 125, places: 1, percent: true } } as Item)).toBe('12.5%')
   expect(answerText({ answer: { kind: 'decimal', units: 300, places: 2 } } as Item)).toBe('3')
   expect(answerText({ answer: { kind: 'decimal', units: 125075, places: 2 } } as Item)).toBe('1250.75')
+})
+
+describe('signed answers (Stage 4 §8.1)', () => {
+  const signedNum = (value: number): Item => ({ signed: true, answer: { kind: 'number', value } }) as Item
+  const signedMoney = (cents: number, negative?: true): Item => ({ signed: true, answer: { kind: 'money', cents, ...(negative ? { negative } : {}) } }) as Item
+  const signedDecItem = (s: string): Item => {
+    const v = sdec(s)
+    return { signed: true, answer: { kind: 'decimal', units: v.d.units, places: v.d.places, ...(v.neg ? { negative: true } : {}) } } as Item
+  }
+
+  test.each([
+    ['-5', -5], ['−5', -5], ['−0', 0], ['-0', 0], ['5', 5], [' −1,250 ', -1250],
+    ['$−5', null], ['$-5', null], ['5−', null], ['−−5', null], ['--5', null], ['-−5', null], ['+5', null], ['−', null], ['- 5', null], ['', null],
+  ] as [string, number | null][])('parseSignedNumber(%s) = %s', (raw, out) => expect(parseSignedNumber(raw)).toBe(out))
+
+  const signedCents = (raw: string): number | null => {
+    const m = parseSignedMoney(raw)
+    return m === null ? null : m.neg ? -m.cents : m.cents
+  }
+  test.each([
+    ['-$42.50', -4250], ['−42.5', -4250], ['−$0.00', 0], ['$42.50', 4250], ['-$ 42.50', -4250],
+    ['$−5', null], ['$-5', null], ['5−', null], ['−−5', null], ['+5', null], ['−', null], ['- 5', null], ['−$', null], ['-4.255', null],
+  ] as [string, number | null][])('parseSignedMoney(%s) = %s cents', (raw, out) => expect(signedCents(raw)).toBe(out))
+  test('−$0.00 reads as 0 with no sign', () => expect(parseSignedMoney('−$0.00')).toEqual({ cents: 0, neg: false }))
+
+  test.each([
+    ['-1.50', '-1.5'], ['−0.25', '-0.25'], ['3.0', '3'], ['−0.0', '0'], ['-.5', '-0.5'],
+    ['$−5', null], ['5−', null], ['−−5', null], ['+5', null], ['−', null], ['- 5', null], ['-1.2.3', null],
+  ] as [string, string | null][])('parseSignedDecimal(%s) = %s', (raw, out) => {
+    const d = parseSignedDecimal(raw)
+    expect(d === null ? null : sText(d)).toBe(out)
+  })
+
+  test('unsigned parsers still refuse a sign', () => {
+    expect(parseDecimal('-2.5')).toBeNull()
+    expect(parseMoney('-5')).toBeNull()
+    expect(normalizeNumber('-5')).toBe(-5)
+  })
+
+  // Results recorded on master (6b44bc0) before Stage 4: unsigned items grade exactly as before.
+  const INPUTS = ['5', '-5', '−5', '$5', '$-5', '-$5', '5.', '+5', '−0', '0', '-0', '5.00', '-5.00', '−5.00', '1.5', '-1.5', '−1.5', '1.50']
+  test.each([
+    [{ kind: 'number', value: 5 }, ['5', '$5', '5.']],
+    [{ kind: 'number', value: -5 }, ['-5', '$-5']],
+    [{ kind: 'number', value: 0 }, ['0', '-0']],
+    [{ kind: 'money', cents: 500 }, ['5', '$5', '5.', '5.00']],
+    [{ kind: 'money', cents: 0 }, ['0']],
+    [{ kind: 'decimal', units: 15, places: 1 }, ['1.5', '1.50']],
+    [{ kind: 'decimal', units: 0, places: 0 }, ['0']],
+  ] as [Item['answer'], string[]][])('unsigned %o accepts exactly %o', (answer, accepted) => {
+    expect(INPUTS.filter(i => isCorrect({ answer } as Item, i))).toEqual(accepted)
+  })
+
+  test('grading signed numbers', () => {
+    expect(isCorrect(signedNum(-5), '-5')).toBe(true)
+    expect(isCorrect(signedNum(-5), '−5')).toBe(true)
+    expect(isCorrect(signedNum(-5), '5')).toBe(false)
+    expect(isCorrect(signedNum(-5), '$-5')).toBe(false)
+    expect(isCorrect(signedNum(5), '-5')).toBe(false)
+    expect(isCorrect(signedNum(0), '0')).toBe(true)
+    expect(isCorrect(signedNum(0), '−0')).toBe(true)
+  })
+  test('grading signed money', () => {
+    expect(isCorrect(signedMoney(1750, true), '−17.50')).toBe(true)
+    expect(isCorrect(signedMoney(1750, true), '-$17.5')).toBe(true)
+    expect(isCorrect(signedMoney(1750, true), '17.50')).toBe(false)
+    expect(isCorrect(signedMoney(1750), '−17.50')).toBe(false)
+    expect(isCorrect(signedMoney(1750), '$17.50')).toBe(true)
+    expect(isCorrect(signedMoney(0), '0')).toBe(true)
+    expect(isCorrect(signedMoney(0), '−$0.00')).toBe(true)
+  })
+  test('grading signed decimals', () => {
+    expect(isCorrect(signedDecItem('-1.5'), '-1.50')).toBe(true)
+    expect(isCorrect(signedDecItem('-1.5'), '−1.5')).toBe(true)
+    expect(isCorrect(signedDecItem('-1.5'), '1.5')).toBe(false)
+    expect(isCorrect(signedDecItem('1.5'), '-1.5')).toBe(false)
+    expect(isCorrect(signedDecItem('0'), '−0.0')).toBe(true)
+    expect(isCorrect(signedDecItem('-0.1'), '-0.10000')).toBe(true)
+  })
+
+  test.each([
+    ['number', '−1,250', '-1250'], ['number', '−0', '0'], ['number', '7', '7'], ['number', '$−5', null],
+    ['decimal', '-1.50', '-1.5'], ['decimal', '−0.0', '0'], ['decimal', '−', null],
+    ['money', '−42.5', '-42.50'], ['money', '-$42.50', '-42.50'], ['money', '−$0', '0.00'], ['money', '5', '5.00'], ['money', '$−5', null],
+  ] as ['number' | 'decimal' | 'money', string, string | null][])('signedEntry(%s, %s) = %s', (kind, typed, out) => {
+    expect(signedEntry(kind, typed)).toBe(out)
+  })
+
+  test('answerText shows the true minus sign', () => {
+    expect(answerText(signedNum(-5))).toBe('−5')
+    expect(answerText(signedMoney(4250, true))).toBe('−$42.50')
+    expect(answerText(signedDecItem('-1.25'))).toBe('−1.25')
+    expect(answerText(signedNum(5))).toBe('5')
+    expect(answerText(signedMoney(4250))).toBe('$42.50')
+  })
 })

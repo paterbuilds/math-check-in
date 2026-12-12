@@ -6,6 +6,13 @@ import { parseDecimal, parseFraction, parseMoney } from '../../src/domain/answer
 import { decAdd, decCmp, decDiv, decMul, decSub } from '../../src/domain/decimals'
 import { addF, divF, mulF, subF } from '../../src/domain/fractions'
 import type { Dec, Frac, Item, Op } from '../../src/domain/types'
+import { readSigned, sAbs, sCalc, sExpr, signedTypedMade } from '../../src/domain/items/negativeCommon'
+import type { SKind } from '../../src/domain/items/negativeCommon'
+import { sdec } from '../../src/domain/signedDec'
+import type { SDec } from '../../src/domain/signedDec'
+import { decEq as decEqT, decLabel, decShift as decShiftT } from '../../src/domain/decimals'
+import { scisIn, sciValue as sciValueT } from '../../src/domain/items/sciNotation'
+import { evalExpr } from '../../src/domain/items/wholeOpsCommon'
 
 const typed = (a: number, b: number, op: Op, skillId: string): Item => ({
   id: 't', skillId, format: 'symbolic', prompt: `${a} ${op} ${b} = ?`, speak: '',
@@ -303,6 +310,11 @@ describe('classifyError: decimals', () => {
   test('unparsable or empty is lostTrack', () => {
     for (const s of ['', '  ', 'abc', '1.2.3', '$']) expect(classifyError(decOp('2.5', '1.25', '+'), s), s).toBe('lostTrack')
   })
+  test('Stage 4 guard: a typed sign on an unsigned Stage 3 item is still lostTrack (Dec stays non-negative)', () => {
+    expect(classifyError(decOp('2.5', '1', '-'), '-1.5')).toBe('lostTrack')
+    expect(classifyError(decOp('2.5', '1', '-'), '−1.5')).toBe('lostTrack')
+    expect(classifyError(moneyOp('20', '13.45', '-'), '-6.55')).toBe('lostTrack')
+  })
   test('the point ignored is wholeNumberThinking', () => {
     expect(classifyError(decOp('0.3', '0.2', '×'), '6')).toBe('wholeNumberThinking')
     expect(classifyError(decOp('12.4', '3.75', '+'), '499')).toBe('wholeNumberThinking')
@@ -494,5 +506,318 @@ describe('classifyError: ratios and percent', () => {
         }
       }
     }
+  })
+})
+
+describe('classifyError: signed items (Negatives, spec §10)', () => {
+  registerAllTemplates()
+  const S = (x: string): SDec => sdec(x.replace('−', '-'))
+  /** A typed signed item for a op b; kind as the stories use it. */
+  const signedOp = (a: string, op: Op, b: string, kind: SKind = 'number'): Item => {
+    const sa = S(a), sb = S(b)
+    const made = signedTypedMade({ skillId: 'neg-add', format: 'symbolic', prompt: `What is ${sExpr(sa, op, sb, kind)}?`, signedOperands: { a: sa, b: sb, op } }, sCalc(sa, op, sb)!, kind)
+    return { ...made, id: 's', seed: 1, templateId: 's' } as Item
+  }
+  const absItem = (x: string): Item => ({ ...signedTypedMade({ skillId: 'abs-value', format: 'symbolic', prompt: `What is |${x}|?` }, sAbs(S(x))), id: 'a', seed: 1, templateId: 'a' }) as Item
+
+  test('exact negation of a non-zero answer is sign', () => {
+    expect(classifyError(signedOp('-3', '-', '5'), '8')).toBe('sign')
+    expect(classifyError(signedOp('-6', '×', '4'), '24')).toBe('sign')
+    expect(classifyError(signedOp('-36', '÷', '-9'), '-4')).toBe('sign')
+    expect(classifyError(absItem('−8'), '-8')).toBe('sign')
+    expect(classifyError(absItem('−8'), '−8')).toBe('sign')
+    expect(classifyError(signedOp('-42.50', '+', '60.00', 'money'), '-17.50')).toBe('sign')
+    expect(classifyError(signedOp('-42.50', '+', '60.00', 'money'), '-$17.50')).toBe('sign')
+    expect(classifyError(signedOp('-3.5', '+', '7.2', 'decimal'), '-3.7')).toBe('sign')
+  })
+  test('sizes combined the wrong way, or the double negative ignored, is concept', () => {
+    expect(classifyError(signedOp('-3', '+', '8'), '-11')).toBe('concept')
+    expect(classifyError(signedOp('-3', '+', '8'), '11')).toBe('concept')
+    expect(classifyError(signedOp('5', '-', '-3'), '2')).toBe('concept')
+    expect(classifyError(signedOp('-6', '+', '-4'), '-2')).toBe('concept')
+  })
+  test('a times-table fact slip is fact; a compound slip (wrong sign and a wrong fact) is never sign', () => {
+    expect(classifyError(signedOp('-7', '×', '8'), '-54')).toBe('fact')
+    expect(classifyError(signedOp('-7', '×', '8'), '54')).not.toBe('sign')
+    expect(classifyError(signedOp('-7', '×', '8'), '54')).toBe('fact')
+    expect(classifyError(signedOp('-7', '×', '8'), '-48')).toBe('fact')
+    expect(classifyError(signedOp('-56', '÷', '8'), '-8')).toBe('fact')
+  })
+  test('on + and −, a size one off is not a times-table fact; a dropped carry or skipped borrow on the sizes is regrouping', () => {
+    expect(classifyError(signedOp('85', '+', '-49'), '37')).not.toBe('fact')
+    expect(classifyError(signedOp('-6', '+', '-4'), '-11')).not.toBe('fact')
+    expect(classifyError(signedOp('85', '+', '-49'), '44')).toBe('regrouping')
+    expect(classifyError(signedOp('-47', '-', '38'), '-75')).toBe('regrouping')
+  })
+  test('the right sign runs the existing rules on the size; the wrong sign is unknown', () => {
+    expect(classifyError(signedOp('-47', '+', '-38'), '-850')).toBe('placeValue')
+    expect(classifyError(signedOp('-47', '+', '-38'), '850')).toBe('unknown')
+    expect(classifyError(signedOp('-1.25', '-', '2.5', 'decimal'), '-1.5')).toBe('placeValue')
+    expect(classifyError(signedOp('-47', '+', '-38'), '-91')).toBe('unknown')
+  })
+  test('unparsable or empty is lostTrack; the right value is never a slip', () => {
+    for (const s of ['', ' ', 'abc', '--5', '5-', '+5', '$-5']) expect(classifyError(signedOp('-3', '-', '5'), s), s).toBe('lostTrack')
+    expect(classifyError(signedOp('-3', '-', '5'), '-8')).toBe('unknown')
+    expect(classifyError(signedOp('-3', '-', '5'), '−8')).toBe('unknown')
+  })
+
+  /** The item as a typed signed item whose answer is the correct choice's value. Null: choices are not values. */
+  function typedSigned(item: Item): Item | null {
+    const label = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    const v = readSigned(label)
+    if (!v || item.choices!.some(c => readSigned(c.label) === null)) return null
+    // A decimal item stays a decimal item when its answer is whole (−46.8 + (−34.2) = −81).
+    const kind: SKind = label.includes('$') ? 'money' : item.choices!.some(c => /\./.test(c.label)) ? 'decimal' : 'number'
+    const made = signedTypedMade({ skillId: item.skillId, format: item.format, prompt: item.prompt, ...(item.signedOperands ? { signedOperands: item.signedOperands } : {}) }, v, kind)
+    return { ...item, ...made, choices: undefined }
+  }
+
+  test('every tagged Negatives distractor, typed as text, classifies to its own tag (300 seeds)', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of ['neg-meaning', 'neg-compare', 'abs-value', 'neg-add', 'neg-subtract', 'neg-dec-add-sub', 'neg-mul-div']) {
+      for (const format of ['visual', 'symbolic', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break }
+          if (item.answer.kind !== 'choice') continue
+          const typedItem = typedSigned(item)
+          if (!typedItem) continue
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            // Without operands the typed classifier sees only the answer: it can know an exact negation, nothing more.
+            if (!item.signedOperands && c.error !== 'sign') continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(typedItem, c.label)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${c.label}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    // T7 sweep and Ruling T8: fewer choice items than the 3,000+ before (measured 2,063; "a − b" with b positive is typed).
+    expect(checked).toBeGreaterThan(1900)
+    // Ruling T8: + and − show {±key, ±concept} at 4 choices (concept: the sizes combined the other way), else 2 choices;
+    // neg-meaning and neg-subtract stories are typed (their wording fixes the sign), so their tags are met typed.
+    for (const k of ['neg-add/word/sign', 'neg-add/symbolic/sign', 'neg-add/symbolic/concept', 'neg-add/word/concept',
+      'neg-subtract/symbolic/concept', 'neg-dec-add-sub/symbolic/concept', 'neg-dec-add-sub/word/sign',
+      'neg-mul-div/symbolic/sign', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept']) expect(seen, k).toContain(k)
+    // Final review I1: neg-mul-div stories are typed (each shape fixes the sign), so their fact tags are met typed.
+    expect(unmatched.slice(0, 20)).toEqual([])
+  })
+})
+
+describe('classifyError: exponents and scientific notation (spec §10, Task 10)', () => {
+  test('a tile picture\'s missing factor (Ruling T8): 7² = 7 × ? typed 2 or 14 is concept, 49 lostTrack; 4³ = 4 × 4 × ? typed 3 concept', () => {
+    const tile = (b: number, e: number): Item => ({
+      id: 't', seed: 1, templateId: 'exp-meaning.visual', skillId: 'exp-meaning', format: 'visual', speak: '',
+      prompt: `This square of tiles shows ${b}${e === 2 ? '²' : '³'}. Fill in the missing number: ${b}${e === 2 ? '²' : '³'} = ${Array(e - 1).fill(b).join(' × ')} × ?`,
+      answer: { kind: 'number', value: b }, expOperands: { base: b, exp: e },
+    }) as Item
+    expect(classifyError(tile(7, 2), '2')).toBe('concept')
+    expect(classifyError(tile(7, 2), '14')).toBe('concept')
+    expect(classifyError(tile(7, 2), '49')).toBe('lostTrack')
+    expect(classifyError(tile(4, 3), '3')).toBe('concept')
+    expect(classifyError(tile(4, 3), '12')).toBe('concept')
+    expect(classifyError(tile(4, 3), '64')).toBe('lostTrack')
+    // Final review I2: "How many 7s are multiplied together to make 7²?" (answer 2): 1 (7 × 2 holds one 7) is concept;
+    // the base copied (7) and the value (49) are lostTrack.
+    const howMany = (b: number, e: number): Item => ({ ...tile(b, e), prompt: `This square of tiles shows ${b}${e === 2 ? '²' : '³'}. How many ${b}s are multiplied together to make ${b}${e === 2 ? '²' : '³'}?`, answer: { kind: 'number', value: e } }) as Item
+    expect(classifyError(howMany(7, 2), '1')).toBe('concept')
+    expect(classifyError(howMany(7, 2), '7')).toBe('lostTrack')
+    expect(classifyError(howMany(7, 2), '49')).toBe('lostTrack')
+    expect(classifyError(howMany(4, 3), '4')).toBe('lostTrack')
+    expect(classifyError(howMany(4, 3), '1')).toBe('concept')
+    // The generated items carry expOperands, so the same tags hold for them.
+    let seen = 0
+    for (let seed = 1; seed <= 200; seed++) {
+      const it = generateItem('exp-meaning', { seed, choices: 2, format: 'visual' })
+      if (it.answer.kind === 'choice') continue
+      const { base, exp } = it.expOperands as { base: number; exp: number }
+      if (/How many/.test(it.prompt)) expect(classifyError(it, String(base)), it.prompt).toBe('lostTrack')
+      else expect(classifyError(it, String(exp)), it.prompt).toBe('concept')
+      seen++
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+  registerAllTemplates()
+  const base = { id: 'e', format: 'symbolic' as const, speak: '', seed: 1, templateId: 'e' }
+  /** A typed power item: "What is 3⁴?". */
+  const power = (b: number, e: number, skillId = 'exp-evaluate'): Item => ({
+    ...base, skillId, prompt: `What is ${b}^${e}?`, answer: { kind: 'number', value: b ** e }, expOperands: { base: b, exp: e },
+  })
+  /** A typed root item: "What is √49?" (expOperands: the root, squared). */
+  const root = (k: number): Item => ({ ...base, skillId: 'sqrt', prompt: `What is √${k * k}?`, answer: { kind: 'number', value: k }, expOperands: { base: k, exp: 2 } })
+  /** A typed order-of-operations item as the symbolic template writes it ("2 + 3² = ?"), or a story with its expression. */
+  const ooo = (text: string, value: number, story = false): Item => ({
+    ...base, skillId: 'exp-order-of-ops', format: story ? 'word' : 'symbolic', prompt: story ? 'A story.' : `${text} = ?`,
+    answer: { kind: 'number', value }, expOperands: { base: 0, exp: 2, ...(story ? { expr: text } : {}) },
+  })
+  /** Scientific notation typed as a regular number: m × 10^exp. */
+  const sci = (m: string, exp: number): Item => {
+    const mantissa = parseDecimal(m)!
+    const v = decShiftT(mantissa, exp)
+    return {
+      ...base, skillId: 'sci-notation', prompt: `Write ${m} × 10^${exp} as a regular number.`, expOperands: { mantissa, exp },
+      answer: v.places === 0 ? { kind: 'number', value: v.units } : { kind: 'decimal', units: v.units, places: v.places },
+    }
+  }
+
+  test('spec §10: 3⁴ typed 12 (base × exponent) or 64 (swapped) is concept', () => {
+    expect(classifyError(power(3, 4), '12')).toBe('concept')
+    expect(classifyError(power(3, 4), '64')).toBe('concept')
+  })
+  test('spec §10: √49 typed 24.5 (halved) is concept; √n typed n (the root not taken) is concept (Task 8)', () => {
+    expect(classifyError(root(7), '24.5')).toBe('concept')
+    expect(classifyError(root(7), '49')).toBe('concept')
+    expect(classifyError(root(20), '200')).toBe('concept') // halved, listed first (Task 8 fix round 1)
+    expect(classifyError(root(30), '300')).toBe('placeValue')
+    expect(classifyError(root(30), '3')).toBe('placeValue')
+  })
+  test('spec §10: 10⁴ typed 1000 is placeValue; 4.5 × 10⁶ typed 450000 is placeValue', () => {
+    expect(classifyError(power(10, 4), '1000')).toBe('placeValue')
+    expect(classifyError(power(10, 4), '100,000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '450000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '45,000,000')).toBe('placeValue')
+  })
+  test('spec §10: 3.2 × 10⁻⁴ typed 32000 (the exponent sign ignored) is concept', () => {
+    expect(classifyError(sci('3.2', -4), '32000')).toBe('concept')
+    expect(classifyError(sci('3.2', -4), '32,000')).toBe('concept')
+    expect(classifyError(sci('4.5', 6), '0.0000045')).toBe('lostTrack') // 7 places: no pad takes it
+    expect(classifyError(sci('4.5', 3), '0.0045')).toBe('concept')
+  })
+  test('Task 9 notes: the point moved 2 or 3 places is placeValue; the sign flipped and a place off (−(e + s)) is concept', () => {
+    expect(classifyError(sci('4.5', 6), '45000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '4500')).toBe('placeValue')
+    expect(classifyError(sci('3.2', -4), '0.032')).toBe('placeValue')
+    expect(classifyError(sci('3.2', -4), '3200')).toBe('concept') // 3.2 × 10³: sign flipped, one place off
+    expect(classifyError(sci('3.2', -4), '320000')).toBe('concept') // 3.2 × 10⁵
+    expect(classifyError(sci('4.5', 5), '0.000045')).toBe('concept') // 4.5 × 10⁻⁵
+  })
+  test('spec §10: 2 + 3² typed 25 (the + before the power) is concept; (2 + 3)² typed 13 (each squared first) is concept', () => {
+    expect(classifyError(ooo('2 + 3²', 11), '25')).toBe('concept')
+    expect(classifyError(ooo('(2 + 3)²', 25), '13')).toBe('concept')
+    expect(classifyError(ooo('2 + 3²', 11), '8')).toBe('concept') // 3² worked as 3 × 2
+  })
+  test('stories keep their expression: 4 × 5² + 40 typed 440; 12² − 3² typed 81 (subtracted before squaring) is concept', () => {
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '440')).toBe('concept')
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '80')).toBe('concept')
+    expect(classifyError(ooo('12² − 3²', 135, true), '81')).toBe('concept')
+    expect(classifyError(ooo('12² − 3²', 135, true), '18')).toBe('concept')
+  })
+  test('story slips: a power dropped, one power as base × exponent, the price applied to the fee are concept; a term or the multiplier left out is lostTrack (fix round 2); none on symbolic items', () => {
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '60')).toBe('concept') // 4 × 5 + 40: the square dropped
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '100')).toBe('lostTrack') // delivery left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '65')).toBe('lostTrack') // the price left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '260')).toBe('concept') // 4 × (25 + 40): the price applied to the fee
+    expect(classifyError(ooo('12² − 3²', 135, true), '141')).toBe('concept') // 12² − 3: the island's side not squared
+    expect(classifyError(ooo('12² − 3²', 135, true), '144')).toBe('lostTrack') // the island left out
+    expect(classifyError(ooo('12² − 3²', 135, true), '138')).toBe('concept') // 12² − 3 × 2
+    expect(classifyError(ooo('12² − 3²', 135, true), '15')).toBe('concept') // 12 × 2 − 3²
+    expect(classifyError(ooo('3 × 5²', 75, true), '25')).toBe('lostTrack') // one rug
+    expect(classifyError(ooo('3 × 5²', 75, true), '15')).toBe('concept') // 3 × 5: the square dropped
+    expect(classifyError(ooo('2 + 3²', 11), '5')).toBe('unknown') // symbolic: no story rules
+  })
+  test('fix round 1: sumFirstWrongs needs a "+" or the start before the first power', () => {
+    expect(classifyError(ooo('50 − 4² + 3²', 43, true), '1')).not.toBe('concept') // 50 − (4 + 3)² is not this slip
+    expect(classifyError(ooo('50 + 4² − 3²', 57, true), '51')).toBe('concept') // 50 + (4 − 3)²
+  })
+  test('fix round 1: a room story typed 4s (the distance around) and a crate typed b² (one face) are concept', () => {
+    const story = (b: number, e: number): Item => ({ ...power(b, e), format: 'word' })
+    expect(classifyError(story(12, 2), '48')).toBe('concept')
+    expect(classifyError(story(12, 2), '156')).toBe('fact') // room stories are typed (Ruling T7): s(s + 1) keeps its tag
+    expect(classifyError(story(4, 3), '16')).toBe('concept')
+    expect(classifyError(story(4, 3), '81')).toBe('concept') // crates are typed (Ruling T7): 3ᵇ and b × 3 keep their tags
+    expect(classifyError(story(4, 3), '12')).toBe('concept')
+    expect(classifyError(story(10, 3), '100')).toBe('placeValue')
+    expect(classifyError(power(12, 2), '48')).not.toBe('concept')
+  })
+  test('typed root stories (Ruling T7: no choices) keep their slips: n ÷ 2, n, n ÷ 4, the zeros dropped concept; a zero off placeValue', () => {
+    const story = (k: number): Item => ({ ...root(k), format: 'word' })
+    expect(classifyError(story(12), '72')).toBe('concept')
+    expect(classifyError(story(12), '36')).toBe('concept') // 144 ÷ 4
+    expect(classifyError(story(50), '25')).toBe('concept') // 2,500 with the zeros dropped
+    expect(classifyError(story(50), '625')).toBe('concept') // 2,500 ÷ 4
+    expect(classifyError(story(50), '5')).toBe('placeValue')
+    expect(classifyError(root(12), '36')).not.toBe('concept') // symbolic: no story slips
+  })
+  test('fix round 1: scientific notation — the power ignored is concept; placeValue only for 1–3 places', () => {
+    expect(classifyError(sci('4.5', 6), '4.5')).toBe('concept')
+    expect(classifyError(sci('3.2', -4), '3.2')).toBe('concept')
+    expect(classifyError(sci('4.5', 6), '4,500,000,000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '450')).not.toBe('placeValue') // four places
+  })
+  test('Task 8 notes: b(b + 1) on a square up to 12² (not 10²) is fact', () => {
+    expect(classifyError(power(7, 2), '56')).toBe('fact')
+    expect(classifyError(power(12, 2), '156')).toBe('fact')
+    expect(classifyError(power(13, 2), '182')).not.toBe('fact')
+  })
+  test('anything else falls through to the existing rules; the right value is never a slip', () => {
+    expect(classifyError(power(3, 4), '81')).toBe('unknown')
+    expect(classifyError(power(3, 4), 'abc')).toBe('lostTrack')
+    expect(classifyError(power(3, 4), '')).toBe('lostTrack')
+    expect(classifyError(power(3, 4), '810')).toBe('placeValue') // a zero too many, as today
+    expect(classifyError(sci('3.2', -4), '0.00032')).toBe('unknown')
+    expect(classifyError(sci('4.5', 6), '4,500,000')).toBe('unknown')
+    expect(classifyError(root(7), '6')).toBe('unknown')
+  })
+
+  /**
+   * A choice item as a typed item answered with each choice's value, or null when its choices have no typed form:
+   * spot-the-mistake (lines), "between 7 and 8" pairs, and "which is larger" (the pick is the diagnosis). Number labels
+   * stay as written; expressions ("3 × 4", "4³") are typed as their value; "m × 10ⁿ" as the regular number.
+   */
+  function typedExp(item: Item): { item: Item; text: (label: string) => string | null } | null {
+    if (item.format === 'spotMistake' || item.templateId === 'sci-notation.compare') return null
+    const key = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    if (/ and /.test(key)) return null
+    const text = (label: string): string | null => {
+      if (/×\s10/.test(label)) { const [s] = scisIn(label); return decLabel(sciValueT(s)) }
+      if (/^[\d,]+(\.\d+)?$/.test(label)) return label
+      return String(evalExpr(label))
+    }
+    const v = parseDecimal(text(key)!)!
+    const answer: Item['answer'] = v.places === 0 ? { kind: 'number', value: v.units } : { kind: 'decimal', units: v.units, places: v.places }
+    return { item: { ...item, answer, choices: undefined }, text }
+  }
+
+  test('every tagged Exponents distractor, typed as text, classifies to its own tag (300 seeds × 2, 3 and 4 choices)', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of ['exp-meaning', 'exp-evaluate', 'sqrt', 'exp-order-of-ops', 'sci-notation']) {
+      for (const format of ['visual', 'symbolic', 'word'] as const) {
+        for (let i = 0; i < 900; i++) {
+          // Stories offer choices only where their slips can hide the key at every rank (Ruling T7): often 2 or 3.
+          const seed = Math.floor(i / 3) + 1, choices = ((i % 3) + 2) as 2 | 3 | 4
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices, format }) } catch { break }
+          if (item.answer.kind !== 'choice') continue
+          const t = typedExp(item)
+          if (!t) continue
+          const right = parseDecimal(t.text(item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label)!)!
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            const typed = t.text(c.label)!
+            const v = parseDecimal(typed)
+            // Not normalised (45 × 10⁵) is the right value in the wrong form: typed, it is the right answer. A sign-flipped
+            // large number (4.5 × 10⁻⁸) has more places than any pad takes: it cannot be typed.
+            if (v && decEqT(v, right)) continue
+            if (!v) continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(t.item, typed)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${typed}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(2300) // measured 2,494 (Ruling T8)
+    // T7 sweep: √n items are typed and exp-evaluate items almost always are (their honest slips cannot hide the key), so
+    // their tags are checked on typed answers above (3⁴ -> 12, 64; 10⁴ -> 1,000; √49 -> 24.5, 49; √900 -> 300, 3).
+    for (const k of ['exp-meaning/symbolic/concept', 'exp-meaning/visual/concept', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept', 'exp-order-of-ops/word/lostTrack',
+      'sci-notation/symbolic/concept', 'sci-notation/symbolic/placeValue', 'sci-notation/word/concept', 'sci-notation/word/placeValue']) expect(seen, k).toContain(k)
+    expect(unmatched.slice(0, 20)).toEqual([])
   })
 })

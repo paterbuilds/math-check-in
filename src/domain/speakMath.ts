@@ -44,6 +44,50 @@ const SINGLE_UNITS = new Set(['pound', 'inch', 'cup', 'hour', 'gallon', 'foot', 
 
 const DIGIT_WORDS =['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
+const SUPER_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+/** A run of superscript characters: the power encoding (Stage 4 spec §8.3), "3⁴", "10⁻⁴". */
+export const SUPERSCRIPT_RUN = /⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g
+
+/** "⁻⁴" -> "to the negative fourth power"; "²" -> "squared", "³" -> "cubed". */
+function speakPower(sup: string): string {
+  const neg = sup.startsWith('⁻')
+  const n = Number([...sup.replace('⁻', '')].map(c => SUPER_DIGITS.indexOf(c)).join(''))
+  if (!neg && n === 2) return 'squared'
+  if (!neg && n === 3) return 'cubed'
+  return `to the ${neg ? 'negative ' : ''}${n === 0 ? 'zero' : ordinal(n)} power`
+}
+
+/**
+ * A "−" or "-" written right before a number is a sign ("negative") at the start, after an operator, "(" or a word;
+ * after something that ends a number (a digit, ")", "%", "°" or a power) it is the subtraction operator ("minus").
+ * A "−" with a space after it is always the operator, and a hyphen before a letter ("forty-two") is never touched.
+ */
+const SIGN = /[−-](?=\$?\d|\.\d|√)/g
+const ENDS_NUMBER = /[\d)%°⁰¹²³⁴⁵⁶⁷⁸⁹]/
+
+/** Stage 4 symbols as words, before the money, decimal and number readings: |x|, signs, √, powers and degrees. */
+function speakSymbols(text: string): string {
+  return text
+    .replace(/\|([^|]+)\|/g, ' the absolute value of $1 ')
+    // "5 − (−3)" reads "five minus negative three": a parenthesis holding only a signed number is not read. It stays
+    // when a power follows, so "(−2)²" reads differently from "−2²", and after a number ("2(−3)" is a product).
+    .replace(/(?<![\d)])\(([−-]\$?\d[\d,]*(?:\.\d+)?)\)(?![⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/g, ' $1 ')
+    .replace(SIGN, (_m, at: number, all: string) => {
+      const before = all.slice(0, at).trimEnd()
+      return before !== '' && ENDS_NUMBER.test(before[before.length - 1]) ? '−' : ' negative '
+    })
+    .replace(/√/g, ' the square root of ')
+    // A power of ten in scientific notation ("4 × 10³") reads like every other one there, "ten to the third power"; 10² or
+    // 10³ standing alone ("What is 10³?") is still "ten squared", "ten cubed" (exponents sample review).
+    .replace(/(×\s*10)([²³])(?![⁰¹²³⁴⁵⁶⁷⁸⁹])/g, (_m, times: string, sup: string) => `${times} to the ${sup === '²' ? 'second' : 'third'} power `)
+    .replace(SUPERSCRIPT_RUN, sup => ` ${speakPower(sup)} `)
+    .replace(/(\d)°([FC]\b)?/g, (_m, d: string, scale: string | undefined) =>
+      `${d} degrees${scale === undefined ? '' : scale === 'F' ? ' Fahrenheit' : ' Celsius'}`)
+}
+
+/** True when the text has a power, root, absolute value, sign or degree that speakMath reads in words. */
+export const hasSpokenSymbols = (text: string): boolean => speakSymbols(text) !== text
+
 /**
  * Text as it should be read aloud: "$5.50" -> "five dollars and fifty cents", "2:05" -> "two oh five",
  * "1 3/8" -> "one and three eighths", "3/4" -> "three fourths", "0.375" -> "zero point three seven five",
@@ -52,7 +96,7 @@ const DIGIT_WORDS =['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven
  * " : " (a clock time is "h:mm" with no spaces).
  */
 export function speakMath(text: string): string {
-  return speakText(text
+  return speakText(speakSymbols(text)
     .replace(/\$(\d[\d,]*)\.(\d{2})\b/g, (_m, d: string, c: string) => speakMoney(Number(d.replace(/,/g, '')), Number(c)))
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (_m, h: string, mm: string) => speakClock(Number(h), Number(mm)))
     .replace(/\b(?:(\d+) )?(\d+)\/(\d+)\b(?=(?: ([a-z]+)\b)?)/g, (m, w: string | undefined, n: string, d: string, next: string | undefined) => {

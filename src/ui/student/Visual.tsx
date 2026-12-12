@@ -1,11 +1,12 @@
 import type { Dec, VisualSpec } from '../../domain/types'
 import { dec, decLabel, moneyLabel } from '../../domain/decimals'
 import { formatNumber } from '../../domain/items/distractors'
+import { MathText } from './MathText'
 
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
  * measurement pictures (clock, ruler, gauge, measuring cup, money), decimal pictures (hundred grid, decimal line) or
- * ratio and percent pictures (ratio table, percent bar).
+ * ratio and percent pictures (ratio table, percent bar), a thermometer, or a square of tiles or cube of blocks.
  * Every SVG draws in currentColor, and its aria-label says what the picture is, never the reading.
  */
 export function Visual({ v }: { v: VisualSpec }) {
@@ -19,14 +20,15 @@ export function Visual({ v }: { v: VisualSpec }) {
         </div>
       )
     case 'numberLine': {
-      // Ruling R7: 10 equal steps; marks[0] is where the arrow points.
+      // Ruling R7: 10 equal steps; marks[0] is where the arrow points. Stage 4 §8.5: a line through zero labels 0 too.
       const x = (n: number): number => 40 + ((n - v.min) / (v.max - v.min)) * 520
       return (
-        <svg class="visual number-line" viewBox="0 0 600 110" role="img" aria-label="Number line with an arrow">
+        <svg class="visual number-line" viewBox="0 0 600 110" role="img" aria-label={v.marks.length > 1 ? 'Number line with arrows' : 'Number line with an arrow'}>
           <line x1="40" y1="70" x2="560" y2="70" stroke="currentColor" stroke-width="3" />
           {Array.from({ length: 11 }, (_, i) => <line key={i} x1={40 + i * 52} y1="58" x2={40 + i * 52} y2="82" stroke="currentColor" stroke-width="3" />)}
-          <text x="40" y="106" text-anchor="middle" font-size="18" fill="currentColor">{formatNumber(v.min)}</text>
-          <text x="560" y="106" text-anchor="middle" font-size="18" fill="currentColor">{formatNumber(v.max)}</text>
+          <text x="40" y="106" text-anchor="middle" font-size="18" fill="currentColor">{signedLabel(v.min)}</text>
+          {v.min < 0 && v.max > 0 && <text data-zero x={x(0)} y="106" text-anchor="middle" font-size="18" fill="currentColor">0</text>}
+          <text x="560" y="106" text-anchor="middle" font-size="18" fill="currentColor">{signedLabel(v.max)}</text>
           {v.marks.map((m, i) => (
             <path key={i} d={`M ${x(m)} 54 l -10 -22 h 20 z`} fill="currentColor" />
           ))}
@@ -77,7 +79,115 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <RatioTable rows={v.rows} />
     case 'percentBar':
       return <PercentBar {...v} />
+    case 'thermometer':
+      return <Thermometer {...v} />
+    case 'tileSquare':
+      return v.cube ? <TileCube side={v.side} /> : <TileSquare side={v.side} />
   }
+}
+
+/** "−20" with the true minus sign; non-negative numbers as formatNumber writes them. */
+const signedLabel = (n: number): string => (n < 0 ? `−${formatNumber(-n)}` : formatNumber(n))
+
+/**
+ * A vertical thermometer (Stage 4 §8.5): a tube and bulb, a tick every `step`, longer labelled ticks every `labelEvery`
+ * (negatives with "−"), the unit at the top, and the liquid up to `value`. Its aria-label names the unit, never the reading.
+ */
+function Thermometer({ unit, min, max, step, labelEvery, value }: { unit: 'F' | 'C'; min: number; max: number; step: number; labelEvery: number; value: number }) {
+  const ticks = Math.round((max - min) / step)
+  // 10 units between ticks at least (8 px at 13rem wide), so a scale of many small steps grows taller rather than cramming
+  // its ticks; the generator keeps to 40 ticks, so the tallest drawing is 566 units (about 453 px at 13rem wide).
+  const top = 80
+  const bottom = top + Math.max(280, ticks * 10)
+  const y = (i: number): number => Number(round2(bottom - (i * (bottom - top)) / ticks))
+  const on = (i: number, every: number): boolean => { const q = (i * step) / every; return Math.abs(q - Math.round(q)) < 1e-9 }
+  const level = y(Math.round((value - min) / step))
+  const tubeL = 96
+  const tubeR = 132
+  const r = (tubeR - tubeL) / 2
+  const cx = tubeL + r
+  const bulbY = bottom + 50
+  const tubeEnd = bulbY - 24 // where the tube walls meet the bulb (radius 30)
+  return (
+    <svg class="visual thermometer" viewBox={`0 0 260 ${bulbY + 36}`} role="img" aria-label={`Thermometer in degrees ${unit === 'F' ? 'Fahrenheit' : 'Celsius'}`}>
+      <text x={cx} y="24" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor">°{unit}</text>
+      {/* The liquid: from the bulb up to the reading. */}
+      <rect data-level x={cx - 8} y={level} width="16" height={round2(bulbY - level)} fill="currentColor" />
+      <circle cx={cx} cy={bulbY} r="22" fill="currentColor" />
+      <path d={`M ${tubeL} ${tubeEnd} L ${tubeL} ${top - 20} A ${r} ${r} 0 0 1 ${tubeR} ${top - 20} L ${tubeR} ${tubeEnd}`}
+        fill="none" stroke="currentColor" stroke-width="3" />
+      <circle cx={cx} cy={bulbY} r="30" fill="none" stroke="currentColor" stroke-width="3" />
+      {Array.from({ length: ticks + 1 }, (_, i) => {
+        const length = on(i, labelEvery) ? 26 : on(i, labelEvery / 2) ? 18 : 11
+        return <line key={i} data-tick={i} x1={tubeR} y1={y(i)} x2={tubeR + length} y2={y(i)} stroke="currentColor" stroke-width={length === 26 ? 3 : 2} />
+      })}
+      {Array.from({ length: ticks + 1 }, (_, i) => i).filter(i => on(i, labelEvery)).map(i => (
+        <text key={i} x={tubeR + 34} y={y(i) + 7} text-anchor="start" font-size="20" fill="currentColor">{signedLabel(min + i * step)}</text>
+      ))}
+    </svg>
+  )
+}
+
+/**
+ * A square of side × side tiles (Stage 4 §8.5: exp-meaning and sqrt). A fixed 300-unit drawing whatever the side, so
+ * 3 × 3 and 10 × 10 are the same size (10 × 10 tiles are 28 units, about 22 px at 15rem wide). No numbers or labels:
+ * items such as "7² = 7 × ?" are answered from the tiles alone. Its aria-label never gives the count.
+ */
+function TileSquare({ side }: { side: number }) {
+  const pad = 10
+  const t = (300 - 2 * pad) / side
+  return (
+    <svg class="visual tile-square" viewBox="0 0 300 300" role="img" aria-label="Square made of tiles">
+      {Array.from({ length: side * side }, (_, i) => (
+        <rect key={i} data-tile={i} x={round2(pad + (i % side) * t)} y={round2(pad + Math.floor(i / side) * t)} width={round2(t)} height={round2(t)}
+          fill="currentColor" fill-opacity={TILE_OPACITY} stroke="currentColor" stroke-width="3" />
+      ))}
+    </svg>
+  )
+}
+
+/** Tiles are lightly tinted, so their edges stay clear in both contrast modes. */
+const TILE_OPACITY = 0.12
+
+/**
+ * A cube of side × side × side blocks as a simple 3-D stack (cabinet projection): the front face square, the top and right
+ * faces drawn back at 45°, each face side × side blocks and shaded differently. 300 × 300 overall, so it is no taller
+ * than the tile square. No numbers or labels; the aria-label never gives the count.
+ */
+function TileCube({ side }: { side: number }) {
+  const x0 = 15
+  const y0 = 85 // the front face's top-left corner
+  const size = 200 // the front face's side
+  const back = 70 // how far the top and right faces reach back (right and up)
+  const u = size / side
+  const k = back / side
+  const cell = (key: string, face: string, opacity: number, corners: [number, number][]) => (
+    <polygon key={key} data-tile={key} data-face={face} points={corners.map(([x, y]) => `${round2(x)},${round2(y)}`).join(' ')}
+      fill="currentColor" fill-opacity={opacity} stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+  )
+  const cells = []
+  for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) {
+    const x = x0 + c * u
+    const y = y0 + r * u
+    cells.push(cell(`f${r}-${c}`, 'front', 0.2, [[x, y], [x + u, y], [x + u, y + u], [x, y + u]]))
+  }
+  for (let d = 0; d < side; d++) for (let c = 0; c < side; c++) {
+    // Top face: c along the front edge, d going back.
+    const x = x0 + c * u + d * k
+    const y = y0 - d * k
+    cells.push(cell(`t${d}-${c}`, 'top', 0.06, [[x, y], [x + u, y], [x + u + k, y - k], [x + k, y - k]]))
+  }
+  for (let d = 0; d < side; d++) for (let r = 0; r < side; r++) {
+    // Right face: d going back, r down the side.
+    const x = x0 + size + d * k
+    const y = y0 + r * u - d * k
+    cells.push(cell(`r${d}-${r}`, 'right', 0.38, [[x, y], [x + k, y - k], [x + k, y + u - k], [x, y + u]]))
+  }
+  return (
+    <svg class="visual tile-square tile-cube" viewBox="0 0 300 300" role="img" aria-label="Cube made of blocks">
+      {cells}
+    </svg>
+  )
 }
 
 /** Fraction pictures draw in currentColor (shaded parts at part opacity), so they follow the text colour in high contrast. */
@@ -438,7 +548,7 @@ export function WorkedLines({ lines, pick, disabled }: {
         const id = `line${i + 1}`
         // Some generators already number their lines ("1. ..."); the "Line N" label replaces that number.
         const shown = text.startsWith(`${i + 1}. `) ? text.slice(`${i + 1}. `.length) : text
-        const body = <><span class="worked-num">Line {i + 1}</span><span class="worked-text">{shown}</span></>
+        const body = <><span class="worked-num">Line {i + 1}</span><span class="worked-text"><MathText text={shown} fractions={false} /></span></>
         return (
           <li key={id}>
             {pick?.ids.has(id)

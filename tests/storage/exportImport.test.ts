@@ -6,12 +6,13 @@ import { dbName, mkProfile, mkResp } from './helpers'
 import type { ExportFile } from '../../src/storage/exportImport'
 import fixture from '../fixtures/stage1-backup.json'
 import fixture2 from '../fixtures/stage2-backup.json'
+import fixture3 from '../fixtures/stage3-backup.json'
 import { nextStep, recordResponse, skillUnit, statuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
 import { SKILLS } from '../../src/domain/skillmap'
 import { engineState, seedFor } from '../../src/ui/student/session'
-import { baselineEvidence, pctOf } from '../../src/ui/teacher/view'
+import { baselineEvidence, ERROR_LABEL, pctOf } from '../../src/ui/teacher/view'
 import type { Response } from '../../src/domain/types'
 
 async function seeded() {
@@ -260,11 +261,11 @@ describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
   test('Stage 2 fixture: every unit keeps its status except oneMissNotYet units, which become unsure', async () => {
     const { profile, responses } = await imported()
     const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
-    // Units the Stage 2 fixture lists are compared in full; every other unit is a Stage 3 one and is untested.
+    // Units the Stage 2 fixture lists are compared in full; every other unit is a Stage 3 or 4 one and is untested.
     const got = Object.fromEntries(all.filter(([k]) => k in expectedStatuses))
     const extra = all.filter(([k]) => !(k in expectedStatuses))
-    const stage3 = new Set(SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').map(s => s.id))
-    for (const [k, status] of extra) expect([k, stage3.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
+    const laterStrands = new Set(SKILLS.filter(s => ['decimals', 'ratiosPercent', 'negatives', 'exponents'].includes(s.strand)).map(s => s.id))
+    for (const [k, status] of extra) expect([k, laterStrands.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
     const want = { ...expectedStatuses }
     for (const u of oneMissNotYet) {
       expect([u, expectedStatuses[u], missesOf(responses, u)]).toEqual([u, 'notYet', 1])
@@ -302,5 +303,54 @@ describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
     expect(backup.profile.pending).not.toBeNull()
     expect(profile.pending).toEqual(backup.profile.pending)
     expect(profile.queue).toEqual(backup.profile.queue)
+  })
+})
+
+describe('Stage 3 backup compatibility (Stage 4 §11)', () => {
+  registerAllTemplates()
+  const { backup, expectedStatuses, expectedBaselinePct, now } = fixture3 as unknown as {
+    backup: ExportFile; expectedStatuses: Record<string, string>; expectedBaselinePct: Record<string, number | undefined>; now: number
+  }
+  const imported = async () => {
+    const parsed = await parseImport(blob(JSON.stringify(backup)))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    expect(parsed.data).toEqual(backup)
+    const repo = await openDb(dbName())
+    await applyImport(repo, parsed.data, 'replace')
+    return { profile: (await repo.getProfile())!, responses: await repo.responses() }
+  }
+
+  test('Stage 3 fixture: every unit keeps its status; any other unit is a Stage 4 one, untested', async () => {
+    const { profile, responses } = await imported()
+    const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
+    const stage4 = new Set(SKILLS.filter(s => s.strand === 'negatives' || s.strand === 'exponents').map(s => s.id))
+    for (const [k, status] of all.filter(([k]) => !(k in expectedStatuses))) expect([k, stage4.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
+    expect(Object.fromEntries(all.filter(([k]) => k in expectedStatuses))).toEqual(expectedStatuses)
+  })
+
+  test('Stage 3 fixture: baseline figures unchanged', async () => {
+    const { profile, responses } = await imported()
+    const got = Object.fromEntries(Object.keys(expectedBaselinePct).map(k => [k, pctOf(baselineEvidence(profile, responses, k))]))
+    expect(got).toEqual(expectedBaselinePct)
+  })
+
+  test('Stage 3 fixture: pending item shown unchanged after import', async () => {
+    const { profile } = await imported()
+    expect(profile.pending).toEqual(backup.profile.pending)
+  })
+
+  test('import accepts the sign error type and negative signed answers', async () => {
+    const r0 = backup.responses[0]
+    const signedItem = (answer: Record<string, unknown>) => ({ ...r0.item, signed: true, answer })
+    const withResp = (over: Record<string, unknown>) => blob(JSON.stringify({ ...backup, responses: [{ ...r0, ...over }] }))
+    const ok = async (over: Record<string, unknown>) => {
+      const parsed = await parseImport(withResp(over))
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok) expect(parsed.data.responses[0]).toEqual({ ...r0, ...over })
+    }
+    await ok({ correct: false, error: 'sign', given: '17.50', item: signedItem({ kind: 'money', cents: 1750, negative: true }) })
+    await ok({ correct: true, given: '-5', item: signedItem({ kind: 'number', value: -5 }) })
+    await ok({ correct: true, given: '-1.25', item: signedItem({ kind: 'decimal', units: 125, places: 2, negative: true }) })
+    expect(ERROR_LABEL.sign).toBe('Sign error')
   })
 })

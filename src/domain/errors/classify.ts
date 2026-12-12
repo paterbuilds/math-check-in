@@ -1,9 +1,15 @@
-import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseTime } from '../answers'
+import { isCorrect, normalizeNumber, parseDecimal, parseFraction, parseMoney, parseSignedDecimal, parseSignedMoney, parseSignedNumber, parseTime } from '../answers'
 import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decimals'
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
+import type { Wrong } from '../items/distractors'
+import { exprWrongs, powerWrongs, rootWrongList, storyExprWrongs, storyPowerWrongs, storyRootWrongs, sumFirstWrongs, tokensOf } from '../items/exponentCommon'
+import { sciValue } from '../items/sciNotation'
+import { factSlip as signedFactSlip, sCalc, signedOpWrongs, sizeWork } from '../items/negativeCommon'
 import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
+import { sCmp, sEq, sNeg } from '../signedDec'
+import type { SDec } from '../signedDec'
 import { customaryWrongs, powerOfTenOff } from '../items/units'
 import type { Dec, ErrorType, Frac, Item, Op } from '../types'
 
@@ -289,14 +295,201 @@ function classifyConversion(item: Item, given: string): ErrorType | null {
   return null
 }
 
+// ---------- signed items (Stage 4 Negatives, spec §10) ----------
+
+/** The answer of a signed item as a signed value; null for kinds that cannot be signed. */
+function signedValueOf(a: Item['answer']): SDec | null {
+  if (a.kind === 'number') return { neg: a.value < 0, d: { units: Math.abs(a.value), places: 0 } }
+  if (a.kind === 'decimal') return { neg: !!a.negative, d: decNorm({ units: a.units, places: a.places }) }
+  if (a.kind === 'money') return { neg: !!a.negative, d: decNorm({ units: a.cents, places: 2 }) }
+  return null
+}
+
+/** A typed answer read with the item's own signed parser. Null: unparsable. */
+function readTyped(a: Item['answer'], given: string): SDec | null {
+  if (a.kind === 'number') { const n = parseSignedNumber(given); return n === null ? null : { neg: n < 0, d: { units: Math.abs(n), places: 0 } } }
+  if (a.kind === 'money') { const m = parseSignedMoney(given); return m && { neg: m.neg, d: decNorm({ units: m.cents, places: 2 }) } }
+  const d = parseSignedDecimal(given)
+  return d && { neg: d.neg, d: decNorm(d.d) }
+}
+
+const isNegS = (v: SDec): boolean => v.neg && v.d.units !== 0
+
+/**
+ * A one-off times-table slip in the size (× and ÷, whole operands): the tagged factSlip, or one factor (or the dividend)
+ * one row off, as the whole-number rules read it (7 × 8 -> 48, 63; 56 ÷ 8 -> 8).
+ */
+function timesFactSlip(ops: NonNullable<Item['signedOperands']>, size: Dec): boolean {
+  const { a, b, op } = ops
+  if ((op !== '×' && op !== '÷') || a.d.places !== 0 || b.d.places !== 0 || size.places !== 0) return false
+  const tagged = signedFactSlip(a, b, op)
+  if (tagged && tagged.value.d.units === size.units) return true
+  // The quotient one less (56 ÷ 8 -> 6), as rowSlips offers it (T7 sweep); one more is factSlip.
+  const right = sCalc(a, op, b)
+  if (op === '÷' && right && right.d.places === 0 && size.units === right.d.units - 1 && size.units > 0) return true
+  return oneRowSlips(a.d.units, b.d.units, op).includes(size.units)
+}
+
+/**
+ * The size of a typed answer with the right sign, checked by the Stage 1–3 rules on an unsigned copy of the item: the
+ * sizes as worked (added, or the smaller from the larger, for + and −) as its operands. On + and − a 'fact' there (a sum
+ * one off) is not a times-table fact (spec §10), so it is unknown.
+ */
+function classifySize(item: Item, right: SDec, g: SDec): ErrorType {
+  const ops = item.signedOperands
+  const { signed: _signed, signedOperands: _ops, ...rest } = item
+  const answer = item.answer
+  let work: { a: Dec; b: Dec; op: Op } | undefined
+  if (ops) {
+    const w = sizeWork(ops.a, ops.b, ops.op)
+    if (w) work = { a: { units: w.x, places: 0 }, b: { units: w.y, places: 0 }, op: w.op }
+    else if (ops.op === '×' || ops.op === '÷') work = { a: ops.a.d, b: ops.b.d, op: ops.op }
+    else {
+      // Decimal + and −: the sizes as written, larger first when they are subtracted.
+      const bb = ops.op === '-' ? sNeg(ops.b) : ops.b
+      const add = isNegS(ops.a) === isNegS(bb)
+      const big = sCmp({ neg: false, d: ops.a.d }, { neg: false, d: ops.b.d }) >= 0
+      work = add ? { a: ops.a.d, b: ops.b.d, op: '+' } : big ? { a: ops.a.d, b: ops.b.d, op: '-' } : { a: ops.b.d, b: ops.a.d, op: '-' }
+    }
+  }
+  const size = decNorm(g.d), r = decNorm(right.d)
+  let shadow: Item, text: string
+  if (answer.kind === 'money') {
+    const c = size.units * 10 ** (2 - size.places)
+    shadow = { ...rest, answer: { kind: 'money', cents: r.units * 10 ** (2 - r.places) }, ...(work ? { decOperands: work } : {}) }
+    text = `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`
+  } else if (answer.kind === 'number' && size.places === 0 && (!work || (work.a.places === 0 && work.b.places === 0))) {
+    shadow = { ...rest, answer: { kind: 'number', value: r.units }, ...(work ? { operands: { a: work.a.units, b: work.b.units, op: work.op } } : {}) }
+    text = String(size.units)
+  } else {
+    shadow = { ...rest, answer: { kind: 'decimal', units: r.units, places: r.places }, ...(work ? { decOperands: work } : {}) }
+    text = `${size.units / 10 ** size.places}`
+    if (size.places > 0) text = `${Math.floor(size.units / 10 ** size.places)}.${String(size.units % 10 ** size.places).padStart(size.places, '0')}`
+  }
+  const got = classifyError(shadow, text)
+  return got === 'fact' && (ops?.op === '+' || ops?.op === '-') ? 'unknown' : got
+}
+
+/**
+ * Signed items (spec §10), in order: unparsable or empty -> lostTrack; the right value -> unknown; one of the item's own
+ * tagged wrongs (signedOpWrongs on signedOperands, first tag first, as 3-S8) -> its tag; the exact negation of a
+ * non-zero answer -> sign; a size that is a one-off times-table slip (× and ÷; also with the wrong sign: a compound
+ * slip is fact, never sign) -> fact; the right sign -> the Stage 1–3 rules on the size; else unknown.
+ */
+function classifySigned(item: Item, given: string): ErrorType {
+  const right = signedValueOf(item.answer)
+  if (!right) return 'unknown'
+  const g = readTyped(item.answer, given)
+  if (!g) return 'lostTrack'
+  if (sEq(g, right)) return 'unknown'
+  const ops = item.signedOperands
+  if (ops) {
+    const own = signedOpWrongs(ops.a, ops.b, ops.op).find(w => sEq(w.value, g))
+    if (own) return own.error
+  }
+  if (right.d.units !== 0 && sEq(g, sNeg(right))) return 'sign'
+  if (ops && timesFactSlip(ops, decNorm(g.d))) return 'fact'
+  if (isNegS(g) === isNegS(right) || g.d.units === 0) return isNegS(g) === isNegS(right) ? classifySize(item, right, g) : 'unknown'
+  return 'unknown'
+}
+
+// ---------- exponent items (Stage 4 Exponents, spec §10) ----------
+
+/**
+ * The tagged wrongs of an exponent item, in the order its choices list them (first tag wins), from the Task 8 builders:
+ * a power (powerWrongs: 3⁴ -> 12 or 64 concept, 10⁴ -> 1,000 placeValue, 7² -> 56 fact), a root (rootWrongList: √49 ->
+ * 24.5 or 49 concept, √900 -> 300 or 3 placeValue), or an expression with powers (exprWrongs, then sumFirstWrongs: 2 +
+ * 3² -> 25, 12² − 3² -> 81 concept), read from a story's expOperands.expr or a symbolic prompt "2 + 3² = ?". Stories
+ * add their own set-up slips (storyExprWrongs, storyPowerWrongs: 5 × 6 + 40 for 5 × 6² + 40, 4s for a room's area).
+ */
+function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }): Wrong[] {
+  if (MISSING_FACTOR.test(item.prompt)) return missingFactorWrongs(ops.base, ops.exp)
+  if (HOW_MANY.test(item.prompt)) return howManyWrongs(ops.base, ops.exp)
+  if (item.skillId === 'sqrt') {
+    const n = ops.base * ops.base
+    return [...rootWrongList(n, ops.base), ...(item.format === 'word' ? storyRootWrongs(n, ops.base) : [])]
+  }
+  if (item.skillId === 'exp-order-of-ops') {
+    const text = ops.expr ?? /^(.+) = \?$/.exec(item.prompt)?.[1]
+    if (!text) return []
+    const t = tokensOf(text)
+    // A story's own set-up slips (storyExprWrongs) apply only to stories, which keep their expression in expr.
+    return [...exprWrongs(t), ...sumFirstWrongs(t), ...(ops.expr ? storyExprWrongs(t) : [])].filter((w): w is Wrong => w !== null)
+  }
+  return [...powerWrongs(ops.base, ops.exp), ...(item.format === 'word' ? storyPowerWrongs(ops.base, ops.exp) : [])]
+}
+
+/** A tile picture's typed missing factor (Ruling T8): "7² = 7 × ?" or "4³ = 4 × 4 × ?", answer the base. */
+const MISSING_FACTOR = /= \d+(?: × \d+)* × \?$/
+
+/**
+ * The slips of a missing-factor item: the exponent (7² read as 7 × 2, so the blank is 2) and the base times the exponent
+ * (14) are concept (spec §10: base × exponent); the power's value (49, the whole power, not the blank) is lostTrack.
+ * First tag wins; a value equal to the base (3³ -> 3) is the right answer and never reaches here.
+ */
+export function missingFactorWrongs(b: number, e: number): Wrong[] {
+  return [{ value: e, error: 'concept' as const }, { value: b * e, error: 'concept' as const }, { value: b ** e, error: 'lostTrack' as const }]
+}
+
+/** A tile picture's typed "How many 7s are multiplied together to make 7²?" (final review I2), answer the exponent. */
+const HOW_MANY = /How many \d+s are multiplied together to make/
+
+/**
+ * The slips of a how-many item: 1 (7² read as 7 × 2 holds one 7) is concept, spec §10 base × exponent. The base (7: the
+ * number the question names, copied) and the power's value (49) are lostTrack: both answer a question that was not
+ * asked (which number, what total) rather than show a wrong idea of a power; the base is never the exponent here.
+ */
+export function howManyWrongs(b: number, e: number): Wrong[] {
+  return [{ value: 1, error: 'concept' as const }, { value: b, error: 'lostTrack' as const }, { value: b ** e, error: 'lostTrack' as const }]
+}
+
+/**
+ * Scientific notation (expOperands { mantissa, exp }): the same digits with the point moved. The exponent's sign ignored
+ * (3.2 × 10⁻⁴ -> 32,000), also with a place off (3.2 × 10³), or the power ignored (4.5 for 4.5 × 10⁶) is concept; the
+ * same sign with the point moved 1–3 places too few or too many (4.5 × 10⁶ -> 450,000 or 45,000,000) is placeValue.
+ * Exact (Dec), never a float. Null: other digits, or the point moved further.
+ */
+function sciSlip(s: { mantissa: Dec; exp: number }, g: Dec): ErrorType | null {
+  if (decEq(sciValue({ mantissa: s.mantissa, exp: -s.exp }), g)) return 'concept'
+  for (let e = -14; e <= 14; e++) {
+    if (e === s.exp || !decEq(sciValue({ mantissa: s.mantissa, exp: e }), g)) continue
+    if (e === 0 || Math.sign(e) === -Math.sign(s.exp)) return 'concept'
+    return Math.abs(e - s.exp) <= 3 ? 'placeValue' : null
+  }
+  return null
+}
+
+/**
+ * Exponent items (expOperands, spec §10): a typed value (whole or decimal, commas allowed) matched against the item's own
+ * tagged wrongs; for scientific notation, sciSlip. Null when it is not decided here (unparsable, the right value, or no
+ * match): the existing rules then run as before.
+ */
+function classifyExponent(item: Item, given: string): ErrorType | null {
+  const ops = item.expOperands
+  const answer = item.answer
+  if (!ops || (answer.kind !== 'number' && answer.kind !== 'decimal')) return null
+  const g = parseDecimal(given)
+  if (!g) return null
+  const right = decNorm(answer.kind === 'number' ? { units: answer.value, places: 0 } : { units: answer.units, places: answer.places })
+  if (decEq(g, right)) return null
+  if ('mantissa' in ops) return sciSlip(ops, g)
+  return expWrongs(item, ops).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, g) })?.error ?? null
+}
+
 /**
  * What kind of slip a wrong typed answer looks like. Choice items return the chosen choice's error tag.
- * Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
+ * Signed items and exponent items (their own tagged wrongs) are checked first. Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
  * Typed items with operands are checked in order: regrouping, placeValue, fact, concept, lostTrack, else unknown.
  */
 export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
+  if (item.signed) return classifySigned(item, given)
+  if (item.expOperands) {
+    // Exponent items: the item's own tagged wrongs first (spec §10); otherwise the existing order.
+    const own = classifyExponent(item, given)
+    if (own) return own
+  }
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
   if (answer.kind === 'decimal') return classifyDecimal(item, given)

@@ -18,6 +18,11 @@ import { registerWordProblems } from './wordProblems'
 import { RATIO_TEMPLATES } from './ratios'
 import { PERCENT_TEMPLATES } from './percent'
 import { RATIO_PERCENT_WORD_TEMPLATES } from './ratioPercentWords'
+import { NEGATIVE_TEMPLATES } from './negatives'
+import { NEGATIVE_WORD_TEMPLATES } from './negativeWords'
+import { EXPONENT_TEMPLATES } from './exponents'
+import { SCI_TEMPLATES } from './sciNotation'
+import { EXPONENT_WORD_TEMPLATES } from './exponentWords'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -59,6 +64,19 @@ export function registerRatiosPercent(): void {
   registerTemplates(RATIO_PERCENT_WORD_TEMPLATES)
 }
 
+/** Every negative-number template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerNegatives(): void {
+  registerTemplates(NEGATIVE_TEMPLATES)
+  registerTemplates(NEGATIVE_WORD_TEMPLATES)
+}
+
+/** Every exponent and root template (Stage 2 Ruling R1: lives here, like registerFractions). Idempotent. */
+export function registerExponents(): void {
+  registerTemplates(EXPONENT_TEMPLATES)
+  registerTemplates(SCI_TEMPLATES)
+  registerTemplates(EXPONENT_WORD_TEMPLATES)
+}
+
 /** Registers every template set. Later tasks append their register function here. Idempotent. */
 export function registerAllTemplates(): void {
   registerNumberSense()
@@ -68,4 +86,6 @@ export function registerAllTemplates(): void {
   registerMeasurement()
   registerDecimals()
   registerRatiosPercent()
+  registerNegatives()
+  registerExponents()
 }

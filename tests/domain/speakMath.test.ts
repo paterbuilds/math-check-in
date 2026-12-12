@@ -2,6 +2,9 @@ import { expect, test } from 'vitest'
 import { speakFrac, speakMath } from '../../src/domain/speakMath'
 import { speakText } from '../../src/domain/items/wholeOpsCommon'
 import type { Frac } from '../../src/domain/types'
+import speakStage3 from '../fixtures/speak-stage3.hashes.json'
+import { speakHashes } from '../helpers/speakSnapshot'
+import { expectSpeakClean } from '../helpers/speakClean'
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
 
@@ -108,4 +111,91 @@ test.each([
   ['What is 3/4 of 12?', 'What is three fourths of twelve?'],
 ])('a simple fraction of a singular unit is read "of a": %s', (text, spoken) => {
   expect(speakMath(text)).toBe(spoken)
+})
+
+// ---- Stage 4: signs, powers, roots and absolute value (spec §8.4) ----
+test.each([
+  // a sign: at the start, after an operator, after "(", "|" or a word
+  ['−5', 'negative five'],
+  ['-5', 'negative five'],
+  ['−5 + 3', 'negative five plus three'],
+  ['4 + −7', 'four plus negative seven'],
+  ['6 × −2', 'six times negative two'],
+  ['−12 ÷ −3', 'negative twelve divided by negative three'],
+  ['x = −4', 'x equals negative four'],
+  ['5 − (−3)', 'five minus negative three'],
+  ['(−3)', 'negative three'],
+  ['−6 + (−4)', 'negative six plus negative four'],
+  ['7 × (−2)', 'seven times negative two'],
+  ['(−$4.25)', 'negative four dollars and twenty-five cents'],
+  ['(−1.5) + 2', 'negative one point five plus two'],
+  // a parenthesis around more than a signed number stays
+  // after a number ("2(−3)" means times) the parenthesis stays, so the sign is not read as minus
+  ['2(−3)', 'two open parenthesis negative three close parenthesis'],
+  ['(−3 + 5)', 'open parenthesis negative three plus five close parenthesis'],
+  // a power after the parenthesis keeps it: (−2)² and −2² read differently
+  ['−2²', 'negative two squared'],
+  ['The low was −12 degrees.', 'The low was negative twelve degrees.'],
+  ['The balance is -15 dollars.', 'The balance is negative fifteen dollars.'],
+  ['−1.25', 'negative one point two five'],
+  // otherwise the subtraction operator
+  ['8 − 3', 'eight minus three'],
+  ['8 − −3', 'eight minus negative three'],
+  ['8−3', 'eight minus three'],
+  ['(2 + 1) − 4', 'open parenthesis two plus one close parenthesis minus four'],
+  // hyphens inside words are untouched
+  ['a half-gallon jug', 'a half-gallon jug'],
+  ['forty-two', 'forty-two'],
+  // money and degrees
+  ['−$42.50', 'negative forty-two dollars and fifty cents'],
+  ['Your balance is −$42.50.', 'Your balance is negative forty-two dollars and fifty cents.'],
+  ['−5°', 'negative five degrees'],
+  ['It is 30°F.', 'It is thirty degrees Fahrenheit.'],
+  ['It is −5°C.', 'It is negative five degrees Celsius.'],
+  // powers
+  ['3²', 'three squared'],
+  ['5³', 'five cubed'],
+  ['2⁵', 'two to the fifth power'],
+  ['3⁴', 'three to the fourth power'],
+  ['10¹', 'ten to the first power'],
+  ['7⁰', 'seven to the zero power'],
+  ['10⁻⁴', 'ten to the negative fourth power'],
+  ['10⁻¹', 'ten to the negative first power'],
+  ['10¹²', 'ten to the twelfth power'],
+  ['4.5 × 10⁶', 'four point five times ten to the sixth power'],
+  ['(−2)²', 'open parenthesis negative two close parenthesis squared'],
+  ['What is 3² + 4²?', 'What is three squared plus four squared?'],
+  // roots and absolute value
+  ['√49', 'the square root of forty-nine'],
+  ['What is √144?', 'What is the square root of one hundred forty-four?'],
+  ['|−8|', 'the absolute value of negative eight'],
+  ['|8|', 'the absolute value of eight'],
+  ['|−8| − 3', 'the absolute value of negative eight minus three'],
+])('speakMath("%s") is "%s"', (text, words) => {
+  expect(speakMath(text)).toBe(words)
+})
+
+test('(−2)² and −2² read differently: the parenthesis stays when a power follows', () => {
+  expect(speakMath('(−2)²')).not.toBe(speakMath('−2²'))
+})
+
+test('every Stage 1–3 template reads aloud exactly as before Stage 4 (200 seeds each)', () => {
+  const now = speakHashes()
+  const before = speakStage3 as Record<string, string>
+  expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
+  const changed = Object.keys(before).filter(k => now[k] !== before[k])
+  expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
+})
+
+test.each([
+  'forty-two',
+  'a half-gallon jug',
+  'ten to the negative fourth power',
+  'the absolute value of negative eight',
+])('expectSpeakClean passes "%s"', s => {
+  expectSpeakClean(s)
+})
+
+test.each(['−5', '3^4', '√49', '|8|', '3²', '10⁻⁴', '-5', '5 - 3', 'forty-', '8-3'])('expectSpeakClean rejects "%s"', s => {
+  expect(() => expectSpeakClean(s)).toThrow()
 })

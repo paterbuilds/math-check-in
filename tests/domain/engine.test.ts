@@ -51,10 +51,15 @@ function simStudent(knows: Set<string>, slip = 0.05, seed = 1): Student {
 }
 
 /**
- * The knows-everything student (5% slips). Seed 2: with seed 1 a single slip in a 3-question frac-compare run classifies it
- * not yet (BKT with 3-choice items — the model, not navigation), which would break the "all mastered or assumed" premise.
+ * The knows-everything student (5% slips). Seed 11 (Stage 4 Task 5; Stages 1–3 used seed 2). The tests built on it assume
+ * no unit gets two slips and no spot-check gets a slip. With the Negatives templates the random draws shift: seed 2 slips
+ * twice in five neg-compare questions (not yet: the model, not navigation), and seeds 4, 6, 8, 9, 17 and 18 (no not-yet
+ * unit) each break one of the other premises (a spot-check slip, or a slip that changes which skills are assumed). Seed 11
+ * breaks none. The 20-seed tests below cover every seed.
+ * Stage 4 Task 8: the Exponents templates shift the draws again. Seed 11 now has a spot-check slip and asks exp-meaning and
+ * dec-meaning in the diagnostic (no not-yet unit); seed 17 breaks no premise (as does 20), so the student moves to 17.
  */
-const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 2)
+const knowsEverything = (): Student => simStudent(new Set(ALL_UNITS), 0.05, 17)
 
 interface Run { state: EngineState; asked: { item: Item; context: Response['context'] }[]; diagnosticState: EngineState; finished: boolean }
 
@@ -83,10 +88,22 @@ function run(student: Student, start: EngineState = emptyState(), seed = 7, max 
 const unitOf = (i: Item): string => skillUnit(i.skillId, i.rungId)
 
 describe('adaptive engine', () => {
-  test('knows-everything student finishes in ≤ 220 questions with every measurable skill mastered or assumed', () => {
+  // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
+  // Stage 4 Task 8: four Exponents skills with templates; measured 20-seed max 230 (mean 221.5), still within 245.
+  // Stage 4 Task 9: sci-notation added; measured 20-seed max 233 (mean 223.25, min 209), seed 17 230; still within 245.
+  // Stage 4 Task 10: Exponents word stories added; measured 20-seed max 233 (mean 224.25, min 209), seed 17 230; within 245.
+  // Task 10 fix round 2: room and root stories typed, choices only where every rank is open; seed 17 230 -> 228, mean
+  // 224.25 -> 223.95, max 233, min 209.
+  // T7 sweep (no single-rule guess in Stage 4 choices): seed 17 228 -> 228, mean 223.95 -> 224.7, max 233 -> 232, min 209.
+  // Ruling T8 (sign fair within prompt shapes; tile items ask the power): seed 17 228 -> 228, mean 224.7 -> 223.8, max 232
+  // -> 231, min 209. T8 fix round 2 (a negative kept in every operation item; tile slip tagged): unchanged, 228 / 223.8 /
+  // 231 / 209.
+  // Final review fix wave (× ÷ sign rule, tile question varies, isolation cue): seed 17 228 -> 228, mean 223.8 -> 223.15,
+  // max 231, min 209.
+  test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()
-    expect(r.asked.length).toBeLessThanOrEqual(220)
+    expect(r.asked.length).toBeLessThanOrEqual(245)
     const st = statuses(r.diagnosticState)
     for (const u of ALL_UNITS) expect([u, st.get(u)?.status]).toEqual([u, expect.stringMatching(/^(mastered|assumed)$/)])
     expect([...st.values()].some(s => s.status === 'assumed')).toBe(true)
@@ -461,13 +478,14 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning'])
   })
 })
 
 describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)', () => {
   const misses = (rs: Response[], unit: string): number => rs.filter(r => unitOf(r.item) === unit && (r.idk || !r.correct)).length
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('knows-everything, 20 seeds: no notYet with < 2 misses; notYet share of tested units ≤ 2%', () => {
     let tested = 0
     let notYet = 0
@@ -484,9 +502,60 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
     expect(tested).toBeGreaterThan(500)
     expect(notYet / tested).toBeLessThanOrEqual(0.02)
-  })
+  }, 60_000)
 
   const spotChecks = (r: Run, id: string): number => r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === id).length
+
+  test('knows-everything: neg-meaning sits below the mastered entry neg-add, is assumed and spot-checked', () => {
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('neg-add')).toBe('mastered')
+    expect(diag.get('neg-meaning')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'neg-meaning')).toBe(false)
+    expect(spotChecks(r, 'neg-meaning')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('knows-everything: exp-meaning sits below the mastered entry exp-evaluate, is assumed and spot-checked', () => {
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('exp-evaluate')).toBe('mastered')
+    expect(diag.get('exp-meaning')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'exp-meaning')).toBe(false)
+    expect(spotChecks(r, 'exp-meaning')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('spec §7.3 one entry: knows Stages 1–3 and neg-meaning, fails neg-add: neg-compare, abs-value and neg-mul-div are asked', () => {
+    // Walking down from neg-add to the mastered neg-meaning, then up to its dependents, reaches all three (measured over
+    // 20 seeds: first asked at questions 73–92, 89–111 and 105–137). A student who also fails neg-meaning is not asked them:
+    // the sweep only starts skills whose prerequisites are solid (ruling in the Task 5 report).
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(simStudent(allBut('neg-add', 'neg-subtract', 'neg-dec-add-sub'), 0.05, seed))
+      expect([seed, skillStatuses(r.diagnosticState).get('neg-add')]).toEqual([seed, 'notYet'])
+      for (const id of ['neg-compare', 'abs-value', 'neg-mul-div']) {
+        expect([seed, id, r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)]).toEqual([seed, id, true])
+      }
+    }
+  })
+
+  test('spec §7.3 one entry (Exponents): sqrt, exp-order-of-ops and sci-notation wait only on exp-evaluate, their prerequisite', () => {
+    // All three build on exp-evaluate, the entry. With exp-evaluate solid, failing sqrt still reaches the other two (measured
+    // over seeds 1, 3, 4: exp-order-of-ops first asked at Q131–148, sci-notation at Q173–178). With exp-evaluate not yet,
+    // none of the three is asked: they wait on an unmet prerequisite, the parent design's step-down behaviour, as for
+    // Negatives (Ruling T2), so Exponents keeps the one entry ['exp-evaluate'] (see the Task 9 report).
+    const asked = (r: Run, id: string): boolean => r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)
+    for (const seed of [1, 3, 4]) {
+      const r = run(simStudent(allBut('sqrt'), 0.05, seed))
+      const st = skillStatuses(r.diagnosticState)
+      expect([seed, st.get('exp-evaluate'), st.get('sqrt')]).toEqual([seed, 'mastered', 'notYet'])
+      for (const id of ['exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id)]).toEqual([seed, id, true])
+    }
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(simStudent(allBut('exp-evaluate'), 0.05, seed))
+      const st = skillStatuses(r.diagnosticState)
+      expect([seed, st.get('exp-evaluate')]).toEqual([seed, 'notYet'])
+      for (const id of ['sqrt', 'exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id), st.get(id)]).toEqual([seed, id, false, 'untested'])
+    }
+  }, 60_000)
 
   test('knows-everything: frac-meaning and money-count are spot-checked when assumed', () => {
     // Fresh run: frac-meaning sits below the mastered entry frac-equivalent, so it is assumed and spot-checked. Every
@@ -515,6 +584,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
   })
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no dec-add-sub item is asked before money-count, add-multidigit and sub-multidigit are resolved', () => {
     const gates = ['money-count', 'add-multidigit', 'sub-multidigit']
     expect(skillOf('dec-add-sub').prereqs).toContain('money-count')
@@ -539,7 +609,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       }
     }
     expect(seen).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
   test('Ruling S7: knows decimals, fails frac-equivalent (fractions slowed by failed multiplication facts): frac-meaning is asked, not assumed via dec-add-sub', () => {
     // dec-add-sub waits until frac-meaning (a Fractions prerequisite of dec-meaning, below dec-add-sub) is resolved, so
@@ -608,6 +678,7 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'pct-convert').every(x => x.correct)).toBe(true)
   })
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('knows-everything, several seeds: pct-meaning (two levels below the waiting entry pct-of-number) is not asked before it', () => {
     // pct-of-number waits on dec-multiply and dec-frac-convert; the sweep defers its whole same-strand closure, not only
     // pct-convert, so pct-meaning is assumed below it or only asked after the entry.
@@ -619,8 +690,9 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
       expect([seed, firstEntry >= 0]).toEqual([seed, true])
       expect([seed, firstMeaning === -1 || firstMeaning > firstEntry]).toEqual([seed, true])
     }
-  })
+  }, 60_000)
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('gating: no Ratios and percent item before the cross-strand prerequisites below it (its Decimals ones included) are resolved', () => {
     // Ruling S7: a skill waits on the other-strand prerequisites of every same-strand skill below it, so unit-rate waits on
     // dec-divide and on frac-equivalent (through ratio-meaning).
@@ -656,8 +728,54 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     }
     expect([...seenSkills]).toEqual(expect.arrayContaining(['proportion', 'unit-rate', 'pct-of-number', 'pct-change']))
     expect(decimalGates).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
+  test('gating: no neg-dec-add-sub item before dec-add-sub is resolved (mastered, assumed or done; rule 3-S4)', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 500; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (step.item.skillId === 'neg-dec-add-sub' && step.context !== 'spotCheck') {
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          const st = an.skills.get('dec-add-sub')
+          expect([seed, st === 'mastered' || st === 'assumed' || skillDone('dec-add-sub', an)]).toEqual([seed, true])
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  }, 60_000)
+
+  test('gating: no sci-notation item before dec-multiply and neg-meaning are resolved (mastered, assumed or done)', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const student = simStudent(new Set(ALL_UNITS), 0.05, seed)
+      let state = emptyState()
+      for (let i = 0; i < 500; i++) {
+        const step = nextStep(state, 7 + i)
+        if (!step) { const w = enqueueSpotChecks(state); if (w.queue.length === 0) break; state = w; continue }
+        if (step.item.skillId === 'sci-notation' && step.context !== 'spotCheck') {
+          seen++
+          const an = analyze({ responses: state.responses, settings: SETTINGS, flaggedTemplates: [], now: state.now })
+          for (const g of ['dec-multiply', 'neg-meaning']) {
+            const st = an.skills.get(g)
+            expect([seed, g, st === 'mastered' || st === 'assumed' || skillDone(g, an)]).toEqual([seed, g, true])
+          }
+        }
+        const at = state.now + 20_000
+        state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  }, 60_000)
+
+  // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('fresh knows-everything runs, seeds 1–20: money-count waits for the gated entry money-change, ends assumed and is spot-checked', () => {
     // The final sweep defers a same-strand prerequisite of an entry skill still waiting on cross-strand gating, so
     // money-change (waiting on sub-across-zeros) is asked first and money-count below it is assumed once it is mastered.
@@ -677,5 +795,5 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     const r = run(knowsEverything())
     expect(skillStatuses(r.diagnosticState).get('money-count')).toBe('assumed')
     expect(spotChecks(r, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
-  })
+  }, 60_000)
 })

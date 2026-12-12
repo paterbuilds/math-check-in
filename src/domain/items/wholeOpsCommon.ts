@@ -26,11 +26,14 @@ export function speakText(text: string): string {
     .replace(/\s+/g, ' ').replace(/\s+([?.,:])/g, '$1').trim()
 }
 
-/** "1. Start: 47 + 38" -> "Line one. Start: forty-seven plus thirty-eight." */
-export const speakLines = (lines: string[]): string =>
+/**
+ * "1. Start: 47 + 38" -> "Line one. Start: forty-seven plus thirty-eight." `speak` reads each line's text: Stage 4 lines
+ * with powers pass a speakMath reader (speakText would leave the superscripts unread).
+ */
+export const speakLines = (lines: string[], speak: (text: string) => string = speakText): string =>
   lines.map(l => {
     const m = l.match(/^(\d+)\. (.*)$/)!
-    return `Line ${speakText(m[1])}. ${speakText(m[2]).replace(/\.$/, '')}.`
+    return `Line ${speakText(m[1])}. ${speak(m[2]).replace(/\.$/, '')}.`
   }).join(' ')
 
 export const parseNum = (s: string): number => Number(s.replace(/,/g, '').replace(/^\$/, ''))
@@ -51,9 +54,18 @@ export function choiceMade(
   return { ...rest, speak: speak ?? speakText(base.prompt), answer: { kind: 'choice', choiceId: choiceIdFor(correct) }, choices: buildChoices(rng, correct, wrongs, n) }
 }
 
-/** Independent evaluator for "3 + 4 × 5 − (6 ÷ 2)" style text, with precedence and parentheses. */
+const SUPER_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+/** A whole number as superscript digits: 4 -> "⁴", 10 -> "¹⁰" (the power encoding, Stage 4 spec §8.3). */
+export const superscript = (n: number): string => [...String(n)].map(d => SUPER_DIGITS[Number(d)]).join('')
+const isPower = (t: string | undefined): t is string => t !== undefined && /^[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/.test(t)
+const powerValue = (t: string): number => Number([...t].map(c => SUPER_DIGITS.indexOf(c)).join(''))
+
+/**
+ * Independent evaluator for "3 + 4 × 5 − (6 ÷ 2)" style text, with precedence and parentheses. A superscript run is a
+ * power of the number or bracket before it, done before × and ÷: "2 + 3²" is 11, "(2 + 3)²" is 25 (Stage 4).
+ */
 export function evalExpr(src: string): number {
-  const toks = src.replace(/,/g, '').match(/\d+|[+\-−×÷()]/g)
+  const toks = src.replace(/,/g, '').match(/\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+|[+\-−×÷()]/g)
   if (!toks) throw new Error(`cannot read "${src}"`)
   let i = 0
   const primary = (): number => {
@@ -63,9 +75,14 @@ export function evalExpr(src: string): number {
     if (Number.isNaN(n)) throw new Error(`unexpected "${t}" in "${src}"`)
     return n
   }
-  const product = (): number => {
+  const power = (): number => {
     let v = primary()
-    while (toks[i] === '×' || toks[i] === '÷') { const o = toks[i++]; const r = primary(); v = o === '×' ? v * r : v / r }
+    while (isPower(toks[i])) v = v ** powerValue(toks[i++])
+    return v
+  }
+  const product = (): number => {
+    let v = power()
+    while (toks[i] === '×' || toks[i] === '÷') { const o = toks[i++]; const r = power(); v = o === '×' ? v * r : v / r }
     return v
   }
   const sum = (): number => {

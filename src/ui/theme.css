@@ -99,6 +99,9 @@ button.frac-box[aria-pressed='true'] { outline: 4px solid var(--accent); outline
 .number-entry { display: block; min-width: 14rem; min-height: 3.5rem; padding: 0.35rem 0.75rem; font-size: 1.8rem; font-weight: 700; letter-spacing: 0.05em; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--surface); }
 .number-sign-before { margin-right: 0.15em; }
 .number-sign-after { margin-left: 0.15em; }
+/* Signed items (Stage 4 §8.2): the "−" key and the sign shown first in the entry ("−$42.50"). */
+.number-neg { margin-right: 0.05em; }
+.pad-key-sign { font-size: 1.8rem; }
 .time-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 button.time-box { min-width: 5.5rem; min-height: 4rem; font-size: 1.8rem; font-weight: 700; letter-spacing: 0.05em; padding: 0.25rem 0.75rem; }
 button.time-box[aria-pressed='true'] { outline: 4px solid var(--accent); outline-offset: 2px; }
@@ -111,6 +114,9 @@ button.time-box[aria-pressed='true'] { outline: 4px solid var(--accent); outline
 .frac-stack { display: inline-flex; flex-direction: column; align-items: center; font-size: 0.8em; line-height: 1.05; }
 .frac-num { padding: 0 0.15em; border-bottom: 0.08em solid currentColor; }
 .frac-den { padding: 0 0.15em; }
+/* Powers ("3⁴") as real superscripts with normal digits: 0.75em stays readable at every text size and in any font;
+   line-height 0 keeps a raised exponent from pushing the line apart. */
+.math-sup { font-size: 0.75em; line-height: 0; vertical-align: 0.6em; margin-left: 0.05em; }
 .q-bottom { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 
 /* Visuals */
@@ -133,6 +139,10 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
+.thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
+/* Squares of tiles and cubes of blocks (Stage 4): square drawings 15rem (240 px) wide; the max-height backstop keeps them
+   clear of the pad on a short Chromebook screen at larger text sizes. */
+.tile-square { width: 15rem; max-width: 100%; height: auto; max-height: min(15rem, 40vh); }
 .money { width: 100%; max-width: 36rem; max-height: 22rem; }
 .base-ten { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; }
 .bt-group { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; max-width: 16rem; }

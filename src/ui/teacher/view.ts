@@ -62,7 +62,7 @@ export const FORMAT_LABEL: Record<Format, string> = {
 
 export const ERROR_LABEL: Record<ErrorType, string> = {
   fact: 'Fact slip', regrouping: 'Regrouping', placeValue: 'Place value', lostTrack: 'Lost track of steps',
-  concept: 'Wrong operation or idea', wholeNumberThinking: 'Whole-number thinking', unitConversion: 'Unit conversion', unknown: 'Other',
+  concept: 'Wrong operation or idea', wholeNumberThinking: 'Whole-number thinking', unitConversion: 'Unit conversion', sign: 'Sign error', unknown: 'Other',
 }
 
 export const formatDate = (at: number): string =>

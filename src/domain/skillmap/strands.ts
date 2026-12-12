@@ -9,4 +9,6 @@ export const STRANDS: Strand[] = [
   { id: 'measurement', name: 'Measurement', color: '#D85A30', order: 4, entrySkillIds: ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'] },
   { id: 'decimals', name: 'Decimals', color: '#C9A227', order: 5, entrySkillIds: ['dec-add-sub'] },
   { id: 'ratiosPercent', name: 'Ratios and percent', color: '#D4537E', order: 6, entrySkillIds: ['proportion', 'pct-of-number'] },
+  { id: 'negatives', name: 'Negative numbers', color: '#3CB4C8', order: 7, entrySkillIds: ['neg-add'] },
+  { id: 'exponents', name: 'Exponents and roots', color: '#8FAA3C', order: 8, entrySkillIds: ['exp-evaluate'] },
 ]

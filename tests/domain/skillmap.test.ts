@@ -45,7 +45,7 @@ describe('skill map', () => {
   })
   test('every strand entry skill exists in its strand', () => {
     const g = buildGraph(SKILLS)
-    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent'], ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'], ['dec-add-sub'], ['proportion', 'pct-of-number']])
+    expect(STRANDS.map(s => s.entrySkillIds)).toEqual([['place-value'], ['mul-facts'], ['frac-equivalent'], ['time-elapsed', 'money-change', 'units-customary', 'read-scale-gauge'], ['dec-add-sub'], ['proportion', 'pct-of-number'], ['neg-add'], ['exp-evaluate']])
     for (const st of STRANDS) for (const id of st.entrySkillIds) expect(g.get(id).strand).toBe(st.id)
   })
   test('fractions strand: order 3, colour #1D9E75', () => {
@@ -132,7 +132,7 @@ describe('skill map', () => {
     const r = STRANDS.find(s => s.id === 'ratiosPercent')!
     expect(r).toEqual({ id: 'ratiosPercent', name: 'Ratios and percent', color: '#D4537E', order: 6, entrySkillIds: ['proportion', 'pct-of-number'] })
     for (const id of r.entrySkillIds) expect(SKILLS.find(s => s.id === id)?.strand, id).toBe('ratiosPercent')
-    expect(STRANDS.map(s => s.order)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(STRANDS.map(s => s.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
   test('ratio and percent skills match spec 7.2: ids, prereqs, formats; calculator only on pct-applications and pct-change', () => {
     const table: [string, string[], string[], boolean][] = [
@@ -160,7 +160,63 @@ describe('skill map', () => {
   })
   test('no Stage 1-2 skill has a Stage 3 prerequisite', () => {
     const stage3 = new Set(SKILLS.filter(s => s.strand === 'decimals' || s.strand === 'ratiosPercent').map(s => s.id))
-    for (const s of SKILLS.filter(s => !stage3.has(s.id))) for (const p of s.prereqs) expect([s.id, p, stage3.has(p)]).toEqual([s.id, p, false])
+    for (const s of SKILLS.filter(s => !stage3.has(s.id) && s.strand !== 'negatives' && s.strand !== 'exponents')) for (const p of s.prereqs) expect([s.id, p, stage3.has(p)]).toEqual([s.id, p, false])
+  })
+  test('negatives strand: order 7, colour distinct from the other strands, entry neg-add', () => {
+    const n = STRANDS.find(s => s.id === 'negatives')!
+    expect(n).toEqual({ id: 'negatives', name: 'Negative numbers', color: '#3CB4C8', order: 7, entrySkillIds: ['neg-add'] })
+    expect(STRANDS.filter(s => s.color === n.color)).toHaveLength(1)
+  })
+  test('negative number skills match spec 7.1: ids, names, prereqs, formats, no calculator', () => {
+    const table: [string, string, string[], string[]][] = [
+      ['neg-meaning', 'What a negative number means', ['number-line'], ['visual', 'symbolic', 'word']],
+      ['neg-compare', 'Compare and order negative numbers', ['neg-meaning', 'compare-order'], ['visual', 'symbolic', 'word']],
+      ['abs-value', 'Absolute value and distance', ['neg-meaning'], ['visual', 'symbolic', 'word']],
+      ['neg-add', 'Add with negative numbers', ['neg-meaning', 'add-multidigit', 'sub-multidigit'], ['symbolic', 'word', 'spotMistake']],
+      ['neg-subtract', 'Subtract with negative numbers', ['neg-add'], ['symbolic', 'word', 'spotMistake']],
+      ['neg-dec-add-sub', 'Add and subtract signed decimals and money', ['neg-subtract', 'dec-add-sub'], ['symbolic', 'word', 'spotMistake']],
+      ['neg-mul-div', 'Multiply and divide with negative numbers', ['neg-meaning', 'mul-facts', 'div-facts'], ['symbolic', 'word', 'spotMistake']],
+    ]
+    const ns = SKILLS.filter(s => s.strand === 'negatives')
+    expect(ns.map(s => s.id)).toEqual(table.map(t => t[0]))
+    for (const [id, name, prereqs, formats] of table) {
+      const s = ns.find(x => x.id === id)!
+      expect(s.name, id).toBe(name)
+      expect(s.prereqs, id).toEqual(prereqs)
+      expect(s.formats, id).toEqual(formats)
+      expect(s.calculator, id).toBe(false)
+      expect(s.ladder, id).toBeUndefined()
+      expect(s.teacherCheckOnly, id).toBeUndefined()
+    }
+  })
+  test('exponents strand: order 8, colour distinct from the other strands, entry exp-evaluate', () => {
+    const e = STRANDS.find(s => s.id === 'exponents')!
+    expect(e).toEqual({ id: 'exponents', name: 'Exponents and roots', color: '#8FAA3C', order: 8, entrySkillIds: ['exp-evaluate'] })
+    expect(STRANDS.filter(s => s.color === e.color)).toHaveLength(1)
+  })
+  test('exponent skills match spec 7.2: ids, names, prereqs, formats, no calculator', () => {
+    const table: [string, string, string[], string[]][] = [
+      ['exp-meaning', 'What a power means', ['mul-facts'], ['visual', 'symbolic', 'spotMistake']],
+      ['exp-evaluate', 'Work out powers', ['exp-meaning', 'mul-multidigit'], ['symbolic', 'word', 'spotMistake']],
+      ['sqrt', 'Square roots', ['exp-evaluate'], ['visual', 'symbolic', 'word']],
+      ['exp-order-of-ops', 'Order of operations with powers', ['exp-evaluate', 'order-of-ops'], ['symbolic', 'word', 'spotMistake']],
+      ['sci-notation', 'Scientific notation', ['exp-evaluate', 'dec-multiply', 'neg-meaning'], ['symbolic', 'word', 'spotMistake']],
+    ]
+    const es = SKILLS.filter(s => s.strand === 'exponents')
+    expect(es.map(s => s.id)).toEqual(table.map(t => t[0]))
+    for (const [id, name, prereqs, formats] of table) {
+      const s = es.find(x => x.id === id)!
+      expect(s.name, id).toBe(name)
+      expect(s.prereqs, id).toEqual(prereqs)
+      expect(s.formats, id).toEqual(formats)
+      expect(s.calculator, id).toBe(false)
+      expect(s.ladder, id).toBeUndefined()
+      expect(s.teacherCheckOnly, id).toBeUndefined()
+    }
+  })
+  test('no Stage 1-3 skill has a Stage 4 prerequisite', () => {
+    const stage4 = new Set(SKILLS.filter(s => s.strand === 'negatives' || s.strand === 'exponents').map(s => s.id))
+    for (const s of SKILLS.filter(s => !stage4.has(s.id))) for (const p of s.prereqs) expect([s.id, p, stage4.has(p)]).toEqual([s.id, p, false])
   })
   test('strand-level prerequisites stay acyclic (the cross-strand gating guard in navigate.ts would deadlock on a cycle)', () => {
     const strandOf = new Map(SKILLS.map(s => [s.id, s.strand]))
@@ -169,6 +225,8 @@ describe('skill map', () => {
     expect(edges.get('measurement')).toEqual(new Set(['numberSense', 'wholeOps', 'fractions']))
     expect(edges.get('decimals')).toEqual(new Set(['numberSense', 'wholeOps', 'fractions', 'measurement']))
     expect(edges.get('ratiosPercent')).toEqual(new Set(['decimals', 'fractions', 'wholeOps']))
+    expect(edges.get('negatives')).toEqual(new Set(['numberSense', 'wholeOps', 'decimals']))
+    expect(edges.get('exponents')).toEqual(new Set(['wholeOps', 'decimals', 'negatives']))
     const state = new Map<string, 'visiting' | 'done'>()
     const visit = (st: string, path: string[]): void => {
       if (state.get(st) === 'done') return

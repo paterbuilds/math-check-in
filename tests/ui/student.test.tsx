@@ -7,7 +7,10 @@ import { Question } from '../../src/ui/student/Question'
 import { Visual } from '../../src/ui/student/Visual'
 import { decimalEntry, moneyEntry, percentEntry } from '../../src/ui/student/NumberPad'
 import { Calculator } from '../../src/ui/student/Calculator'
-import { speakMath } from '../../src/domain/speakMath'
+import { hasSpokenSymbols, speakMath } from '../../src/domain/speakMath'
+import { STAGE3_STRANDS } from '../helpers/speakSnapshot'
+import { instantiate, templatesFor } from '../../src/domain/items/generator'
+import { createRng } from '../../src/domain/rng'
 import { fracValueEq } from '../../src/domain/fractions'
 import { BLOCK_TEXT, contrastRatio, fadedColor } from '../../src/ui/blocks/Block'
 import { openDb } from '../../src/storage/db'
@@ -94,7 +97,7 @@ function answer(item: Item, right: boolean): void {
     return
   }
   const typed = right ? truth : truth === '1' ? '2' : '1'
-  for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d }))
+  for (const d of typed) fireEvent.click(screen.getByRole('button', { name: d === '−' ? 'Negative sign' : d }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 }
 
@@ -118,7 +121,7 @@ function typeFraction(text: string): void {
 
 /** Types an amount on the money pad: digits and the decimal point key. */
 function typeMoney(text: string): void {
-  for (const ch of text) fireEvent.click(screen.getByRole('button', { name: ch === '.' ? 'Decimal point' : ch }))
+  for (const ch of text) fireEvent.click(screen.getByRole('button', { name: ch === '.' ? 'Decimal point' : ch === '−' ? 'Negative sign' : ch }))
 }
 
 /** Types a time by tapping the hours box, then the minutes box. */
@@ -1238,5 +1241,449 @@ describe('ratio and percent pictures (Stage 3 §8.4)', () => {
     expect(show('pct-change')).toBe(true)
     expect(show('pct-of-number')).toBe(false)
     expect(show('pct-find')).toBe(false)
+  })
+})
+
+describe('powers, roots, signs and absolute value on screen (Stage 4 §8.3)', () => {
+  const base: Item = {
+    id: 'exp-evaluate.symbolic:1', skillId: 'exp-evaluate', templateId: 'exp-evaluate.symbolic', seed: 1, format: 'symbolic',
+    prompt: 'What is 3⁴?', speak: speakMath('What is 3⁴?'), answer: { kind: 'number', value: 81 },
+  }
+  const show = (item: Item) => render(<Question item={item} settings={mkProfile().settings} busy={false} tower={[]} speechUnavailable={false}
+    saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+
+  test('a power is drawn as a superscript with normal digits; screen readers hear the words', () => {
+    show({ ...base, prompt: 'Is 3⁴ more than 10⁻⁴?', speak: speakMath('Is 3⁴ more than 10⁻⁴?') })
+    const heading = screen.getByRole('heading', { level: 1 })
+    const sups = [...heading.querySelectorAll('sup.math-sup')]
+    expect(sups.map(s => s.textContent)).toEqual(['4', '−4'])
+    expect(sups[0].previousSibling?.textContent).toMatch(/3$/)
+    expect(heading.innerHTML).toContain('3<sup class="math-sup">4</sup>')
+    expect(heading.innerHTML).toContain('10<sup class="math-sup">−4</sup>')
+    expect(heading.textContent).not.toMatch(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/)
+    let name = ''
+    screen.getByRole('heading', { level: 1, name: n => { name = n; return true } })
+    expect(name).toBe('Is three to the fourth power more than ten to the negative fourth power?')
+  })
+
+  test('a root, an absolute value and a sign are read in words by screen readers', () => {
+    const prompt = 'What is √49 + |−8|?'
+    show({ ...base, prompt, speak: speakMath(prompt) })
+    let name = ''
+    const heading = screen.getByRole('heading', { level: 1, name: n => { name = n; return true } })
+    expect(name).toBe('What is the square root of forty-nine plus the absolute value of negative eight?')
+    expect(heading.querySelector('[aria-hidden="true"]')!.textContent).toBe(prompt)
+  })
+
+  test('a choice button and a worked line use the same drawing', () => {
+    const choiceItem: Item = { ...base, answer: { kind: 'choice', choiceId: 'c1' },
+      choices: [{ id: 'c1', label: '3 × 3 × 3 × 3' }, { id: 'c2', label: '2⁵' }] }
+    const { unmount } = show(choiceItem)
+    const button = document.querySelector('button[data-choice="c2"]')!
+    expect(button.innerHTML).toContain('2<sup class="math-sup">5</sup>')
+    expect(screen.getByRole('button', { name: 'two to the fifth power' })).toBe(button)
+    unmount()
+    const lines = ['1. Start: 10⁻² = 0.01', '2. Then: −3 + 5 = 2']
+    render(<Visual v={{ kind: 'worked', lines }} />)
+    const worked = [...document.querySelectorAll('.worked-text')]
+    expect(worked[0].innerHTML).toContain('10<sup class="math-sup">−2</sup>')
+    expect(worked[1].querySelector('.sr-only')!.textContent).toBe('Then: negative three plus five equals two')
+  })
+
+  test('Stage 1–3 prompts, choices and worked lines have none of these symbols, so they render as before', () => {
+    for (const skill of SKILLS.filter(s => STAGE3_STRANDS.includes(s.strand))) {
+      for (const tpl of templatesFor(skill.id)) for (let seed = 1; seed <= 40; seed++) {
+        const item = instantiate(tpl, createRng(seed), seed, 4)
+        const texts = [item.prompt, ...(item.choices ?? []).map(c => c.label), ...(item.visual?.kind === 'worked' ? item.visual.lines : [])]
+        for (const t of texts) expect(hasSpokenSymbols(t), t).toBe(false)
+      }
+    }
+  })
+})
+
+describe('the "−" key, number-line zero and thermometer (Stage 4 §8.2, §8.5)', () => {
+  const signedWhole: Item = {
+    id: 'neg-add.symbolic:3', skillId: 'neg-add', templateId: 'neg-add.symbolic', seed: 3, format: 'symbolic',
+    prompt: 'What is −8 + 3?', speak: 'What is negative eight plus three?', answer: { kind: 'number', value: -5 }, signed: true,
+  }
+  const signedPositive: Item = {
+    id: 'neg-add.symbolic:4', skillId: 'neg-add', templateId: 'neg-add.symbolic', seed: 4, format: 'symbolic',
+    prompt: 'What is −3 + 10?', speak: 'What is negative three plus ten?', answer: { kind: 'number', value: 7 }, signed: true,
+  }
+  const signedMoney: Item = {
+    id: 'neg-dec-add-sub.word:5', skillId: 'neg-dec-add-sub', templateId: 'neg-dec-add-sub.word', seed: 5, format: 'word',
+    prompt: 'Your bank balance is $17.50. You pay a $60.00 bill. What is your balance now?',
+    speak: 'Your bank balance is seventeen dollars and fifty cents. You pay a sixty dollar bill. What is your balance now?',
+    answer: { kind: 'money', cents: 4250, negative: true }, signed: true,
+  }
+  const signedDecimal: Item = {
+    id: 'neg-dec-add-sub.symbolic:6', skillId: 'neg-dec-add-sub', templateId: 'neg-dec-add-sub.symbolic', seed: 6, format: 'symbolic',
+    prompt: 'What is 1.5 − 2.75?', speak: 'What is one point five minus two point seven five?',
+    answer: { kind: 'decimal', units: 125, places: 2, negative: true }, signed: true,
+  }
+  const plainWhole: Item = {
+    id: 'add-2d.symbolic:1', skillId: 'add-2d', templateId: 'add-2d.symbolic', seed: 1, format: 'symbolic',
+    prompt: '23 + 45 = ?', speak: 'twenty-three plus forty-five equals what?', answer: { kind: 'number', value: 68 },
+  }
+  const plainMoney: Item = {
+    id: 'money-change.word:4', skillId: 'money-change', templateId: 'money-change.word', seed: 4, format: 'word',
+    prompt: 'A lunch costs $7.50. You pay with $20.00. How much change should you get?', speak: 'How much change should you get?',
+    answer: { kind: 'money', cents: 1250 },
+  }
+  const plainDecimal: Item = {
+    id: 'dec-add-sub.symbolic:5', skillId: 'dec-add-sub', templateId: 'dec-add-sub.symbolic', seed: 5, format: 'symbolic',
+    prompt: '0.2 + 0.3 = ?', speak: 'zero point two plus zero point three equals what?', answer: { kind: 'decimal', units: 5, places: 1 },
+  }
+
+  async function launchWith(item: Item): Promise<Repo> {
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    return repo
+  }
+  const done = (): HTMLButtonElement => screen.getByRole('button', { name: 'Done' }) as HTMLButtonElement
+  const minus = (): HTMLElement => screen.getByRole('button', { name: 'Negative sign' })
+  const input = (): HTMLInputElement => document.querySelector('.typed-input') as HTMLInputElement
+  const shownNumber = (): string => document.querySelector('[data-number-entry]')!.textContent ?? ''
+  const tap = (keys: string[]): void => { for (const k of keys) fireEvent.click(k === '−' ? minus() : screen.getByRole('button', { name: k === '.' ? 'Decimal point' : k })) }
+
+  test('the key shows on every signed item, a positive answer too, and on no item outside Negatives', async () => {
+    for (const item of [signedPositive, signedWhole, signedMoney, signedDecimal]) {
+      const { unmount } = render(<Question item={item} settings={mkProfile().settings} busy={false} tower={[]} speechUnavailable={false}
+        saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+      expect(screen.getAllByRole('button', { name: 'Negative sign' }), item.id).toHaveLength(1)
+      expect(minus().textContent).toBe('−')
+      unmount()
+    }
+    for (const item of [plainWhole, plainMoney, plainDecimal]) {
+      const { unmount } = render(<Question item={item} settings={mkProfile().settings} busy={false} tower={[]} speechUnavailable={false}
+        saveError={false} onSpeak={() => {}} onAnswer={() => {}} onStop={() => {}} />)
+      expect(screen.queryByRole('button', { name: 'Negative sign' }), item.id).toBeNull()
+      expect(screen.queryByRole('button', { name: '−' }), item.id).toBeNull()
+      unmount()
+    }
+  })
+
+  test('whole-number pad: one key adds and takes away the sign, always first', async () => {
+    await launchWith(signedPositive)
+    tap(['−', '−'])
+    expect(input().value).toBe('')
+    tap(['−', '5', '−'])
+    expect(input().value).toBe('5')
+    tap(['−'])
+    expect(input().value).toBe('−5')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    tap(['1', '2', '−'])
+    expect(input().value).toBe('−12')
+  })
+
+  test('whole-number pad: the physical - key toggles the sign; typed text keeps a sign only first', async () => {
+    await launchWith(signedPositive)
+    fireEvent.input(input(), { target: { value: '5' } })
+    fireEvent.keyDown(input(), { key: '-' })
+    expect(input().value).toBe('−5')
+    fireEvent.keyDown(input(), { key: '-' })
+    expect(input().value).toBe('5')
+    fireEvent.input(input(), { target: { value: '5-3' } })
+    expect(input().value).toBe('53')
+    fireEvent.input(input(), { target: { value: '-12' } })
+    expect(input().value).toBe('−12')
+    fireEvent.input(input(), { target: { value: '−−12' } })
+    expect(input().value).toBe('−12')
+  })
+
+  test('whole-number pad: a lone sign cannot be sent; "−5" is sent as "-5" and graded right', async () => {
+    const repo = await launchWith(signedWhole)
+    tap(['−'])
+    expect(done().disabled).toBe(true)
+    tap(['5'])
+    expect(done().disabled).toBe(false)
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, signedWhole.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '-5', correct: true })
+  })
+
+  test('outside Negatives the whole-number pad still strips a typed "-"', async () => {
+    await launchWith(plainWhole)
+    fireEvent.input(input(), { target: { value: '-68' } })
+    expect(input().value).toBe('68')
+    fireEvent.keyDown(input(), { key: '-' })
+    expect(input().value).toBe('68')
+  })
+
+  test('money pad: the sign shows before $, toggles, and "−42.50" is sent as "-42.50"', async () => {
+    const repo = await launchWith(signedMoney)
+    expect(shownNumber()).toBe('$')
+    tap(['−', '−'])
+    expect(shownNumber()).toBe('$')
+    tap(['−', '5', '−'])
+    expect(shownNumber()).toBe('$5')
+    tap(['−'])
+    expect(shownNumber()).toBe('−$5')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    expect(shownNumber()).toBe('−$')
+    expect(done().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete last digit' }))
+    expect(shownNumber()).toBe('$')
+    tap(['−', '4', '2', '.', '5'])
+    expect(shownNumber()).toBe('−$42.5')
+    // Screen readers hear the sign as "negative".
+    expect(document.querySelector('[data-number-entry] [aria-label="negative"]')!.textContent).toBe('−')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, signedMoney.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '-42.50', correct: true })
+  })
+
+  test('number pad: the physical - key toggles the sign; "5" then "−" gives "−5"', async () => {
+    const repo = await launchWith(signedDecimal)
+    const pad = document.querySelector('.number-pad') as HTMLElement
+    for (const key of ['1', '.', '2', '5']) fireEvent.keyDown(pad, { key })
+    fireEvent.keyDown(pad, { key: '-' })
+    expect(shownNumber()).toBe('−1.25')
+    fireEvent.keyDown(pad, { key: '-' })
+    expect(shownNumber()).toBe('1.25')
+    fireEvent.keyDown(pad, { key: '-' })
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, signedDecimal.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '-1.25', correct: true })
+  })
+
+  for (const [name, item, keys] of [
+    ['whole number', signedWhole, ['−', '5']],
+    ['money', signedMoney, ['−', '4', '2', '.', '5']],
+  ] as const) {
+    test(`double-tap on Done records one response on a signed item (${name})`, async () => {
+      const repo = await launchWith(item)
+      tap([...keys])
+      passAnswerGuard()
+      fireEvent.click(done())
+      fireEvent.click(done())
+      await shownItem(repo, item.id)
+      await new Promise(r => setTimeout(r, 50))
+      const rs = await repo.responses()
+      expect(rs).toHaveLength(1)
+      expect(rs[0].correct).toBe(true)
+    })
+  }
+
+  test('a number line through zero labels zero too, with "−" on negative labels; a line from 0 shows only its ends', () => {
+    const { container } = render(<div>
+      <Visual v={{ kind: 'numberLine', min: -10, max: 10, marks: [-4] }} />
+      <Visual v={{ kind: 'numberLine', min: 0, max: 10, marks: [4] }} />
+      <Visual v={{ kind: 'numberLine', min: -30, max: 20, marks: [-15, 5] }} />
+    </div>)
+    const [through, plain, two] = [...container.querySelectorAll('svg')]
+    const texts = (svg: Element): string[] => [...svg.querySelectorAll('text')].map(t => t.textContent ?? '').sort()
+    expect(texts(through)).toEqual(['0', '10', '−10'].sort())
+    expect(texts(plain)).toEqual(['0', '10'])
+    expect(plain.getAttribute('aria-label')).toBe('Number line with an arrow')
+    expect(texts(two)).toEqual(['0', '20', '−30'].sort())
+    expect(two.getAttribute('aria-label')).not.toMatch(/\d/)
+  })
+
+  test('a thermometer is a vertical scale in currentColor, readable in high contrast, and its label never gives the reading', () => {
+    document.body.classList.add('contrast-high')
+    try {
+      for (const [unit, word] of [['F', 'Fahrenheit'], ['C', 'Celsius']] as const) {
+        const { container, unmount } = render(<Visual v={{ kind: 'thermometer', unit, min: -20, max: 40, step: 2, labelEvery: 10, value: -14 }} />)
+        const svg = container.querySelector('svg')!
+        expect(svg.getAttribute('role')).toBe('img')
+        const label = svg.getAttribute('aria-label') ?? ''
+        expect(label).toMatch(/^Thermometer/)
+        expect(label).toContain(word)
+        expect(label).not.toMatch(/\d|−|-|minus|negative|below|above/i)
+        expect(svg.outerHTML).not.toMatch(/(fill|stroke)="#/)
+        expect(svg.outerHTML).not.toMatch(/style="[^"]*(#|rgb)/)
+        for (const el of svg.querySelectorAll('*')) {
+          for (const attr of ['fill', 'stroke']) {
+            const val = el.getAttribute(attr)
+            if (val !== null) expect(['currentColor', 'none'], `${el.tagName} ${attr}`).toContain(val)
+          }
+        }
+        const texts = [...svg.querySelectorAll('text')].map(t => t.textContent ?? '')
+        expect(texts).toEqual(expect.arrayContaining([`°${unit}`, '−20', '−10', '0', '10', '20', '30', '40']))
+        // Every tick from −20 to 40 in steps of 2, and the reading is not written anywhere.
+        expect(svg.querySelectorAll('[data-tick]')).toHaveLength(31)
+        expect(texts).not.toContain('−14')
+        // The liquid reaches the tick for −14 (tick 3).
+        const tick = svg.querySelector('[data-tick="3"]')!
+        expect(svg.querySelector('[data-level]')!.getAttribute('y')).toBe(tick.getAttribute('y1'))
+        unmount()
+      }
+    } finally {
+      document.body.classList.remove('contrast-high')
+    }
+  })
+})
+
+describe('thermometer size (Task 7 review)', () => {
+  test('every generated thermometer fits a Chromebook screen: at 13rem (208 px) wide it is at most 460 px tall', () => {
+    const tpl = templatesFor('neg-meaning').find(t => t.format === 'visual')!
+    let seen = 0
+    let tallest = 0
+    for (let seed = 1; seed <= 600; seed++) {
+      const item = instantiate(tpl, createRng(seed), seed, 4)
+      if (item.visual?.kind !== 'thermometer') continue
+      seen++
+      const { container, unmount } = render(<Visual v={item.visual} />)
+      const [, , w, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+      tallest = Math.max(tallest, (h * 208) / w)
+      // Ticks stay at least 8 px apart on screen.
+      const ys = [...container.querySelectorAll('[data-tick]')].map(t => Number(t.getAttribute('y1')))
+      expect(((ys[0] - ys[1]) * 208) / w, JSON.stringify(item.visual)).toBeGreaterThanOrEqual(8)
+      unmount()
+    }
+    expect(seen).toBeGreaterThan(100)
+    expect(tallest).toBeLessThanOrEqual(460)
+  })
+})
+
+describe('scientific notation pad (Stage 4 §8.2: 6 places for small numbers)', () => {
+  const smallSci: Item = {
+    id: 'sci-notation.toStandard:9', skillId: 'sci-notation', templateId: 'sci-notation.toStandard', seed: 9, format: 'symbolic',
+    prompt: 'Write 3.2 × 10⁻⁵ as a regular number.', speak: 'Write three point two times ten to the negative fifth power as a regular number.',
+    answer: { kind: 'decimal', units: 32, places: 6 }, padPlaces: 6, expOperands: { mantissa: { units: 32, places: 1 }, exp: -5 },
+  }
+  const largeSci: Item = {
+    id: 'sci-notation.toStandard:10', skillId: 'sci-notation', templateId: 'sci-notation.toStandard', seed: 10, format: 'symbolic',
+    prompt: 'Write 4.5 × 10⁶ as a regular number.', speak: 'Write four point five times ten to the sixth power as a regular number.',
+    answer: { kind: 'number', value: 4_500_000 }, expOperands: { mantissa: { units: 45, places: 1 }, exp: 6 },
+  }
+  async function launchWith(item: Item): Promise<Repo> {
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false }, pending: { item, sessionId: 's1' } }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    return repo
+  }
+  const done = (): HTMLButtonElement => screen.getByRole('button', { name: 'Done' }) as HTMLButtonElement
+  const shownNumber = (): string => document.querySelector('[data-number-entry]')!.textContent ?? ''
+
+  test('a small-number item opens the decimal pad with 6 places: a 7th is refused; 0.000032 submits and is right', async () => {
+    const repo = await launchWith(smallSci)
+    expect(document.querySelector('.typed-input')).toBeNull()
+    typeMoney('0.000032')
+    expect(shownNumber()).toBe('0.000032')
+    typeMoney('5')
+    expect(shownNumber()).toBe('0.000032')
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, smallSci.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '0.000032', correct: true })
+  })
+
+  test('a large-number item uses the whole-number pad; 4,500,000 is right', async () => {
+    const repo = await launchWith(largeSci)
+    const box = document.querySelector('.typed-input') as HTMLInputElement
+    expect(box).not.toBeNull()
+    fireEvent.input(box, { target: { value: '4,500,000' } })
+    passAnswerGuard()
+    fireEvent.click(done())
+    await shownItem(repo, largeSci.id)
+    expect((await repo.responses())[0]).toMatchObject({ given: '4,500,000', correct: true })
+  })
+
+  test('the prompt shows the power of ten as a superscript', async () => {
+    await launchWith(smallSci)
+    expect([...document.querySelectorAll('sup')].some(s => s.textContent === '−5')).toBe(true)
+  })
+})
+
+describe('tile-square picture (Stage 4 §8.5, Task 11)', () => {
+  const pictures: [string, Item['visual'], string, number][] = [
+    ['square 3', { kind: 'tileSquare', side: 3 }, 'Square made of tiles', 9],
+    ['square 7', { kind: 'tileSquare', side: 7 }, 'Square made of tiles', 49],
+    ['square 10', { kind: 'tileSquare', side: 10 }, 'Square made of tiles', 100],
+    // A cube shows its three visible faces, each side × side blocks.
+    ['cube 2', { kind: 'tileSquare', side: 2, cube: true }, 'Cube made of blocks', 12],
+    ['cube 5', { kind: 'tileSquare', side: 5, cube: true }, 'Cube made of blocks', 75],
+  ]
+
+  test('it draws in currentColor in high contrast, prints no numbers, and its label never gives the count', () => {
+    document.body.classList.add('contrast-high')
+    try {
+      for (const [name, v, label, tiles] of pictures) {
+        const { container, unmount } = render(<Visual v={v!} />)
+        const svg = container.querySelector('svg')
+        expect(svg, name).not.toBeNull()
+        expect(svg!.getAttribute('role'), name).toBe('img')
+        expect(svg!.getAttribute('aria-label'), name).toBe(label)
+        expect(svg!.getAttribute('aria-label'), name).not.toMatch(/\d/)
+        expect(svg!.outerHTML, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
+        for (const el of svg!.querySelectorAll('*')) {
+          for (const attr of ['fill', 'stroke']) {
+            const val = el.getAttribute(attr)
+            if (val !== null) expect(['currentColor', 'none'], `${name} ${el.tagName} ${attr}`).toContain(val)
+          }
+        }
+        // No numbers or labels beyond the tiles: "7² = 7 × ?" must not be answered by the picture's text.
+        expect(svg!.querySelectorAll('text'), name).toHaveLength(0)
+        expect(svg!.textContent ?? '', name).toBe('')
+        expect(svg!.querySelectorAll('[data-tile]'), name).toHaveLength(tiles)
+        unmount()
+      }
+    } finally {
+      document.body.classList.remove('contrast-high')
+    }
+  })
+
+  test('every generated square and cube fits a Chromebook screen: at 15rem (240 px) wide it is at most 260 px tall', () => {
+    const heights = new Map<string, number>()
+    const measure = (v: NonNullable<Item['visual']>): number => {
+      const { container, unmount } = render(<Visual v={v} />)
+      const [, , w, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+      unmount()
+      return (h * 240) / w
+    }
+    let seen = 0
+    for (const skill of ['exp-meaning', 'sqrt']) {
+      const tpl = templatesFor(skill).find(t => t.format === 'visual')!
+      for (let seed = 1; seed <= 200; seed++) {
+        const item = instantiate(tpl, createRng(seed), seed, 4)
+        if (item.visual?.kind !== 'tileSquare') continue
+        seen++
+        const key = `${item.visual.cube ? 'cube' : 'square'} ${item.visual.side}`
+        if (!heights.has(key)) heights.set(key, measure(item.visual))
+      }
+    }
+    expect(seen).toBeGreaterThan(200)
+    // The largest of each kind (squares 3–10, cubes 2–5) is among those drawn.
+    expect(heights.has('square 10')).toBe(true)
+    expect(heights.has('cube 5')).toBe(true)
+    for (const [key, h] of heights) expect(h, key).toBeLessThanOrEqual(260)
+    // Tiles on the largest square stay big enough to see and count: at least 18 px each.
+    const { container, unmount } = render(<Visual v={{ kind: 'tileSquare', side: 10 }} />)
+    const [, , w] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+    const tile = Number(container.querySelector('[data-tile]')!.getAttribute('width'))
+    expect((tile * 240) / w).toBeGreaterThanOrEqual(18)
+    unmount()
+  })
+})
+
+describe('superscripts at extra-large text in the dyslexia font (Review Focus #5)', () => {
+  test('a prompt with 10⁻⁴ and a choice with 3⁴ draw real superscripts', async () => {
+    const item: Item = {
+      id: 'sci-notation.compare:4', skillId: 'sci-notation', templateId: 'sci-notation.compare', seed: 4, format: 'symbolic',
+      prompt: 'Which is more than 10⁻⁴?', speak: speakMath('Which is more than 10⁻⁴?'),
+      answer: { kind: 'choice', choiceId: 'c1' }, choices: [{ id: 'c1', label: '3⁴' }, { id: 'c2', label: '10⁻⁵' }],
+    }
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({
+      settings: { ...mkProfile().settings, speechAvailable: false, textSize: 'xl', font: 'dyslexia' }, pending: { item, sessionId: 's1' },
+    }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    await waitFor(() => { for (const c of ['text-xl', 'font-dyslexia']) expect(document.body.classList).toContain(c) })
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect([...heading.querySelectorAll('sup.math-sup')].map(s => s.textContent)).toEqual(['−4'])
+    expect(heading.innerHTML).toContain('10<sup class="math-sup">−4</sup>')
+    const button = document.querySelector('button[data-choice="c1"]')!
+    expect(button.innerHTML).toContain('3<sup class="math-sup">4</sup>')
+    expect(screen.getByRole('button', { name: 'three to the fourth power' })).toBe(button)
   })
 })

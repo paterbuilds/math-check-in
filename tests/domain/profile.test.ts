@@ -156,7 +156,7 @@ describe('errorMix', () => {
       resp({ skillId: 'add-multidigit' }),
       resp({ skillId: 'sub-multidigit', correct: false, error: 'fact' }),
     ]
-    expect(errorMix(rs, 'add-multidigit')).toEqual({ fact: 0, regrouping: 2, placeValue: 0, lostTrack: 0, concept: 0, wholeNumberThinking: 0, unitConversion: 0, unknown: 1 })
+    expect(errorMix(rs, 'add-multidigit')).toEqual({ fact: 0, regrouping: 2, placeValue: 0, lostTrack: 0, concept: 0, wholeNumberThinking: 0, unitConversion: 0, sign: 0, unknown: 1 })
   })
   test('counts the Stage 2 error types', () => {
     const rs = [resp({ skillId: 'frac-add-sub-unlike', correct: false, error: 'wholeNumberThinking' })]

@@ -12,6 +12,7 @@ describe('spot-the-mistake items', () => {
   test('there are spot-the-mistake templates to check', () => {
     expect(spotTemplates.length).toBeGreaterThan(10)
   })
+  // Explicit timeout: every spot-the-mistake template × many seeds, grown with the Stage 4 strands (near or over 5 s under full-suite load).
   test('every spotMistake template offers every worked line as a choice', () => {
     for (const t of spotTemplates) {
       for (const n of [2, 3, 4] as const) {
@@ -29,5 +30,5 @@ describe('spot-the-mistake items', () => {
         }
       }
     }
-  })
+  }, 60_000)
 })
