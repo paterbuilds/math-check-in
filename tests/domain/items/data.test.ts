@@ -18,8 +18,9 @@ import { expectSpeakClean } from '../../helpers/speakClean'
 
 registerAllTemplates()
 
-const D2_SKILLS = ['read-table', 'read-bar-graph']
-const templates: ItemTemplate[] = D2_SKILLS.flatMap(id => templatesFor(id))
+/** The Data skills with templates so far (D2: tables and bar graphs; D3: line graphs and pie charts). */
+const D_SKILLS = ['read-table', 'read-bar-graph', 'read-line-graph', 'read-pie-chart']
+const templates: ItemTemplate[] = D_SKILLS.flatMap(id => templatesFor(id))
 const build = (t: ItemTemplate, seed: number, n: 2 | 3 | 4): Item => instantiate(t, createRng(seed), seed, n)
 
 const DATA_KINDS = ['dataTable', 'barGraph', 'lineGraph', 'pieChart', 'dotPlot']
@@ -29,11 +30,13 @@ const labelValue = (label: string): number | null => (/^\$?\d[\d,]*$/.test(label
 const keyOf = (item: Item): string => (item.answer as { choiceId: string }).choiceId
 const numbersIn = (text: string): number[] => (text.match(/\d[\d,]*/g) ?? []).map(s => Number(s.replace(/,/g, '')))
 
-describe('Data skills read-table and read-bar-graph (spec §7.1)', () => {
+describe('Data skills read-table, read-bar-graph, read-line-graph and read-pie-chart (spec §7.1)', () => {
   test('ids, names, prerequisites, formats, no calculator, no formula sheet', () => {
     const table: [string, string, string[]][] = [
       ['read-table', 'Read a table', ['compare-order', 'add-multidigit']],
       ['read-bar-graph', 'Read a bar graph', ['read-table', 'number-line']],
+      ['read-line-graph', 'Read a line graph', ['read-bar-graph', 'sub-multidigit']],
+      ['read-pie-chart', 'Read a pie chart', ['read-table', 'pct-of-number']],
     ]
     for (const [id, name, prereqs] of table) {
       const s = SKILLS.find(x => x.id === id)!
@@ -51,7 +54,7 @@ describe('Data skills read-table and read-bar-graph (spec §7.1)', () => {
     expect(DATA_ENTRIES).toEqual(['read-bar-graph'])
   })
   test('every format of each skill has a template', () => {
-    for (const id of D2_SKILLS) {
+    for (const id of D_SKILLS) {
       const s = SKILLS.find(x => x.id === id)!
       for (const f of s.formats) expect([id, f, templatesFor(id).some(t => t.format === f)]).toEqual([id, f, true])
     }
@@ -116,7 +119,7 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
           const untagged = item.choices.filter(c => c.error === undefined)
           expect(untagged.map(c => c.id), where).toEqual([keyOf(item)])
           // Every distractor is wrong: its label is not the key's, and it carries a data tag.
-          for (const c of item.choices) if (c.error) expect(['misread', 'concept'], where).toContain(c.error)
+          for (const c of item.choices) if (c.error) expect(['misread', 'concept', 'placeValue'], where).toContain(c.error)
         }
       }
     }

@@ -8,6 +8,7 @@ import type { Item } from '../../../src/domain/types'
 import { cueBound, cueRates } from '../../helpers/cueBattery'
 import type { CueRates } from '../../helpers/cueBattery'
 import { pictureCueRates, printedNumbers, readNumber } from '../../helpers/pictureCues'
+import { TREND_LABELS } from '../../../src/domain/items/data/lineGraphs'
 
 registerAllTemplates()
 
@@ -21,11 +22,41 @@ const DATA: ItemTemplate[] = [...new Map(SKILLS.filter(s => s.strand === 'data')
   .flatMap(s => templatesFor(s.id)).filter(t => t.format !== 'spotMistake').map(t => [t.id, t])).values()]
 
 /**
- * Picture rules that are the skill itself, by the item's ask (candidate ruling, as 4-T7's ORDER_IS_THE_SKILL): "which row
- * is largest" is answered by finding the largest, so the tallest rule is left out for it, and the shortest rule for
- * "which is smallest". Every other rule still applies to those items.
+ * Picture rules that are the skill itself, by the item's ask (Ruling D9, as 4-T7's ORDER_IS_THE_SKILL): "which row is
+ * largest" (a table, a bar graph, or a pie's "largest share", Task D3) is answered by finding the largest, so the tallest
+ * rule is left out for it, and the shortest rule for "which is smallest". Every other rule still applies to those items.
  */
 const PICTURE_SKILL_RULE: Record<string, string> = { largest: 'tallest', smallest: 'shortest' }
+
+/**
+ * The generic battery reads "45%" as no number (cueBattery.ts is shared), so percent choices (what percent two pie slices
+ * make together) are read as their numbers for it; the picture rules read "%" themselves.
+ */
+const percentAsNumber = (it: Item): Item => ({ ...it, choices: it.choices?.map(c => ({ ...c, label: c.label.replace(/^(\d+)%$/, '$1') })) })
+
+/** A trend choice item (read-line-graph): every choice is a trend word. */
+const TRENDS: string[] = Object.values(TREND_LABELS)
+const isTrend = (it: Item): boolean => !!it.choices?.length && it.choices.every(c => TRENDS.includes(c.label))
+
+/**
+ * Trend items (this file's own rules; the generic and picture rules cannot read trend words): a student who always
+ * picks one trend word when it is shown ("Went up" every time), guessing evenly when it is not.
+ */
+function trendRates(group: Item[]): CueRates {
+  const sum: Record<string, number> = {}, count: Record<string, number> = {}
+  for (const it of group.filter(isTrend)) {
+    const keyId = (it.answer as { choiceId: string }).choiceId
+    for (const word of TRENDS) {
+      const set = it.choices!.filter(c => c.label === word)
+      const s = set.length ? set : it.choices!
+      sum[word] = (sum[word] ?? 0) + (s.some(c => c.id === keyId) ? 1 / s.length : 0)
+      count[word] = (count[word] ?? 0) + 1
+    }
+  }
+  const out: CueRates = {}
+  for (const k of Object.keys(sum)) out[`always "${k}"`] = sum[k] / count[k]
+  return out
+}
 
 /**
  * Picture-rule rates over a group, with the rule that is the skill left out per ask. Rates are pooled item by item
@@ -62,15 +93,20 @@ describe('Data cue battery (generic rules and picture rules)', () => {
   test('there are Data choice templates', () => {
     expect(DATA.length).toBeGreaterThanOrEqual(4)
   })
-  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (1000 seeds per template, grouped by choice count)', () => {
+  /**
+   * 4000 seeds (Task D3): 4-choice sets are rare on line and pie items (most are typed or show fewer choices), and at 1000
+   * seeds their groups held 31–79 items, too few to tell a rule's true rate from sampling noise (8000 seeds: every rule
+   * ≤ 34%).
+   */
+  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (4000 seeds per template, grouped by choice count)', () => {
     const bad: string[] = []
     for (const t of DATA) {
       for (const n of [2, 3, 4] as const) {
-        const its = Array.from({ length: 1000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
+        const its = Array.from({ length: 4000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
         for (const size of [2, 3, 4]) {
           const group = its.filter(i => i.choices!.length === size)
           if (!group.length) continue
-          const rates = { ...cueRates(group), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])) }
+          const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group) }
           for (const [rule, v] of Object.entries(rates)) {
             if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
           }
@@ -89,13 +125,13 @@ describe('Data cue battery (generic rules and picture rules)', () => {
     }
     expect(ALWAYS_TYPED.filter(id => !DATA.some(t => t.id === id))).toEqual([])
   }, 60_000)
-  test('every choice item is read by the battery: numbers by the generic rules, category names by the picture rules', () => {
+  test('every choice item is read by the battery: numbers by the generic rules, category names by the picture rules, trend words by the trend rules', () => {
     const unread: string[] = []
     for (const t of DATA) {
       for (let seed = 1; seed <= 300; seed++) {
         const it = instantiate(t, createRng(seed), seed, ((seed % 3) + 2) as 2 | 3 | 4)
         if (!it.choices) continue
-        if (Object.keys(cueRates([it])).length === 0 && Object.keys(pictureCueRates([it])).length === 0) unread.push(`${t.id}: ${it.choices.map(c => c.label).join(' | ')}`)
+        if (Object.keys(cueRates([percentAsNumber(it)])).length === 0 && Object.keys(pictureCueRates([it])).length === 0 && Object.keys(trendRates([it])).length === 0) unread.push(`${t.id}: ${it.choices.map(c => c.label).join(' | ')}`)
       }
     }
     expect(unread.slice(0, 10)).toEqual([])

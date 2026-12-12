@@ -2,6 +2,7 @@ import type { Rng } from '../../rng'
 import { speakMath } from '../../speakMath'
 import type { Choice, ErrorType, Item, VisualSpec } from '../../types'
 import { formatNumber } from '../distractors'
+import { percentToFraction } from './drawable'
 import { fairTarget, keyScores, minimaxMix } from '../fairChoices'
 import type { ChoiceCount } from '../generator'
 import type { Made } from '../wholeOpsCommon'
@@ -11,11 +12,15 @@ import type { Made } from '../wholeOpsCommon'
  * graph (spec §10), how an item names what it reads (`dataOperands`), and the choice-or-typed item builders.
  *
  * dataOperands vocabulary (owned here and by errors/data.ts):
- * - ask: 'cell' (one value), 'difference' (how many more: the first minus the second), 'total' (the two together),
- *   'largest' or 'smallest' (which row or category; a choice of names);
+ * - ask: 'cell' (one value), 'difference' (how many more: the first minus the second; on a line graph the change
+ *   between two points, the larger first), 'total' (the two together), 'largest' or 'smallest' (which row, category or
+ *   slice; a choice of names), 'amount' (a pie slice's amount: values [percent, total]), 'rise' or 'drop' (the biggest
+ *   rise or drop between neighbouring points of a line: values = the line's points in order), 'trend' (a line's trend
+ *   as a choice of words: values = the line's points);
  * - values: the values the question reads, in that order (for largest/smallest: every value compared);
- * - labels: what each value is, as the picture names it: a bar's category, a table row's label when the table has one
- *   column of numbers, else "row|column".
+ * - labels: what each value is, as the picture names it: a bar's category, a pie slice, a table row's label when the
+ *   table has one column of numbers, a line point's category when the graph has one line, else "row|column" (a line
+ *   point: "category|line"); for rise, drop and trend the categories in order.
  */
 
 export type Misread = { value: number; error: 'misread' }
@@ -37,10 +42,43 @@ export function gridlineSlip(value: number, step: number): Misread {
  * The gridlines a reading is confused with (Review Focus #1): a bar between gridlines read at the gridline below or above
  * (35 on a scale of 10: 30, 40); a bar on a gridline read one gridline off (40: 30, 50). Kept within 0..max.
  */
-export function gridNeighbours(value: number, step: number, max: number): Misread[] {
+export function gridNeighbours(value: number, step: number, max: number, min = 0): Misread[] {
   const below = value % step === 0 ? value - step : Math.floor(value / step) * step
   const above = value % step === 0 ? value + step : below + step
-  return [below, above].filter(v => v > 0 && v <= max).map(misread)
+  return [below, above].filter(v => v > 0 && v >= min && v <= max).map(misread)
+}
+
+/** A pie slice's percent read as its amount (30% of $2,400 answered as 30). */
+export const percentAsAmount = (percent: number): Misread => misread(percent)
+
+/** An amount worked out ten times too small or too large (a place-value slip in percent × total). */
+export const tenfoldSlips = (amount: number): DataWrong[] =>
+  [amount / 10, amount * 10].map(value => ({ value, error: 'placeValue' as const }))
+
+/** A slice's amount: percent × total ÷ 100. */
+export const sliceAmount = (percent: number, total: number): number => Math.round(percent * total * 1e6) / 1e8
+
+/** The change between each pair of neighbouring points, signed so the asked direction is positive. */
+const signedChanges = (values: number[], dir: 'rise' | 'drop'): number[] =>
+  values.slice(1).map((x, i) => (dir === 'rise' ? x - values[i] : values[i] - x))
+
+/**
+ * "The biggest rise (or drop) from one point to the next": a neighbouring pair's change (misread: the wrong pair), the
+ * biggest value on the line instead of the biggest change (concept), the key pair's points added (concept) or one of them
+ * read a gridline off (misread, when step is given), then pairs farther off (misread). Most likely first.
+ */
+export function biggestChangeSlips(values: number[], dir: 'rise' | 'drop', scale?: { step: number; max: number; min: number }): DataWrong[] {
+  const ch = signedChanges(values, dir)
+  const k = ch.indexOf(Math.max(...ch))
+  const size = (i: number): Misread => misread(Math.abs(ch[i]))
+  const [hi, lo] = dir === 'rise' ? [values[k + 1], values[k]] : [values[k], values[k + 1]]
+  const near = (v: number): number[] => (scale ? gridNeighbours(v, scale.step, scale.max, scale.min).map(w => w.value) : [])
+  return [
+    ...[k - 1, k + 1].filter(i => i >= 0 && i < ch.length).map(size),
+    { value: Math.max(...values), error: 'concept' },
+    ...differenceSlips(hi, lo, near(hi), near(lo)),
+    ...ch.map((_, i) => i).filter(i => Math.abs(i - k) > 1).sort((a, b) => Math.abs(a - k) - Math.abs(b - k)).map(size),
+  ]
 }
 
 /** "How many more": the sum instead of the difference (concept), and a wrong pair (one value misread: misread). */
@@ -63,15 +101,42 @@ export function totalSlips(a: number, b: number, misreadA: number[] = [], misrea
 
 // ---------- reading a picture as a grid ----------
 
-/** A table or bar graph as rows × columns of numbers (a bar graph: one column); step and max for a graph's scale. */
-export interface DataGrid { rows: string[]; cols: string[]; cells: number[][]; scale?: { step: number; max: number } }
+/**
+ * A table, bar graph, line graph or pie as rows × columns of numbers (a bar graph or pie: one column; a line graph: a
+ * row per category, a column per line); step, max and min for a graph's scale; `printed`: every number printed on the
+ * picture, when it is not just the scale's ticks or the cells.
+ */
+export interface DataGrid { rows: string[]; cols: string[]; cells: number[][]; scale?: { step: number; max: number; min: number }; printed?: number[] }
+
+/** Every whole or decimal number in a piece of display text ("Week 3" 3, "$1,200" 1200). */
+const numbersInText = (text: string): number[] => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(t => Number(t.replace(/,/g, '')))
 
 /** "$1,250" -> 1250, "42" -> 42. */
 export const cellValue = (text: string): number => Number(text.replace(/[$,]/g, ''))
 
 export function gridOf(v: VisualSpec | undefined): DataGrid | null {
   if (v?.kind === 'dataTable') return { rows: v.rows.map(r => r[0]), cols: v.columns.slice(1), cells: v.rows.map(r => r.slice(1).map(cellValue)) }
-  if (v?.kind === 'barGraph') return { rows: v.categories, cols: [v.valueLabel], cells: v.values.map(x => [x]), scale: { step: v.step, max: v.max } }
+  if (v?.kind === 'barGraph') return { rows: v.categories, cols: [v.valueLabel], cells: v.values.map(x => [x]), scale: { step: v.step, max: v.max, min: 0 } }
+  if (v?.kind === 'lineGraph') {
+    const ticks = Array.from({ length: Math.round((v.max - v.min) / v.step) + 1 }, (_, i) => v.min + i * v.step)
+    const texts = [v.title, v.valueLabel, ...v.categories, ...v.series.map(s => s.label)]
+    return {
+      rows: v.categories, cols: v.series.map(s => s.label), cells: v.categories.map((_, r) => v.series.map(s => s.values[r])),
+      scale: { step: v.step, max: v.max, min: v.min }, printed: [...ticks, ...texts.flatMap(numbersInText)],
+    }
+  }
+  if (v?.kind === 'pieChart') {
+    const shown = v.slices.flatMap(s => {
+      if (v.show !== 'fraction') return [s.percent]
+      const [n, d] = percentToFraction(s.percent)
+      return [n, d, n / d]
+    })
+    const texts = [v.title, ...v.slices.map(s => s.label)]
+    return {
+      rows: v.slices.map(s => s.label), cols: ['Percent'], cells: v.slices.map(s => [s.percent]),
+      printed: [...shown, ...(v.total ? [v.total.value] : []), ...texts.flatMap(numbersInText)],
+    }
+  }
   return null
 }
 
@@ -96,11 +161,12 @@ export function readingMisreads(g: DataGrid, r: number, c: number): Misread[] {
   const column = g.cells.map(row => row[c]), row = g.cells[r]
   const out = [...wrongCell(column, r), ...(g.cols.length > 1 ? wrongCell(row, c) : [])]
   if (g.scale) {
-    const { step, max } = g.scale
-    out.push(...gridNeighbours(v, step, max))
-    if (step > 1) out.push(gridlineSlip(v, step))
-    // A bar between gridlines read one gridline off (35 on a scale of 10: 25 or 45).
-    if (v % step !== 0) out.push(...[v - step, v + step].filter(x => x > 0 && x <= max).map(misread))
+    const { step, max, min } = g.scale
+    out.push(...gridNeighbours(v, step, max, min))
+    // Gridlines counted as units: only on an axis from 0 (on a line graph from 40, the count is not the value).
+    if (step > 1 && min === 0) out.push(gridlineSlip(v, step))
+    // A bar or point between gridlines read one gridline off (35 on a scale of 10: 25 or 45).
+    if ((v - min) % step !== 0) out.push(...[v - step, v + step].filter(x => x > 0 && x >= min && x <= max).map(misread))
   }
   out.push(...fartherCells(column, r), ...(g.cols.length > 1 ? fartherCells(row, c) : []))
   return out.filter(w => w.value !== v)
@@ -115,7 +181,8 @@ export function readingMisreads(g: DataGrid, r: number, c: number): Misread[] {
  * the random choice of the bar asked about balances across items.
  */
 function printedOf(g: DataGrid): Set<number> {
-  return new Set(g.scale ? Array.from({ length: g.scale.max / g.scale.step + 1 }, (_, i) => i * g.scale!.step) : g.cells.flat())
+  if (g.printed) return new Set(g.printed)
+  return new Set(g.scale ? Array.from({ length: (g.scale.max - g.scale.min) / g.scale.step + 1 }, (_, i) => g.scale!.min + i * g.scale!.step) : g.cells.flat())
 }
 
 /**
@@ -173,12 +240,17 @@ export function fairDataPick(rng: Rng, key: number, pool: DataWrong[], n: number
   return null
 }
 
+/** The asks answered by a number (the rest are a choice of names or words). */
+export const NUMERIC_ASKS = ['cell', 'difference', 'total', 'amount', 'rise', 'drop']
+
 /** The key of a numeric ask from the values read. */
 export function dataKey(ask: string, values: number[]): number {
   switch (ask) {
     case 'cell': return values[0]
     case 'difference': return values[0] - values[1]
     case 'total': return values[0] + values[1]
+    case 'amount': return sliceAmount(values[0], values[1])
+    case 'rise': case 'drop': return Math.max(...signedChanges(values, ask))
     default: throw new Error(`no number answers "${ask}"`)
   }
 }
@@ -190,7 +262,8 @@ export function dataKey(ask: string, values: number[]): number {
 export function dataWrongs(item: Pick<Item, 'visual' | 'dataOperands'>): DataWrong[] {
   const g = gridOf(item.visual)
   const ops = item.dataOperands
-  if (!g || !ops || !ops.labels || !['cell', 'difference', 'total'].includes(ops.ask)) return []
+  if (!g || !ops || !ops.labels || !NUMERIC_ASKS.includes(ops.ask)) return []
+  if (ops.ask === 'amount' || ops.ask === 'rise' || ops.ask === 'drop') return keep(dataKey(ops.ask, ops.values), ops.ask === 'amount' ? amountWrongs(item, g) : biggestChangeSlips(ops.values, ops.ask, g.scale))
   const at = ops.labels.map(l => findReading(g, l))
   if (at.some(x => x === null)) return []
   const mis = at.map(x => readingMisreads(g, x![0], x![1]).map(w => w.value))
@@ -201,12 +274,35 @@ export function dataWrongs(item: Pick<Item, 'visual' | 'dataOperands'>): DataWro
     : ops.ask === 'difference' ? differenceSlips(a, b, mis[0], mis[1]) : totalSlips(a, b, mis[0], mis[1])
   // The answer counted in gridlines (a difference of 25 on a scale of 5s read as 5).
   if (ops.ask !== 'cell' && g.scale && g.scale.step > 1) raw.push(gridlineSlip(key, g.scale.step))
+  return keep(key, raw)
+}
+
+/** Each value once (its first tag kept), never the key, never below 1 or not whole. */
+function keep(key: number, raw: DataWrong[]): DataWrong[] {
   const out: DataWrong[] = []
   for (const w of raw) {
     if (w.value === key || w.value < 1 || !Number.isInteger(w.value) || out.some(o => o.value === w.value)) continue
     out.push(w)
   }
   return out
+}
+
+/**
+ * A pie slice's amount: the slice's percent read as the amount (percent pies only: a fraction pie prints no percent), then
+ * a neighbouring slice's amount (misread: the wrong slice), the amount ten times too small or too large (placeValue:
+ * 10% of $2,400 found as $24 or $2,400, as the spot-the-mistake items show), then slices farther off (misread).
+ */
+function amountWrongs(item: Pick<Item, 'visual' | 'dataOperands'>, g: DataGrid): DataWrong[] {
+  const [percent, total] = item.dataOperands!.values
+  const r = g.rows.indexOf(item.dataOperands!.labels![0])
+  if (r < 0) return []
+  const percents = g.cells.map(row => row[0])
+  const amounts = (ws: Misread[]): Misread[] => ws.map(w => misread(sliceAmount(w.value, total)))
+  const fraction = item.visual?.kind === 'pieChart' && item.visual.show === 'fraction'
+  const key = sliceAmount(percent, total)
+  return [
+    ...(fraction ? [] : [percentAsAmount(percent)]), ...amounts(wrongCell(percents, r)), ...tenfoldSlips(key), ...amounts(fartherCells(percents, r)),
+  ]
 }
 
 // ---------- item builders ----------
@@ -216,24 +312,29 @@ export type DataBase = Pick<Made, 'skillId' | 'format' | 'prompt' | 'visual'> & 
 /** Display text for a number in a context: "$1,250" for money, else "1,250". */
 export const amountText = (v: number, money: boolean): string => (money ? `$${formatNumber(v)}` : formatNumber(v))
 
+/** How a numeric item writes its choices: money (true), a plain number (false), or a function ("45%"). */
+export type ChoiceText = boolean | ((v: number) => string)
+const textOf = (fmt: ChoiceText): ((v: number) => string) => (typeof fmt === 'function' ? fmt : v => amountText(v, fmt))
+
 /**
  * A numeric data item: typed `typedShare` of the time, otherwise a choice of the key and its tagged wrongs (dataWrongs)
  * drawn by fairDataPick, so that no generic guessing rule, nor a printed-value rule, finds the key more than chance + 6 points;
  * typed when no set is fair. The read-aloud is the prompt only (spec §4: never a value on the picture).
  */
-export function numericDataItem(rng: Rng, base: DataBase, n: ChoiceCount, money: boolean, typedShare: number): Made {
+export function numericDataItem(rng: Rng, base: DataBase, n: ChoiceCount, money: ChoiceText, typedShare: number): Made {
+  const text = textOf(money)
   const key = dataKey(base.dataOperands.ask, base.dataOperands.values)
   const made = { ...base, speak: speakMath(base.prompt) }
   if (rng.next() >= typedShare) {
     const wrongs = dataWrongs(base)
     const g = gridOf(base.visual)!
     // Review Focus #1: a bar read between gridlines always shows a gridline either side among its wrong choices.
-    const required = base.dataOperands.ask === 'cell' && g.scale && key % g.scale.step !== 0 ? gridNeighbours(key, g.scale.step, g.scale.max).map(w => w.value) : []
+    const required = base.dataOperands.ask === 'cell' && g.scale && (key - g.scale.min) % g.scale.step !== 0 ? gridNeighbours(key, g.scale.step, g.scale.max, g.scale.min).map(w => w.value) : []
     const picked = fairDataPick(rng, key, wrongs, n, g, required)
     if (picked) {
       const choices: Choice[] = rng.shuffle([
-        { id: `v${key}`, label: amountText(key, money) },
-        ...picked.map(w => ({ id: `v${w.value}`, label: amountText(w.value, money), error: w.error })),
+        { id: `v${key}`, label: text(key) },
+        ...picked.map(w => ({ id: `v${w.value}`, label: text(w.value), error: w.error })),
       ])
       return { ...made, answer: { kind: 'choice', choiceId: `v${key}` }, choices }
     }
@@ -258,14 +359,14 @@ export function namedChoiceItem(rng: Rng, base: DataBase, n: ChoiceCount): Made 
 }
 
 /** solve() for a numeric data item: the key worked from the picture itself (not from dataOperands' values). */
-export function solveNumeric(item: Item, money: boolean): string {
+export function solveNumeric(item: Item, money: ChoiceText): string {
   const g = gridOf(item.visual)
   const ops = item.dataOperands
   if (!g || !ops?.labels) throw new Error(`${item.id}: no picture to read`)
   const read = ops.labels.map(l => { const at = findReading(g, l); if (!at) throw new Error(`no ${l}`); return g.cells[at[0]][at[1]] })
   const key = dataKey(ops.ask, read)
   if (item.answer.kind !== 'choice') return String(key)
-  const c = item.choices!.find(x => x.label === amountText(key, money))
+  const c = item.choices!.find(x => x.label === textOf(money)(key))
   if (!c) throw new Error(`${item.id}: no choice worth ${key}`)
   return c.id
 }

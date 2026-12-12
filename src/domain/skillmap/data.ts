@@ -9,6 +9,8 @@ const dt = (id: string, name: string, prereqs: string[], formats: Format[]): Ski
 export const DATA_SKILLS: Skill[] = [
   dt('read-table', 'Read a table', ['compare-order', 'add-multidigit'], VWM),
   dt('read-bar-graph', 'Read a bar graph', ['read-table', 'number-line'], VWM),
+  dt('read-line-graph', 'Read a line graph', ['read-bar-graph', 'sub-multidigit'], VWM),
+  dt('read-pie-chart', 'Read a pie chart', ['read-table', 'pct-of-number'], VWM),
 ]
 
 /** The strand's entry skills, read by strands.ts (spec §13.1 item 12). `median` joins in Task D4. */

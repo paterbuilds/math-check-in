@@ -43,8 +43,11 @@ export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels:
   }
 }
 
-/** solve() for spotMade's lines: the first line that is not true, given each label's true reading and the prompt's ask. */
-export function spotSolve(item: Item, truth: (label: string) => number): string {
+/**
+ * solve() for spotMade's lines: the first line that is not true, given each label's true reading and the ask: a difference
+ * when `difference` says so, else when the prompt asks "how many (or much) more".
+ */
+export function spotSolve(item: Item, truth: (label: string) => number, difference = /how (many|much) more/.test(item.prompt)): string {
   if (item.visual?.kind !== 'worked') throw new Error('no worked lines')
   const [l1, l2, l3] = item.visual.lines
   const read = (line: string): [string, number] => { const m = /^\d\. (.+): (\$?[\d,]+)$/.exec(line)!; return [m[1], cellValue(m[2])] }
@@ -53,7 +56,6 @@ export function spotSolve(item: Item, truth: (label: string) => number): string 
   if (a !== ta) return 'line1'
   if (b !== tb) return 'line2'
   const m = /^3\. (\$?[\d,]+) ([+−]) (\$?[\d,]+) = (\$?[\d,]+)$/.exec(l3)!
-  const difference = /how (many|much) more/.test(item.prompt)
   const ok = cellValue(m[1]) === ta && cellValue(m[3]) === tb && m[2] === (difference ? '−' : '+') && cellValue(m[4]) === (difference ? ta - tb : ta + tb)
   if (!ok) return 'line3'
   throw new Error('no mistake found')
