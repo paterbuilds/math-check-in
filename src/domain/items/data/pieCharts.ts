@@ -103,7 +103,9 @@ function amountItem(rng: Rng, format: 'visual' | 'word', n: 2 | 3 | 4): Made {
     skillId: SKILL, format, prompt: promptOf(ctx, format, ctx.amount(s.label)), visual: pie,
     dataOperands: { ask: 'amount', values: [s.percent, pie.total!.value], labels: [s.label] },
   }
-  return numericDataItem(rng, base, n, ctx.unit === '$', 0.4)
+  // At most 3 choices: once ten-times-too-large is dropped when it tops the pie (Ruling D13), a fair set of 4 exists for
+  // about 1 amount item in 100 (measured), too few for the battery to judge apart from noise.
+  return numericDataItem(rng, base, Math.min(n, 3) as 2 | 3, ctx.unit === '$', 0.4)
 }
 
 /** "Which part is the largest": a choice of slice labels (the tallest picture rule is the skill: Ruling D9, by ask). */
@@ -158,10 +160,11 @@ const pieWord: ItemTemplate = {
 
 // ---------- spot the mistake: a slice's amount by way of 10% ----------
 
-const SPOT_CONTEXTS: { whole: string; slices: string[] }[] = [
-  { whole: 'monthly budget', slices: ['rent', 'food', 'gas', 'savings'] },
-  { whole: 'paycheck', slices: ['rent', 'groceries', 'bills', 'savings'] },
-  { whole: 'yearly utility bill', slices: ['heating', 'water', 'electricity', 'internet'] },
+/** Each slice with the percents that suit its name (rent can be half a budget, gas cannot). */
+const SPOT_CONTEXTS: { whole: string; slices: Record<string, number[]> }[] = [
+  { whole: 'monthly budget', slices: { rent: [30, 40, 50], food: [20, 30], gas: [20], savings: [20, 30] } },
+  { whole: 'paycheck', slices: { rent: [30, 40, 50], groceries: [20, 30], bills: [20, 30], savings: [20] } },
+  { whole: 'yearly utility bill', slices: { heating: [30, 40, 50], electricity: [20, 30, 40], water: [20], internet: [20] } },
 ]
 const PEOPLE = ['Kim', 'Raj', 'Dana', 'Luis', 'Keisha', 'Tom']
 const SPOT_TOTALS = [1200, 1500, 1800, 2000, 2400, 3000]
@@ -179,11 +182,13 @@ const pieSpot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
     const ctx = rng.pick(SPOT_CONTEXTS)
-    const [a, b] = rng.shuffle(ctx.slices).slice(0, 2)
+    // Two slices with different percents adding to at most 90%, so the pie has room for the rest.
+    let a: string, b: string, p: number, q: number
+    do {
+      [a, b] = rng.shuffle(Object.keys(ctx.slices)).slice(0, 2)
+      p = rng.pick(ctx.slices[a]); q = rng.pick(ctx.slices[b])
+    } while (p === q || p + q > 90)
     const total = rng.pick(SPOT_TOTALS)
-    const p = 10 * rng.int(2, 6)
-    let q = 10 * rng.int(2, 6)
-    while (q === p) q = 10 * rng.int(2, 6)
     const who = rng.pick(PEOPLE)
     const bad = rng.int(1, 3)
     const pRead = bad === 1 ? q : p

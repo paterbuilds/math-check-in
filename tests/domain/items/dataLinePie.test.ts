@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import { isCorrect } from '../../../src/domain/answers'
 import { classifyError } from '../../../src/domain/errors/classify'
 import { classifyData } from '../../../src/domain/errors/data'
 import { registerAllTemplates } from '../../../src/domain/items'
@@ -286,7 +285,12 @@ describe('classifyData on line and pie items (spec §10)', () => {
     expect(classifyData(amt, '480')).toBe('misread')
     expect(classifyData(amt, '1,200')).toBe('misread')
     expect(classifyData(amt, '72')).toBe('placeValue')
-    expect(classifyData(amt, '7,200')).toBe('placeValue')
+    // Ten times too large is more than the $2,400 pie: not offered, not recognised (Ruling D13).
+    expect(classifyData(amt, '7,200')).toBeNull()
+    const small: VisualSpec = { kind: 'pieChart', title: 'Monthly budget', slices: [{ label: 'Phone', percent: 5 }, { label: 'Rent', percent: 55 }, { label: 'Food', percent: 40 }], total: { value: 2000, unit: '$' } }
+    const phone = { ...it(small, 'amount', [5, 2000], ['Phone'], 100), skillId: 'read-pie-chart' }
+    expect(classifyData(phone, '1,000')).toBe('placeValue')
+    expect(classifyData(phone, '10')).toBe('placeValue')
     expect(classifyData(amt, '720')).toBeNull()
   })
   test('every tagged numeric distractor on a line or pie item, typed, classifies to its own tag', () => {
@@ -306,11 +310,26 @@ describe('classifyData on line and pie items (spec §10)', () => {
   })
 })
 
-describe('line and pie answers stay correct when solved independently', () => {
-  test('solve() agrees with the marked answer on every template (covered for every format by data.test.ts); a typed key is accepted', () => {
-    for (const item of [...lineItems(), ...pieItems()]) {
-      if (item.answer.kind !== 'number') continue
-      expect(isCorrect(item, String(item.answer.value)), item.prompt).toBe(true)
+describe('pie choices and spot-the-mistake pies are possible pies', () => {
+  test('no pie-amount choice is more than the whole pie (Ruling D13)', () => {
+    let n = 0
+    for (const item of pieItems().filter(i => i.choices && i.dataOperands!.ask === 'amount')) {
+      const total = (item.visual as Pie).total!.value
+      for (const c of item.choices!) expect(labelValue(c.label)!, `${item.prompt} ${c.label}`).toBeLessThanOrEqual(total)
+      expect(item.choices!.length, item.prompt).toBeLessThanOrEqual(3)
+      n++
+    }
+    expect(n).toBeGreaterThan(150)
+  })
+  test('spot-the-mistake: the two stated percents differ and add to at most 90%', () => {
+    const t = templatesFor('read-pie-chart').find(x => x.format === 'spotMistake')!
+    for (let seed = 1; seed <= 2000; seed++) {
+      const item = build(t, seed, 4)
+      const m = /shows (\d+)% for [a-z]+ and (\d+)% for [a-z]+\./.exec(item.prompt)
+      expect(m, item.prompt).not.toBeNull()
+      const [p, q] = [Number(m![1]), Number(m![2])]
+      expect(p, item.prompt).not.toBe(q)
+      expect(p + q, item.prompt).toBeLessThanOrEqual(90)
     }
   })
 })

@@ -290,7 +290,8 @@ function keep(key: number, raw: DataWrong[]): DataWrong[] {
 /**
  * A pie slice's amount: the slice's percent read as the amount (percent pies only: a fraction pie prints no percent), then
  * a neighbouring slice's amount (misread: the wrong slice), the amount ten times too small or too large (placeValue:
- * 10% of $2,400 found as $24 or $2,400, as the spot-the-mistake items show), then slices farther off (misread).
+ * 10% of $2,400 found as $24 or $2,400, as the spot-the-mistake items show; ten times too large only when it is not more
+ * than the whole pie, which a student would rule out unread: Ruling D13), then slices farther off (misread).
  */
 function amountWrongs(item: Pick<Item, 'visual' | 'dataOperands'>, g: DataGrid): DataWrong[] {
   const [percent, total] = item.dataOperands!.values
@@ -301,7 +302,7 @@ function amountWrongs(item: Pick<Item, 'visual' | 'dataOperands'>, g: DataGrid):
   const fraction = item.visual?.kind === 'pieChart' && item.visual.show === 'fraction'
   const key = sliceAmount(percent, total)
   return [
-    ...(fraction ? [] : [percentAsAmount(percent)]), ...amounts(wrongCell(percents, r)), ...tenfoldSlips(key), ...amounts(fartherCells(percents, r)),
+    ...(fraction ? [] : [percentAsAmount(percent)]), ...amounts(wrongCell(percents, r)), ...tenfoldSlips(key).filter(w => w.value <= total), ...amounts(fartherCells(percents, r)),
   ]
 }
 
