@@ -3,7 +3,7 @@ import type { Item } from '../../types'
 import { factSlip, noCarry } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, METERS, YARDS, geoAnswer, geoMade, numIn, shapeVisual, sideLabel } from './geoCommon'
+import { FEET, INCHES, METERS, YARDS, geoAnswer, geoMade, numIn, shapeVisual, sideLabel, wholeNums, wholeSlip } from './geoCommon'
 import type { Unit } from './geoCommon'
 import { PARALLELOGRAM_SHIFT, TRIANGLE_APEX } from './scale'
 
@@ -28,8 +28,6 @@ const labelNum = (item: Item, key: string): number => {
   if (v?.kind !== 'shape2d') throw new Error(`${item.templateId}: no shape`)
   return parseInt((v.labels as Record<string, string>)[key], 10)
 }
-/** Every whole number in a text, in order. */
-const nums = (text: string): number[] => (text.match(/\d[\d,]*/g) ?? []).map(s => Number(s.replace(/,/g, '')))
 
 type Span = [number, number]
 
@@ -130,7 +128,7 @@ const perFence = tpl(PER, 'word', 'fence', (rng, { choices }) => {
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${l} ${u.many} long and ${w} ${u.many} wide. How many ${u.many} of fencing go all the way around it?` },
     { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
 }, item => {
-  const [a, b] = nums(item.prompt)
+  const [a, b] = wholeNums(item.prompt)
   return geoAnswer(item, /on each side/.test(item.prompt) ? 4 * a : 2 * (a + b))
 })
 
@@ -146,7 +144,7 @@ const perBaseboard = tpl(PER, 'word', 'baseboard', (rng, { choices }) => {
     prompt: `A ${room} is ${l} feet long and ${w} feet wide. Baseboard goes along every wall except a doorway ${door} feet wide. How many feet of baseboard are needed?`,
   }, { figure: 'rectangle', ask: 'perimeter', dims: { l, w, door } })
 }, item => {
-  const [l, w, door] = nums(item.prompt)
+  const [l, w, door] = wholeNums(item.prompt)
   return geoAnswer(item, 2 * (l + w) - door)
 })
 
@@ -163,7 +161,7 @@ const perTrim = tpl(PER, 'word', 'trim', (rng, { choices }) => {
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${w} inches wide and ${l} inches tall. How many inches of trim go around it?` },
     { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
 }, item => {
-  const ns = nums(item.prompt)
+  const ns = wholeNums(item.prompt)
   return geoAnswer(item, /triangle/.test(item.prompt) ? ns[0] + ns[1] + ns[2] : 2 * (ns[0] + ns[1]))
 })
 
@@ -178,12 +176,9 @@ const perMissing = tpl(PER, 'word', 'missingSide', (rng, { choices }) => {
     prompt: `${name} put ${P} feet of fencing all the way around a rectangular ${thing}. It is ${l} feet long. How many feet wide is it?`,
   }, { figure: 'rectangle', ask: 'missingSide', dims: { P, l } }, { typedOnly: true })
 }, item => {
-  const [P, l] = nums(item.prompt)
+  const [P, l] = wholeNums(item.prompt)
   return geoAnswer(item, P / 2 - l)
 })
-
-/** One of the candidates that is a whole number above 0 and not `not`. */
-const slip = (rng: Rng, cands: number[], not: number): number => rng.pick(cands.filter(v => v > 0 && v !== not && Number.isInteger(v)))
 
 /**
  * The first line whose numbers are not the right ones: `expected` is every line's numbers (labels included) worked out
@@ -191,7 +186,7 @@ const slip = (rng: Rng, cands: number[], not: number): number => rng.pick(cands.
  */
 function firstWrongLine(item: Item, expected: number[][]): string {
   const lines = (item.visual as { lines: string[] }).lines
-  const i = lines.findIndex((l, k) => nums(l.replace(/^\d+\. /, '')).join(',') !== expected[k].join(','))
+  const i = lines.findIndex((l, k) => wholeNums(l.replace(/^\d+\. /, '')).join(',') !== expected[k].join(','))
   if (i < 0) throw new Error(`${item.templateId}: no mistake`)
   return `line${i + 1}`
 }
@@ -216,16 +211,16 @@ const perSpot: ItemTemplate = {
     const { l, w } = rectSides(rng, ctx.l, ctx.w, 999)
     const bad = rng.int(1, 3)
     const sum = l + w
-    const s1 = bad === 1 ? slip(rng, [sum + 10, sum - 10, noCarry(l, w, '+')], sum) : sum
-    const s2 = bad === 2 ? slip(rng, [2 * s1 + 10, 2 * s1 - 10, s1 + 2], 2 * s1) : 2 * s1
-    const s3 = bad === 3 ? slip(rng, [s1, l * w], s2) : s2
+    const s1 = bad === 1 ? wholeSlip(rng, [sum + 10, sum - 10, noCarry(l, w, '+')], sum) : sum
+    const s2 = bad === 2 ? wholeSlip(rng, [2 * s1 + 10, 2 * s1 - 10, s1 + 2], 2 * s1) : 2 * s1
+    const s3 = bad === 3 ? wholeSlip(rng, [s1, l * w], s2) : s2
     const [a, b] = ctx.job === 'trim' ? [w, l] : [l, w]
     const lines = [`1. Add two sides that meet: ${a} + ${b} = ${s1}`, `2. Double it to go all the way around: ${s1} × 2 = ${s2}`, `3. ${ctx.total}: ${s3} ${u.many}`]
     const prompt = `${rng.pick(NAMES)} worked out the ${ctx.job} to go around ${ctx.around(l, w, u)}. Which line has the mistake?`
     return workedMade(PER, prompt, lines, bad)
   },
   solve: item => {
-    const [a, b] = nums(item.prompt)
+    const [a, b] = wholeNums(item.prompt)
     return firstWrongLine(item, [[a, b, a + b], [a + b, 2, 2 * (a + b)], [2 * (a + b)]])
   },
 }
@@ -279,7 +274,7 @@ const rectSymbolic: ItemTemplate = {
       { figure: 'rectangle', ask: 'area', dims: { l, w } })
   },
   solve: item => {
-    const ns = nums(item.prompt)
+    const ns = wholeNums(item.prompt)
     return geoAnswer(item, /^A square/.test(item.prompt) ? ns[0] * ns[0] : ns[0] * ns[1])
   },
 }
@@ -295,7 +290,7 @@ const rectFloor = tpl(RECT, 'word', 'floor', (rng, { choices }) => {
     : `A wall in a ${rng.pick(ROOMS)} is ${l} feet wide and ${w} feet tall. How many square feet of wall need paint?`
   return geoMade(rng, choices, { skillId: RECT, format: 'word', prompt }, { figure: 'rectangle', ask: 'area', dims: { l, w } })
 }, item => {
-  const [l, w] = nums(item.prompt)
+  const [l, w] = wholeNums(item.prompt)
   return geoAnswer(item, l * w)
 })
 
@@ -315,7 +310,7 @@ const rectYard = tpl(RECT, 'word', 'yard', (rng, { choices }) => {
   return geoMade(rng, choices, { skillId: RECT, format: 'word', prompt: `A rectangular ${place} is ${l} ${u.many} long and ${w} ${u.many} wide. How many square ${u.many} of ${cover} will cover it?` },
     { figure: 'rectangle', ask: 'area', dims: { l, w } })
 }, item => {
-  const [l, w] = nums(item.prompt)
+  const [l, w] = wholeNums(item.prompt)
   return geoAnswer(item, l * w)
 })
 
@@ -382,7 +377,7 @@ const triSail = tpl(TRI, 'word', 'sail', (rng, { choices }) => {
   return geoMade(rng, choices, { skillId: TRI, format: 'word', prompt: `A triangular ${thing} has a base of ${b} feet and a height of ${h} feet. How many square feet does it cover?` },
     { figure: 'triangle', ask: 'area', dims: { b, h } })
 }, item => {
-  const [b, h] = nums(item.prompt)
+  const [b, h] = wholeNums(item.prompt)
   return geoAnswer(item, (b * h) / 2)
 })
 
@@ -400,7 +395,7 @@ const triGable = tpl(TRI, 'word', 'gable', (rng, { choices }) => {
     }, { figure: 'triangle', ask: 'area', dims: { b, h, slant: s, equal: 1 } })
   }
 }, item => {
-  const [b, h] = nums(item.prompt)
+  const [b, h] = wholeNums(item.prompt)
   return geoAnswer(item, (b * h) / 2)
 })
 
@@ -412,7 +407,7 @@ const triParking = tpl(TRI, 'word', 'parking', (rng, { choices }) => {
     prompt: `An angled parking space is a parallelogram. It is ${b} feet along the curb and ${h} feet from the curb to the back line. Its slanted sides are ${s} feet long. How many square feet is the space?`,
   }, { figure: 'parallelogram', ask: 'area', dims: { b, h, slant: s } })
 }, item => {
-  const [b, h] = nums(item.prompt)
+  const [b, h] = wholeNums(item.prompt)
   return geoAnswer(item, b * h)
 })
 
@@ -432,8 +427,8 @@ const triSpot: ItemTemplate = {
       const s = Math.round(Math.hypot(0.6 * b, h))
       if (s - h < 2 || s === b) continue
       const bad = rng.int(1, 3)
-      const p = bad === 1 ? slip(rng, [b * s, factSlip(b, h, '×')], b * h) : b * h
-      const q = bad === 2 ? slip(rng, [p / 2 + 10, p / 2 - 10], p / 2) : p / 2
+      const p = bad === 1 ? wholeSlip(rng, [b * s, factSlip(b, h, '×')], b * h) : b * h
+      const q = bad === 2 ? wholeSlip(rng, [p / 2 + 10, p / 2 - 10], p / 2) : p / 2
       const area = bad === 3 ? p : q
       const [x, y] = bad === 1 && p === b * s ? [b, s] : [b, h]
       const lines = [`1. Base times height: ${x} × ${y} = ${p}`, `2. Divide by 2: ${p} ÷ 2 = ${q}`, `3. Area: ${area} square ${u.many}`]
@@ -442,7 +437,7 @@ const triSpot: ItemTemplate = {
     }
   },
   solve: item => {
-    const [b, h] = nums(item.prompt)
+    const [b, h] = wholeNums(item.prompt)
     return firstWrongLine(item, [[b, h, b * h], [2, b * h, 2, (b * h) / 2], [(b * h) / 2]])
   },
 }

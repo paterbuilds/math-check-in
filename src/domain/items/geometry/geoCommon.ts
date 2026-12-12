@@ -1,12 +1,13 @@
 import type { Rng } from '../../rng'
 import type { Dec, GeometryVisual, Item, Shape2d, Shape2dLabel } from '../../types'
-import { decAdd, decMul, decNorm, decSub, decText } from '../../decimals'
+import { decAdd, decEq, decMul, decNorm, decSub, decText } from '../../decimals'
 import { choiceIdFor, factSlip, noCarry, shiftedPartial } from '../distractors'
 import type { Wrong } from '../distractors'
 import { speakPrompt } from '../exponentCommon'
 import { honestChoices } from '../exponents'
 import type { ChoiceCount } from '../generator'
 import type { Made } from '../wholeOpsCommon'
+import { piKeys, piMultipleRounded } from './round'
 import { drawnToScale } from './scale'
 
 /**
@@ -30,6 +31,9 @@ import { drawnToScale } from './scale'
  * - rectTris {w, h, t}: area of a rectangle w × h with a right triangle t along the bottom and h tall at each end;
  * - twoRects {l, w, l2, w2}: area of two rectangles together (an L-shaped room in words);
  * - box {l, w, h}: volume; cubes {cols, rows, layers}: volume (counting unit cubes).
+ * Task G6 (calculator on; every answer rounded, spec §8.4, Rulings G5 and G7):
+ * - circle {r} or {d} (the measure the item shows or names), roundPlaces 0 or 1, and part 2 or 4 for a half or a quarter
+ *   circle (area only): circumference (2 × π × r = π × d) or area (π × r², ÷ part). See circleKeys and circleWrongs.
  */
 export type GeoOperands = NonNullable<Item['geoOperands']>
 type Dims = Record<string, number>
@@ -120,9 +124,128 @@ function compositeKey(op: GeoOperands): number | null {
   return null
 }
 
+// ---------- circles (Task G6: calculator on, every answer rounded) ----------
+
+const ONE: Dec = { units: 1, places: 0 }
+const TWO: Dec = { units: 2, places: 0 }
+/** A half or a quarter circle's share of the whole. */
+const PART: Record<number, Dec> = { 1: ONE, 2: HALF, 4: { units: 25, places: 2 } }
+const roundPlacesOf = (d: Dims): 0 | 1 | 2 | null => (d.roundPlaces === 0 || d.roundPlaces === 1 || d.roundPlaces === 2 ? d.roundPlaces : null)
+
+/** A circle's radius, exactly: r, or half of d (a one-place diameter halves to two places). */
+function radiusOf(d: Dims): Dec | null {
+  if (d.r !== undefined) return toDec(d.r)
+  return d.d !== undefined ? decMul(toDec(d.d), HALF) : null
+}
+
+/** c, where the asked measure of a circle of radius R is c × π: 2R for the circumference (whole circles only), R² × share for the area. */
+function circleMultiple(ask: string, R: Dec, share: Dec): Dec | null {
+  if (ask === 'circumference') return decEq(share, ONE) ? decMul(TWO, R) : null
+  return ask === 'area' ? decMul(decMul(R, R), share) : null
+}
+
+/** A circle item's parts, or null when its dims are not a circle's (no r or d, no rounding place, an unknown part). */
+function circleParts(op: GeoOperands): { R: Dec; share: Dec; places: 0 | 1 | 2; c: Dec } | null {
+  if (op.figure !== 'circle') return null
+  const R = radiusOf(op.dims), places = roundPlacesOf(op.dims), share = PART[op.dims.part ?? 1]
+  if (R === null || places === null || share === undefined) return null
+  const c = circleMultiple(op.ask, R, share)
+  return c === null ? null : { R, share, places, c }
+}
+
+/**
+ * A circle item's rounded keys (spec §8.4, Ruling G7): `key` with the π key, `alsoAccept` with π = 3.14 when the two
+ * roundings differ. null for anything that is not a rounded circle item.
+ */
+export function circleKeys(op: GeoOperands): { key: Dec; alsoAccept?: Dec } | null {
+  const p = circleParts(op)
+  return p && piKeys(pi => decMul(pi, p.c), p.places)
+}
+
+/** A wrong answer c × π^k (k = 0: no π; 1: a multiple of π; 2: of π²): the arithmetic of another formula, before rounding. */
+interface PiWrong { c: Dec; k: 0 | 1 | 2; error: Wrong['error'] }
+
+/** The two radius and diameter swaps as multiples of π, the one the shown measure invites first. */
+function swapMultiples(op: GeoOperands, p: { R: Dec; share: Dec }): PiWrong[] {
+  // The diameter used as the radius (a radius of 2R), and the radius used as the diameter (a radius of R ÷ 2).
+  const radii = op.dims.d !== undefined ? [decMul(TWO, p.R), decMul(HALF, p.R)] : [decMul(HALF, p.R), decMul(TWO, p.R)]
+  return radii.map(r => ({ c: circleMultiple(op.ask, r, p.share)!, k: 1 as const, error: 'formula' as const }))
+}
+
+/**
+ * The diameter used as the radius, and the radius as the diameter (formula, spec §10): the asked measure worked with a
+ * radius of 2r and of r ÷ 2, rounded as the item asks with the π key, the shown measure's swap first. Empty for an item
+ * that is not a rounded circle item.
+ */
+export function radiusDiameterSwap(op: GeoOperands): Wrong[] {
+  const p = circleParts(op)
+  if (!p) return []
+  return swapMultiples(op, p).map(w => ({ value: fromDec(piMultipleRounded(w.c, w.k, p.places).pi), error: w.error }))
+}
+
+/**
+ * A circle's tagged wrongs (spec §10; Ruling G18), most diagnostic first, as multiples of π:
+ * - a half or quarter circle given as the whole one, or a quarter as a half (formula, as the ½ dropped in a triangle);
+ * - radiusDiameterSwap (formula);
+ * - area: r × 2 for r² (concept), which for a whole circle is also the circumference given for the area and keeps
+ *   concept (Ruling G18); on a part circle the whole circle's circumference (formula); π squared along with r, (π × r)²
+ *   (concept: the multiplication done before the power, as Stage 4's exp-evaluate); 2 × π × r², the circumference's 2
+ *   kept (formula);
+ * - circumference: the area given for it, π × r² (formula); the diameter given for it, π left out (formula: another
+ *   measure); 2 × π × r² (formula).
+ */
+function circleMultiples(op: GeoOperands, p: { R: Dec; share: Dec }): PiWrong[] {
+  const { R, share } = p
+  const sq = decMul(R, R)
+  const list: PiWrong[] = []
+  if (op.ask === 'area') {
+    if (!decEq(share, ONE)) list.push({ c: sq, k: 1, error: 'formula' })
+    if (decEq(share, PART[4])) list.push({ c: decMul(sq, HALF), k: 1, error: 'formula' })
+    list.push(...swapMultiples(op, p))
+    list.push({ c: decMul(decMul(TWO, R), share), k: 1, error: 'concept' }, { c: decMul(TWO, R), k: 1, error: 'formula' },
+      { c: decMul(sq, share), k: 2, error: 'concept' }, { c: decMul(decMul(TWO, sq), share), k: 1, error: 'formula' })
+  } else {
+    list.push(...swapMultiples(op, p), { c: sq, k: 1, error: 'formula' }, { c: decMul(TWO, R), k: 0, error: 'formula' }, { c: decMul(TWO, sq), k: 1, error: 'formula' })
+  }
+  return list
+}
+
+/**
+ * A circle item's tagged wrongs, each rounded as the item asks: `pi` with the π key (the wrong choices), `p314` with
+ * π = 3.14 (a typed wrong worked with 3.14 gets the same tag). A value that rounds to 0, to the key or to the 3.14 key is
+ * left out, so a wrong choice is never graded right.
+ */
+function circleWrongs(op: GeoOperands): { pi: Wrong[]; p314: Wrong[] } {
+  const p = circleParts(op)
+  const keys = circleKeys(op)
+  if (!p || !keys) return { pi: [], p314: [] }
+  const right = (v: Dec): boolean => v.units <= 0 || decEq(v, keys.key) || (keys.alsoAccept !== undefined && decEq(v, keys.alsoAccept))
+  const pi: Wrong[] = [], p314: Wrong[] = []
+  for (const w of circleMultiples(op, p)) {
+    const r = piMultipleRounded(w.c, w.k, p.places)
+    if (!right(r.pi)) pi.push({ value: fromDec(r.pi), error: w.error })
+    if (!right(r.p314)) p314.push({ value: fromDec(r.p314), error: w.error })
+  }
+  return { pi, p314 }
+}
+
+/**
+ * Every tagged wrong a typed answer is matched against (errors/geometry.ts): geoWrongs, and for a circle the same wrongs
+ * worked with π = 3.14 after them (a value listed twice keeps its first tag).
+ */
+export function geoTypedWrongs(op: GeoOperands, pictured: boolean): Wrong[] {
+  const out = geoWrongs(op, pictured)
+  if (op.figure === 'circle') for (const w of circleWrongs(op).p314) if (!out.some(o => o.value === w.value)) out.push(w)
+  return out
+}
+
 /** The answer to a geometry item's question, or null for a figure and question this file does not know. */
 export function geoKey(op: GeoOperands): number | null {
   const d = op.dims
+  if (op.figure === 'circle') {
+    const k = circleKeys(op)
+    return k && fromDec(k.key)
+  }
   if (COMPOSITE.has(op.figure)) return compositeKey(op)
   if (op.ask === 'missingSide') return d.P / 2 - d.l
   if (op.ask === 'perimeter') {
@@ -213,6 +336,8 @@ export function geoWrongs(op: GeoOperands, pictured: boolean): Wrong[] {
   const list: (Wrong | null)[] = []
   if (COMPOSITE.has(f)) {
     list.push(...compositeWrongs(op, pictured))
+  } else if (f === 'circle') {
+    list.push(...circleWrongs(op).pi)
   } else if (op.ask === 'missingSide') {
     // Rectangle of perimeter P and length l: the width is P ÷ 2 − l.
     list.push(wrong(d.P - d.l, 'concept'), wrong(d.P - 2 * d.l, 'concept'), wrong(d.P / 2, 'lostTrack'), wrong(d.P / d.l, 'formula'))
@@ -261,6 +386,7 @@ export const FEET: Unit = { one: 'foot', many: 'feet', sym: 'ft' }
 export const INCHES: Unit = { one: 'inch', many: 'inches', sym: 'in' }
 export const YARDS: Unit = { one: 'yard', many: 'yards', sym: 'yd' }
 export const METERS: Unit = { one: 'meter', many: 'meters', sym: 'm' }
+export const CENTIMETERS: Unit = { one: 'centimeter', many: 'centimeters', sym: 'cm' }
 
 /** A side label on a picture: "12 ft". */
 export const sideLabel = (n: number, u: Unit): string => `${n} ${u.sym}`
@@ -300,7 +426,11 @@ export function geoMade(rng: Rng, n: ChoiceCount, base: Base, op: GeoOperands, o
   if (key === null) throw new Error(`geoMade: no key for ${op.figure} ${op.ask}`)
   const k = toDec(key)
   if (kind === 'number' && k.places > 0) throw new Error(`geoMade: ${key} on the whole-number pad`)
-  const answer: Item['answer'] = kind === 'number' ? { kind, value: key } : { kind, units: k.units, places: k.places }
+  // A rounded item (Ruling G5) types on the decimal pad, with the π = 3.14 rounding also accepted when it differs (G7).
+  const rounded = circleKeys(op)
+  if (op.dims.roundPlaces !== undefined && (rounded === null || kind !== 'decimal')) throw new Error(`geoMade: ${op.figure} rounded needs a rounded key on the decimal pad`)
+  const answer: Item['answer'] = kind === 'number' ? { kind, value: key }
+    : { kind, units: k.units, places: k.places, ...(rounded?.alsoAccept ? { alsoAccept: [rounded.alsoAccept] } : {}) }
   const made: Made = { speak: speakPrompt(base.prompt), ...base, geoOperands: op, answer }
   if (typedOnly || rng.next() < 0.5) return made
   const choices = honestChoices(rng, key, geoWrongs(op, base.visual !== undefined), n)
@@ -314,6 +444,22 @@ export function geoAnswer(item: Item, v: number): string {
   if (!c) throw new Error(`no choice worth ${v} in ${item.templateId}`)
   return c.id
 }
+
+// ---------- prompt and worked-line helpers (shared by the templates) ----------
+
+/** A whole length from lo to hi, or (with chance p) that length plus a tenth, mostly a half: 12, 12.5, 12.4 (calculator on). */
+export function len(rng: Rng, lo: number, hi: number, p: number): number {
+  const whole = rng.int(lo, hi)
+  return rng.next() < p ? Number(`${whole}.${rng.pick([5, 5, 5, 2, 4, 6, 8])}`) : whole
+}
+/** Every number in a text, decimals and thousands commas allowed ("12.5 by 3.14" -> 12.5, 3.14), in order (calculator-on templates). */
+export const decimalNums = (text: string): number[] => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(s => Number(s.replace(/,/g, '')))
+/** Every whole number in a text ("12.5" reads as 12 and 5), in order: calculator-off templates, whose numbers are all whole. */
+export const wholeNums = (text: string): number[] => (text.match(/\d[\d,]*/g) ?? []).map(s => Number(s.replace(/,/g, '')))
+/** A worked line's slip: one of the candidates that is above 0 and not `not` (nulls skipped; places allowed). */
+export const slip = (rng: Rng, cands: (number | null)[], not: number): number => rng.pick(cands.filter((v): v is number => v !== null && v > 0 && v !== not))
+/** A calculator-off worked line's slip: one of the candidates that is a whole number above 0 and not `not`. */
+export const wholeSlip = (rng: Rng, cands: number[], not: number): number => rng.pick(cands.filter(v => v > 0 && v !== not && Number.isInteger(v)))
 
 /** The number after a phrase in a prompt: numAfter("is 24 feet", /is (\d+) feet/). */
 export function numIn(text: string, re: RegExp): number {

@@ -3,7 +3,7 @@ import type { GeometryVisual, Item } from '../../types'
 import { formatNumber } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, METERS, exact, geoAnswer, geoMade, shapeVisual, sideLabel } from './geoCommon'
+import { FEET, METERS, decimalNums, exact, geoAnswer, geoMade, len, shapeVisual, sideLabel, slip } from './geoCommon'
 import type { GeoOperands } from './geoCommon'
 import { LSHAPE_ASPECT, RANGE, drawnToScale } from './scale'
 
@@ -26,13 +26,6 @@ type Span = [number, number]
 const tpl = (format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
   ({ id: `${SKILL}.${format === 'word' ? 'story' : format}.${name}`, skillId: SKILL, format, make, solve })
 
-/** A whole length from lo to hi, or (with chance p) that length plus a tenth, mostly a half: 12, 12.5, 12.4. */
-export function len(rng: Rng, lo: number, hi: number, p: number): number {
-  const whole = rng.int(lo, hi)
-  return rng.next() < p ? Number(`${whole}.${rng.pick([5, 5, 5, 2, 4, 6, 8])}`) : whole
-}
-/** Every number in a text (decimals and thousands commas allowed), in order. */
-export const nums = (text: string): number[] => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(s => Number(s.replace(/,/g, '')))
 /** A picture label's number ("12.5 ft" -> 12.5), or null when the side is not labelled. */
 function labelOf(item: Item, key: string): number | null {
   const v = item.visual
@@ -157,7 +150,7 @@ const storyYard = tpl('word', 'yard', (rng, { choices }) => {
     }, { figure: 'yard', ask: 'area', dims: { l, w, a, b } }, 3)
   }
 }, item => {
-  const [l, w, a, b] = nums(item.prompt)
+  const [l, w, a, b] = decimalNums(item.prompt)
   return geoAnswer(item, sub(mul(l, w), mul(a, b))!)
 })
 
@@ -172,7 +165,7 @@ const storyGable = tpl('word', 'gable', (rng, { choices }) => {
     }, { figure: 'house', ask: 'area', dims: { w, h, r } })
   }
 }, item => {
-  const [w, h, r] = nums(item.prompt)
+  const [w, h, r] = decimalNums(item.prompt)
   return geoAnswer(item, add(mul(w, h), half(mul(w, r))))
 })
 
@@ -195,7 +188,7 @@ const storyEnds = tpl('word', 'ends', (rng, { choices }) => {
     }, { figure: 'rectTris', ask: 'area', dims: { w, h, t } })
   }
 }, item => {
-  const [w, h, t] = nums(item.prompt)
+  const [w, h, t] = decimalNums(item.prompt)
   return geoAnswer(item, add(mul(w, h), mul(t, h)))
 })
 
@@ -213,16 +206,14 @@ const storyRooms = tpl('word', 'rooms', (rng, { choices }) => {
     }, { figure: 'twoRects', ask: 'area', dims: { l, w, l2, w2 } })
   }
 }, item => {
-  const [l, w, l2, w2] = nums(item.prompt)
+  const [l, w, l2, w2] = decimalNums(item.prompt)
   return geoAnswer(item, add(mul(l, w), mul(l2, w2)))
 })
 
 // ---------- spot the mistake ----------
 
 /** Every line's numbers (after its "1. "), as a list per line. */
-const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => nums(l.replace(/^\d+\. /, '')))
-/** One of the candidates that is above 0 and not `not`. */
-const slip = (rng: Rng, cands: (number | null)[], not: number): number => rng.pick(cands.filter((v): v is number => v !== null && v > 0 && v !== not))
+const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => decimalNums(l.replace(/^\d+\. /, '')))
 const fmt = formatNumber
 
 /**
@@ -268,10 +259,10 @@ const spot: ItemTemplate = {
     const got = lineNums(item)
     let expected: number[][]
     if (/patio/.test(item.prompt)) {
-      const [l, w, a, b] = nums(item.prompt)
+      const [l, w, a, b] = decimalNums(item.prompt)
       expected = [[l, w, mul(l, w)], [a, b, mul(a, b)], [mul(l, w), mul(a, b), sub(mul(l, w), mul(a, b))!]]
     } else {
-      const [w, h, r] = nums(item.prompt)
+      const [w, h, r] = decimalNums(item.prompt)
       const W = mul(w, h), R = half(mul(w, r))
       expected = [[w, h, W], [w, r, 2, R], [W, R, add(W, R)]]
     }

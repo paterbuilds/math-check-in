@@ -1,7 +1,7 @@
 import type { ErrorType, Item } from '../types'
 import { isCorrect, normalizeNumber, parseDecimal } from '../answers'
 import { decEq, decNorm } from '../decimals'
-import { geoWrongs } from '../items/geometry/geoCommon'
+import { geoTypedWrongs, geoWrongs } from '../items/geometry/geoCommon'
 import { roundHalfUp } from '../items/geometry/round'
 
 /**
@@ -31,9 +31,19 @@ export function classifyGeometry(item: Item, given: string): ErrorType | null {
     const g = normalizeNumber(given)
     if (g !== null && g !== item.answer.value) return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => w.value === g)?.error ?? null
   }
-  // An exact answer on the decimal pad (Task G5, calculator on): the same wrongs, compared exactly. Rounded items
-  // (roundPlaces) are left to their own rules.
   const a = item.answer
+  // A rounded answer (Task G6): the item's tagged wrongs, each rounded as the item asks, with the π key and with
+  // π = 3.14 (geoTypedWrongs). A wrong value typed with more places than asked is rounded first, so the wrong formula
+  // keeps its tag (the correct value unrounded was caught above as unknown).
+  const places = item.geoOperands?.dims.roundPlaces
+  if (a.kind === 'decimal' && item.geoOperands && (places === 0 || places === 1 || places === 2)) {
+    let d = parseDecimal(given)
+    if (d === null) return null
+    if (decNorm(d).places > places) d = roundHalfUp(d, places)
+    const got = d
+    return geoTypedWrongs(item.geoOperands, item.visual !== undefined).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, got) })?.error ?? null
+  }
+  // An exact answer on the decimal pad (Task G5, calculator on): the same wrongs, compared exactly.
   if (a.kind === 'decimal' && item.geoOperands && item.geoOperands.dims.roundPlaces === undefined) {
     const d = parseDecimal(given)
     if (d === null || decEq(d, { units: a.units, places: a.places })) return null

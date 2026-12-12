@@ -55,8 +55,9 @@ describe('G5 skill rows (design §7.2)', () => {
     ])
     for (const s of GEOMETRY_SKILLS) expect(SKILLS).toContain(s)
   })
-  test('GEOMETRY_ENTRIES stays area-triangle (area-composite and volume-box are reached by moving up)', () => {
-    expect(GEOMETRY_ENTRIES).toEqual(['area-triangle'])
+  test('area-composite and volume-box are not entries (reached by moving up)', () => {
+    expect(GEOMETRY_ENTRIES).not.toContain('area-composite')
+    expect(GEOMETRY_ENTRIES).not.toContain('volume-box')
   })
   test('every format of each skill has a template, and every template is in one of its skill’s formats', () => {
     for (const id of G5) {

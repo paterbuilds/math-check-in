@@ -1,8 +1,7 @@
 import type { Rng } from '../../rng'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, METERS, YARDS, exact, geoAnswer, geoMade, sideLabel, solidVisual } from './geoCommon'
+import { FEET, INCHES, METERS, YARDS, decimalNums, exact, geoAnswer, geoMade, len, sideLabel, solidVisual } from './geoCommon'
 import type { GeoOperands, Unit } from './geoCommon'
-import { len, nums } from './composite'
 
 /**
  * Task G5: volume-box (Stage 5 §7.2). Calculator on: a given length may have one decimal place, and the key, l × w × h,
@@ -82,7 +81,7 @@ const symbolic = tpl('symbolic', 'box', (rng, { choices }) => {
     prompt: `A box measures ${d.l} ${u.many} long, ${d.w} ${u.many} wide and ${d.h} ${u.many} tall. What is its volume, in cubic ${u.many}?`,
   }, boxOp(d), { kind: 'decimal' })
 }, item => {
-  const [l, w, h] = nums(item.prompt)
+  const [l, w, h] = decimalNums(item.prompt)
   return geoAnswer(item, mul(l, w, h))
 })
 
@@ -110,7 +109,7 @@ const story = tpl('word', 'container', (rng, { choices }) => {
     }, boxOp(d), { kind: 'decimal' })
   }
 }, item => {
-  const [l, w, h] = nums(item.prompt)
+  const [l, w, h] = decimalNums(item.prompt)
   return geoAnswer(item, mul(l, w, h))
 })
 

@@ -44,8 +44,8 @@ describe('G4 skill rows (design §7.2)', () => {
     for (const s of GEOMETRY_SKILLS) expect(SKILLS).toContain(s)
     for (const s of GEOMETRY_SKILLS) for (const p of s.prereqs) expect([s.id, SKILLS.some(x => x.id === p)]).toEqual([s.id, true])
   })
-  test('GEOMETRY_ENTRIES is area-triangle', () => {
-    expect(GEOMETRY_ENTRIES).toEqual(['area-triangle'])
+  test('GEOMETRY_ENTRIES enters the polygon chain at area-triangle (Task G6 adds circle-area)', () => {
+    expect(GEOMETRY_ENTRIES[0]).toBe('area-triangle')
   })
   test('every format of each skill has a template, and every template is in one of its skill’s formats', () => {
     for (const id of G4) {

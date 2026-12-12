@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { PI_15, piKeys, roundHalfUp, sqrtRounded } from '../../../src/domain/items/geometry/round'
+import { PI_15, piKeys, piMultipleRounded, roundHalfUp, sqrtRounded } from '../../../src/domain/items/geometry/round'
 import { decEq, decMul, decText } from '../../../src/domain/decimals'
 import type { Dec } from '../../../src/domain/types'
 
@@ -123,5 +123,27 @@ describe('sqrtRounded', () => {
   test('refuses a negative or non-whole n', () => {
     expect(() => sqrtRounded(-1, 1)).toThrow(RangeError)
     expect(() => sqrtRounded(2.5, 1)).toThrow(RangeError)
+  })
+})
+
+describe('piMultipleRounded (Task G6: a wrong answer’s two roundings)', () => {
+  test('c × π^k with the π key and with 3.14, rounded half-up', () => {
+    // (π × 4)² = 157.91… → 157.9; 3.14² × 16 = 157.7536 → 157.8.
+    const sq = piMultipleRounded(d(16, 0), 2, 1)
+    expect([decText(sq.pi), decText(sq.p314)]).toEqual(['157.9', '157.8'])
+    // 64π = 201.06… → 201.1; 64 × 3.14 = 200.96 → 201.
+    const one = piMultipleRounded(d(64, 0), 1, 1)
+    expect([decText(one.pi), decText(one.p314)]).toEqual(['201.1', '201'])
+    // No π: 7.5 to the whole number is 8 either way.
+    const none = piMultipleRounded(d(75, 1), 0, 0)
+    expect([decText(none.pi), decText(none.p314)]).toEqual(['8', '8'])
+  })
+  test('k = 1 agrees with piKeys over r = 1…20 (area and circumference, 0 and 1 places)', () => {
+    for (let r = 1; r <= 20; r++) for (const c of [r * r, 2 * r]) for (const p of [0, 1] as const) {
+      const k = piKeys(pi => decMul(pi, d(c, 0)), p)
+      const w = piMultipleRounded(d(c, 0), 1, p)
+      expect(decEq(w.pi, k.key)).toBe(true)
+      expect(decEq(w.p314, k.alsoAccept ?? k.key)).toBe(true)
+    }
   })
 })

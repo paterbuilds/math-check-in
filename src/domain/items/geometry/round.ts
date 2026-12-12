@@ -41,6 +41,19 @@ export function piKeys(exactWith: (pi: Dec) => Dec, places: 0 | 1 | 2): { key: D
   return decEq(key, alt) ? { key } : { key, alsoAccept: alt }
 }
 
+/**
+ * c × π^k rounded half-up to `places`, with the π key (PI_15) and with π = 3.14, on BigInt (Task G6). A wrong answer's
+ * two roundings: the arithmetic of another formula (k = 1), π squared along with r, (π × r)² (k = 2), or a measure with
+ * no π (k = 0, the two equal), as a student would work it with either value of π. c ≥ 0.
+ */
+export function piMultipleRounded(c: Dec, k: 0 | 1 | 2, places: 0 | 1 | 2): { pi: Dec; p314: Dec } {
+  const pi = BigInt(PI_15.units) ** BigInt(k), p314 = BigInt(PI_314.units) ** BigInt(k)
+  return {
+    pi: roundScaled(BigInt(c.units) * pi, c.places + k * PI_15.places, places),
+    p314: roundScaled(BigInt(c.units) * p314, c.places + k * PI_314.places, places),
+  }
+}
+
 /** ⌊√n⌋ for n ≥ 0, by the digit-by-digit (integer-digit) method: two decimal digits of n per digit of the root. */
 function isqrt(n: bigint): bigint {
   const pairs: bigint[] = []

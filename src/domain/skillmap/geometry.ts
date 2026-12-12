@@ -13,8 +13,13 @@ export const GEOMETRY_SKILLS: Skill[] = [
   geo('area-rect', 'Area of rectangles and squares', ['perimeter', 'mul-multidigit'], VSW, false),
   geo('area-triangle', 'Area of triangles and parallelograms', ['area-rect', 'div-facts'], VWS, false),
   geo('area-composite', 'Area of combined shapes', ['area-triangle'], VWS, true),
+  geo('circumference', 'Circumference', ['dec-multiply'], VSW, true),
+  geo('circle-area', 'Area of a circle', ['circumference', 'exp-evaluate'], VWS, true),
   geo('volume-box', 'Volume of a box', ['area-rect'], VSW, true),
 ]
 
-/** The strand's entry skills, read by strands.ts (spec §13.1 item 12). Task G4: the polygon chain enters at area-triangle. */
-export const GEOMETRY_ENTRIES: string[] = ['area-triangle']
+/**
+ * The strand's entry skills, read by strands.ts (spec §13.1 item 12). Task G4: the polygon chain enters at area-triangle;
+ * Task G6: the circles at circle-area (design §7.2).
+ */
+export const GEOMETRY_ENTRIES: string[] = ['area-triangle', 'circle-area']
