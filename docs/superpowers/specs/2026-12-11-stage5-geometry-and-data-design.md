@@ -347,7 +347,7 @@ After the foundation, each part owns its files:
 
 - **Shared files neither part edits:** `types.ts`, `strands.ts`, `items/index.ts`, `classify.ts`, `Visual.tsx`, `config.ts`, `engine.test.ts`, the docs, `decisions.md` and `current-design.md`.
 - If a part needs a change there, it stops and messages the controller session, which makes the change on the base branch. Both parts then merge it in.
-- Exceptions to the shared list:
+- Exceptions to the shared list (the spot-check list lives in `engine/engine.ts`, `SPOT_CHECK_PRIORITY`):
   - `config.ts`'s spot-check list is edited once, at integration;
   - the two parts' e2e specs are new files.
 
