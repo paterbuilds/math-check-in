@@ -21,7 +21,8 @@ import { nextStep, recordResponse, skillStatuses } from '../../src/domain/engine
 import type { EngineState } from '../../src/domain/engine/engine'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
-import type { DataVisual, GeometryVisual, Item, Response } from '../../src/domain/types'
+import type { DataVisual, GeometryVisual, Item, Response, Shape2d } from '../../src/domain/types'
+import { SHAPE2D_LABEL_KEYS } from '../../src/domain/types'
 import { buildResponse, engineState } from '../../src/ui/student/session'
 import { applyImport, parseImport } from '../../src/storage/exportImport'
 import type { ExportFile } from '../../src/storage/exportImport'
@@ -1697,10 +1698,11 @@ describe('Stage 5 pictures go through their strand files (F3)', () => {
     { kind: 'barGraph', title: 'Hours worked', valueLabel: 'Hours', categories: ['Mon', 'Tue'], values: [15, 25], max: 30, step: 10, horizontal: true },
     { kind: 'lineGraph', title: 'Sales', valueLabel: 'Cars', categories: ['Week 1', 'Week 2'], series: [{ label: 'Lot A', values: [4, 6] }], min: 0, max: 8, step: 2 },
     { kind: 'pieChart', title: 'Budget', slices: [{ label: 'Food', percent: 25 }, { label: 'Rent', percent: 75 }] },
+    { kind: 'pieChart', title: 'Budget', slices: [{ label: 'Food', percent: 25 }, { label: 'Rent', percent: 75 }], show: 'fraction' },
     { kind: 'dotPlot', label: 'Shifts per week', min: 0, max: 5, values: [1, 1, 3] },
   ]
   const geometry: GeometryVisual[] = [
-    ...(['rectangle', 'square', 'triangle', 'rightTriangle', 'parallelogram', 'trapezoid', 'lShape', 'houseShape'] as const)
+    ...(Object.keys(SHAPE2D_LABEL_KEYS) as Shape2d[])
       .map(shape => ({ kind: 'shape2d' as const, shape, labels: { width: '12 ft', a: '3 m' } })),
     { kind: 'circle', show: 'radius', label: '7 in' },
     { kind: 'circle', show: 'diameter', label: '10 cm', part: 'half' },
@@ -1723,4 +1725,12 @@ describe('Stage 5 pictures go through their strand files (F3)', () => {
       unmount()
     })
   }
+})
+
+describe('shape label keys (F3 fix round 1)', () => {
+  it('lists label keys for every Shape2d', () => {
+    const all: Record<Shape2d, true> = { rectangle: true, square: true, triangle: true, rightTriangle: true, parallelogram: true, trapezoid: true, lShape: true, houseShape: true, rectangleWithHole: true }
+    expect(Object.keys(SHAPE2D_LABEL_KEYS).sort()).toEqual(Object.keys(all).sort())
+    for (const keys of Object.values(SHAPE2D_LABEL_KEYS)) expect(keys.length).toBeGreaterThan(0)
+  })
 })

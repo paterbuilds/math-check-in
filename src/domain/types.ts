@@ -91,8 +91,12 @@ export type VisualSpec =
   | { kind: 'barGraph'; title: string; valueLabel: string; categories: string[]; values: number[]; max: number; step: number; horizontal?: true }
   /** One or two lines over the categories, on a value axis from `min` to `max` with gridlines every `step`. */
   | { kind: 'lineGraph'; title: string; valueLabel: string; categories: string[]; series: { label: string; values: number[] }[]; min: number; max: number; step: number }
-  /** Slices whose percents sum to 100; `total` is the whole the percents are of, when shown. */
-  | { kind: 'pieChart'; title: string; slices: { label: string; percent: number }[]; total?: { value: number; unit: string } }
+  /**
+   * Slices whose percents sum to 100; `total` is the whole the percents are of, when shown. show 'fraction' labels each
+   * slice with its percent as a simplified fraction (25 -> 1/4) instead of the percent (default 'percent'); a fraction
+   * pie's percents must each make an exact simple fraction (25, 50, 12.5, 20, 40 …, never 33).
+   */
+  | { kind: 'pieChart'; title: string; slices: { label: string; percent: number }[]; total?: { value: number; unit: string }; show?: 'percent' | 'fraction' }
   /** A number line from min to max with a stacked dot for each value (≤ 20 values, whole numbers). */
   | { kind: 'dotPlot'; label: string; min: number; max: number; values: number[] }
   // Stage 5 geometry pictures, drawn by visuals/geometry.tsx. Labels are display text: a value with its unit, or "?".
@@ -106,13 +110,31 @@ export type VisualSpec =
   | { kind: 'unitGrid'; cols: number; rows: number; layers?: number }
 
 /**
- * Label keys per shape: rectangle and square `width`, `height`; triangle `base`, `height`, optional `side`/`slant`;
- * rightTriangle `legA`, `legB`, `hyp`; parallelogram `base`, `height`, `slant`; trapezoid `top`, `bottom`, `height`;
- * lShape `a`…`f`, clockwise from the top edge; houseShape (a rectangle with a triangle on top) `width`, `height`, plus
- * `slant` for the roof's height.
+ * Label keys per shape (SHAPE2D_LABEL_KEYS lists them):
+ * - rectangle and square: `width`, `height`;
+ * - triangle: `base`, `height`, optional `side`/`slant` (the two other sides);
+ * - rightTriangle: `legA`, `legB`, `hyp`;
+ * - parallelogram: `base`, `height`, `slant`;
+ * - trapezoid: `top`, `bottom`, `height`, optional `side` (left leg) and `slant` (right leg);
+ * - lShape: `a`…`f`, clockwise from the top edge;
+ * - houseShape (a rectangle with a triangle on top): `width`, `height`, plus `slant` for the roof's height;
+ * - rectangleWithHole (a yard with a patio cut out): outer `width`, `height`; the hole's width `a` and height `b`.
  */
-export type Shape2d = 'rectangle' | 'square' | 'triangle' | 'rightTriangle' | 'parallelogram' | 'trapezoid' | 'lShape' | 'houseShape'
+export type Shape2d = 'rectangle' | 'square' | 'triangle' | 'rightTriangle' | 'parallelogram' | 'trapezoid' | 'lShape' | 'houseShape' | 'rectangleWithHole'
 export type Shape2dLabel = 'width' | 'height' | 'base' | 'side' | 'slant' | 'top' | 'bottom' | 'legA' | 'legB' | 'hyp' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+
+/** The label keys each shape may use (see Shape2d). Templates are tested against it. */
+export const SHAPE2D_LABEL_KEYS: Record<Shape2d, readonly Shape2dLabel[]> = {
+  rectangle: ['width', 'height'],
+  square: ['width', 'height'],
+  triangle: ['base', 'height', 'side', 'slant'],
+  rightTriangle: ['legA', 'legB', 'hyp'],
+  parallelogram: ['base', 'height', 'slant'],
+  trapezoid: ['top', 'bottom', 'height', 'side', 'slant'],
+  lShape: ['a', 'b', 'c', 'd', 'e', 'f'],
+  houseShape: ['width', 'height', 'slant'],
+  rectangleWithHole: ['width', 'height', 'a', 'b'],
+}
 
 /** Ruling P3: the pictures drawn by visuals/data.tsx and by visuals/geometry.tsx. */
 export type DataVisual = Extract<VisualSpec, { kind: 'dataTable' | 'barGraph' | 'lineGraph' | 'pieChart' | 'dotPlot' }>

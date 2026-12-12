@@ -63,7 +63,7 @@ describe('pictureCueRates (F3)', () => {
 
   it('gives a dot plot no first or last category', () => {
     const rates = pictureCueRates([item(['3', '1', '2'], 0, { kind: 'dotPlot', label: 'Shifts', min: 0, max: 5, values: [1, 1, 3] })])
-    expect(Object.keys(rates).sort()).toEqual(['printed value', 'shortest', 'tallest'])
+    expect(Object.keys(rates).sort()).toEqual(['printed value', 'shortest', 'tallest', 'tallestStack'])
     expect(rates['tallest']).toBe(1)
   })
 
@@ -71,5 +71,50 @@ describe('pictureCueRates (F3)', () => {
     const shape: VisualSpec = { kind: 'shape2d', shape: 'rectangle', labels: { width: '12 ft', height: '5 ft' } }
     const rates = pictureCueRates([item(['12', '60', '34'], 0, shape), item(['3', '4'], 0, { kind: 'unitGrid', cols: 3, rows: 4 })])
     expect(rates).toEqual({ 'printed value': 1 })
+  })
+})
+
+describe('pictureCues fix round 1: unit labels, fraction pies, dot-plot stacks', () => {
+  const pie: VisualSpec = { kind: 'pieChart', title: 'Budget', slices: [{ label: 'Food', percent: 25 }, { label: 'Rent', percent: 50 }, { label: 'Other', percent: 25 }] }
+
+  it('reads "%" choices: key = largest slice scores 1', () => {
+    const rates = pictureCueRates([item(['25%', '50%', '75%'], 1, pie), item(['50%', '30%', '20%'], 0, pie)])
+    expect(rates['tallest']).toBe(1)
+  })
+
+  it('reads "ft" choices against printed side labels', () => {
+    const shape: VisualSpec = { kind: 'shape2d', shape: 'rectangle', labels: { width: '12 ft', height: '5 ft' } }
+    expect(pictureCueRates([item(['12 ft', '60 sq ft', '34 ft'], 0, shape)])).toEqual({ 'printed value': 1 })
+  })
+
+  it('reads table cells with units', () => {
+    const table: VisualSpec = { kind: 'dataTable', columns: ['Job', 'Raise', 'Break'], rows: [['Cook', '25%', '45 min'], ['Driver', '10%', 'none']] }
+    expect(graphValues(table)).toEqual([{ label: 'Cook', value: 25 }, { label: 'Cook', value: 45 }, { label: 'Driver', value: 10 }])
+  })
+
+  it('leaves out items whose choices cannot be read and name no category', () => {
+    expect(pictureCueRates([item(['A lot more', 'A little more'], 0)])).toEqual({})
+  })
+
+  it('prints a fraction pie as fractions and matches fraction choices to slices', () => {
+    const fpie: VisualSpec = { ...pie, show: 'fraction' } as VisualSpec
+    expect(printedNumbers(fpie)).toEqual([1, 4, 0.25, 2, 0.5])
+    expect(printedNumbers({ ...fpie, slices: [{ label: 'A', percent: 12.5 }, { label: 'B', percent: 87.5 }] } as VisualSpec)).toEqual([1, 8, 0.125, 7, 0.875])
+    const rates = pictureCueRates([item(['1/4', '1/2', '3/4'], 1, fpie)])
+    expect(rates['tallest']).toBe(1)
+    expect(rates['printed value']).toBe(0.5)
+  })
+
+  it('throws when bar or line values and categories differ in length', () => {
+    expect(() => graphValues({ ...bar, values: [1, 2] } as VisualSpec)).toThrow(/2 values for 3 categories/)
+    expect(() => graphValues({ kind: 'lineGraph', title: 'Sales', valueLabel: 'Cars', categories: ['A', 'B'], series: [{ label: 'Lot A', values: [1] }], min: 0, max: 4, step: 1 })).toThrow(/Lot A/)
+  })
+
+  it('scores the tallest stack of a dot plot, ties included', () => {
+    const plot: VisualSpec = { kind: 'dotPlot', label: 'Shifts', min: 0, max: 5, values: [1, 1, 3, 4, 4, 2] }
+    const rates = pictureCueRates([item(['1', '2', '3'], 0, plot), item(['4', '2', '3'], 0, plot)])
+    expect(rates['tallestStack']).toBe(1)
+    // Largest value (4) is "tallest", not the tallest stack.
+    expect(rates['tallest']).toBeCloseTo((1 / 3 + 1) / 2)
   })
 })

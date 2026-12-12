@@ -11,6 +11,7 @@ const SHAPE: Record<Shape2d, string> = {
   trapezoid: 'Trapezoid',
   lShape: 'L-shaped figure',
   houseShape: 'Rectangle with a triangle on top',
+  rectangleWithHole: 'Rectangle with a smaller rectangle cut out',
 }
 
 const SOLID: Record<Extract<GeometryVisual, { kind: 'solid' }>['solid'], string> = {
