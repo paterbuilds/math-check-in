@@ -125,18 +125,28 @@ describe('Data cue battery (generic rules and picture rules)', () => {
     expect(DATA.length).toBeGreaterThanOrEqual(4)
   })
   /**
-   * 4000 seeds (Task D3): 4-choice sets are rare on line and pie items (most are typed or show fewer choices), and at 1000
-   * seeds their groups held 31–79 items, too few to tell a rule's true rate from sampling noise (8000 seeds: every rule
-   * ≤ 34%).
+   * Ruling D15: every group judged (template × n × choices shown) holds at least MIN_GROUP items, or its verdict is a coin
+   * flip (Task D4 review: 18 items, SE ≈ 10 points, failed or passed by seed range). Seeds start at 4000 per template × n
+   * and grow in steps of 4000 until every group shown has MIN_GROUP items, up to MAX_SEEDS; a group still smaller fails
+   * loudly (cap that template's choices instead, D14 pattern).
    */
-  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (4000 seeds per template, grouped by choice count)', () => {
-    const bad: string[] = []
+  const MIN_GROUP = 150, MAX_SEEDS = 40_000, STEP = 4000
+  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (≥ 150 items per group, grouped by choice count)', () => {
+    const bad: string[] = [], small: string[] = [], sizes: string[] = []
     for (const t of DATA) {
       for (const n of [2, 3, 4] as const) {
-        const its = Array.from({ length: 4000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
+        const its: Item[] = []
+        let seeds = 0
+        const groupSizes = (): number[] => [2, 3, 4].map(size => its.filter(i => i.choices!.length === size).length)
+        do {
+          for (let s = seeds + 1; s <= seeds + STEP; s++) { const it = instantiate(t, createRng(s), s, n); if (it.choices) its.push(it) }
+          seeds += STEP
+        } while (seeds < MAX_SEEDS && groupSizes().some(k => k > 0 && k < MIN_GROUP))
+        sizes.push(`${t.id} n=${n}: ${seeds} seeds, groups 2/3/4 = ${groupSizes().join('/')}`)
         for (const size of [2, 3, 4]) {
           const group = its.filter(i => i.choices!.length === size)
           if (!group.length) continue
+          if (group.length < MIN_GROUP) small.push(`${t.id} n=${n} (${size} choices): ${group.length} items in ${seeds} seeds`)
           const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group), ...measureRates(group) }
           for (const [rule, v] of Object.entries(rates)) {
             if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
@@ -144,8 +154,10 @@ describe('Data cue battery (generic rules and picture rules)', () => {
         }
       }
     }
+    if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.DATA_FIGURES) console.log(sizes.join('\n'))
+    expect(small).toEqual([])
     expect(bad).toEqual([])
-  }, 300_000)
+  }, 600_000)
   /** Templates that are always typed (none yet). Every other template keeps a share of choice items. */
   const ALWAYS_TYPED: string[] = []
   test('always-typed templates are exactly the list; every other template keeps a share of choice items', () => {

@@ -197,7 +197,7 @@ describe('answer keys (every template × choice count 2–4 × 500 seeds)', () =
         }
         const ops = item.dataOperands!
         expect(ops, where).toBeDefined()
-        expect(ops.ask, where).toBe(t.skillId === 'mode-range' ? ops.ask : t.skillId)
+        expect(t.skillId === 'mode-range' ? ['mode', 'range'] : [t.skillId], where).toContain(ops.ask)
         if (t.format === 'visual') {
           // Dot plot items read their values off the dot plot.
           expect(item.visual?.kind, where).toBe('dotPlot')

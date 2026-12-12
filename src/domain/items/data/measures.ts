@@ -242,9 +242,13 @@ const MEDIAN: MedianContext[] = [
 
 const MED = 'median'
 
+/**
+ * At most 3 choices (Ruling D15, D14 pattern): a fair 4-choice set exists for about 1 dot-plot median in 300 (131 in
+ * 40,000 seeds), a group too small for the battery to judge; otherwise typed.
+ */
 const medianVisual: ItemTemplate = {
   id: `${MED}.visual`, skillId: MED, format: 'visual',
-  make: (rng, { choices }) => plotItem(rng, MED, 'median', choices, 'decimal'),
+  make: (rng, { choices }) => plotItem(rng, MED, 'median', Math.min(choices, 3) as ChoiceCount, 'decimal'),
   solve: solveMeasure,
 }
 
