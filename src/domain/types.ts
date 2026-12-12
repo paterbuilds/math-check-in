@@ -84,6 +84,39 @@ export type VisualSpec =
   | { kind: 'thermometer'; unit: 'F' | 'C'; min: number; max: number; step: number; labelEvery: number; value: number }
   /** A side × side square of tiles (a cube of side³ when cube). */
   | { kind: 'tileSquare'; side: number; cube?: true }
+  // Stage 5 (spec §8.6). Data pictures, drawn by visuals/data.tsx; labels are display text.
+  /** A table: a header row (`columns`, including the label column) over up to 6 rows × 5 columns. */
+  | { kind: 'dataTable'; title?: string; columns: string[]; rows: string[][] }
+  /** Bars from 0 to `max`, gridlines every `step`; vertical unless `horizontal`. */
+  | { kind: 'barGraph'; title: string; valueLabel: string; categories: string[]; values: number[]; max: number; step: number; horizontal?: true }
+  /** One or two lines over the categories, on a value axis from `min` to `max` with gridlines every `step`. */
+  | { kind: 'lineGraph'; title: string; valueLabel: string; categories: string[]; series: { label: string; values: number[] }[]; min: number; max: number; step: number }
+  /** Slices whose percents sum to 100; `total` is the whole the percents are of, when shown. */
+  | { kind: 'pieChart'; title: string; slices: { label: string; percent: number }[]; total?: { value: number; unit: string } }
+  /** A number line from min to max with a stacked dot for each value (≤ 20 values, whole numbers). */
+  | { kind: 'dotPlot'; label: string; min: number; max: number; values: number[] }
+  // Stage 5 geometry pictures, drawn by visuals/geometry.tsx. Labels are display text: a value with its unit, or "?".
+  /** A flat shape with labelled sides; see Shape2d for the label keys each shape uses. */
+  | { kind: 'shape2d'; shape: Shape2d; labels: Partial<Record<Shape2dLabel, string>>; notToScale?: true }
+  /** A circle with its radius or diameter drawn and labelled; optionally a half or quarter circle. */
+  | { kind: 'circle'; show: 'radius' | 'diameter'; label: string; part?: 'half' | 'quarter' }
+  /** A solid in oblique view with its dimensions labelled. */
+  | { kind: 'solid'; solid: 'box' | 'cylinder' | 'cone' | 'pyramid' | 'sphere'; labels: Partial<Record<'length' | 'width' | 'height' | 'radius' | 'diameter' | 'slant', string>>; notToScale?: true }
+  /** cols × rows unit squares, or unit cubes stacked `layers` high when layers is set. */
+  | { kind: 'unitGrid'; cols: number; rows: number; layers?: number }
+
+/**
+ * Label keys per shape: rectangle and square `width`, `height`; triangle `base`, `height`, optional `side`/`slant`;
+ * rightTriangle `legA`, `legB`, `hyp`; parallelogram `base`, `height`, `slant`; trapezoid `top`, `bottom`, `height`;
+ * lShape `a`…`f`, clockwise from the top edge; houseShape (a rectangle with a triangle on top) `width`, `height`, plus
+ * `slant` for the roof's height.
+ */
+export type Shape2d = 'rectangle' | 'square' | 'triangle' | 'rightTriangle' | 'parallelogram' | 'trapezoid' | 'lShape' | 'houseShape'
+export type Shape2dLabel = 'width' | 'height' | 'base' | 'side' | 'slant' | 'top' | 'bottom' | 'legA' | 'legB' | 'hyp' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+
+/** Ruling P3: the pictures drawn by visuals/data.tsx and by visuals/geometry.tsx. */
+export type DataVisual = Extract<VisualSpec, { kind: 'dataTable' | 'barGraph' | 'lineGraph' | 'pieChart' | 'dotPlot' }>
+export type GeometryVisual = Extract<VisualSpec, { kind: 'shape2d' | 'circle' | 'solid' | 'unitGrid' }>
 
 /** The kind of percent application in a pct-applications item. */
 export type PctAppKind = 'discount' | 'tax' | 'tip' | 'interest'

@@ -48,7 +48,7 @@ const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 const unsup = (s: string): number => Number([...s].map(c => SUP.indexOf(c)).join(''))
 
 /** "−$42.50", "−8°F", "−40 feet", "1,250" -> a number; null when not a number. */
-function signedNumber(label: string): number | null {
+export function signedNumber(label: string): number | null {
   const t = label.trim().replace(/°[FC]$/, '').replace(/ feet$/, '').replace(/,/g, '').replace(/^([-−]?)\$/, '$1').replace(/^−/, '-')
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null
 }
