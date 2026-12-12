@@ -3,7 +3,8 @@ import { speakFrac, speakMath } from '../../src/domain/speakMath'
 import { speakText } from '../../src/domain/items/wholeOpsCommon'
 import type { Frac } from '../../src/domain/types'
 import speakStage3 from '../fixtures/speak-stage3.hashes.json'
-import { speakHashes } from '../helpers/speakSnapshot'
+import speakStage4 from '../fixtures/speak-stage4.hashes.json'
+import { speakHashes, STAGE4_STRANDS } from '../helpers/speakSnapshot'
 import { expectSpeakClean } from '../helpers/speakClean'
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
@@ -177,6 +178,14 @@ test.each([
 
 test('(−2)² and −2² read differently: the parenthesis stays when a power follows', () => {
   expect(speakMath('(−2)²')).not.toBe(speakMath('−2²'))
+})
+
+test('every Stage 4 template reads aloud exactly as before Stage 5 (200 seeds each)', () => {
+  const now = speakHashes(STAGE4_STRANDS)
+  const before = speakStage4 as Record<string, string>
+  expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
+  const changed = Object.keys(before).filter(k => now[k] !== before[k])
+  expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
 })
 
 test('every Stage 1–3 template reads aloud exactly as before Stage 4 (200 seeds each)', () => {

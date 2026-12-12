@@ -7,6 +7,7 @@ import type { ExportFile } from '../../src/storage/exportImport'
 import fixture from '../fixtures/stage1-backup.json'
 import fixture2 from '../fixtures/stage2-backup.json'
 import fixture3 from '../fixtures/stage3-backup.json'
+import fixture4 from '../fixtures/stage4-backup.json'
 import { nextStep, recordResponse, skillUnit, statuses } from '../../src/domain/engine/engine'
 import type { EngineState } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
@@ -352,5 +353,40 @@ describe('Stage 3 backup compatibility (Stage 4 §11)', () => {
     await ok({ correct: true, given: '-5', item: signedItem({ kind: 'number', value: -5 }) })
     await ok({ correct: true, given: '-1.25', item: signedItem({ kind: 'decimal', units: 125, places: 2, negative: true }) })
     expect(ERROR_LABEL.sign).toBe('Sign error')
+  })
+})
+
+describe('Stage 4 backup compatibility (Stage 5 §11)', () => {
+  registerAllTemplates()
+  const { backup, expectedStatuses, expectedBaselinePct, now } = fixture4 as unknown as {
+    backup: ExportFile; expectedStatuses: Record<string, string>; expectedBaselinePct: Record<string, number | undefined>; now: number
+  }
+  const imported = async () => {
+    const parsed = await parseImport(blob(JSON.stringify(backup)))
+    if (!parsed.ok) throw new Error(parsed.reason)
+    expect(parsed.data).toEqual(backup)
+    const repo = await openDb(dbName())
+    await applyImport(repo, parsed.data, 'replace')
+    return { profile: (await repo.getProfile())!, responses: await repo.responses() }
+  }
+
+  test('Stage 4 fixture: every unit keeps its status; any other unit is a Stage 5 one, untested', async () => {
+    const { profile, responses } = await imported()
+    const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
+    const upToStage4 = ['numberSense', 'wholeOps', 'fractions', 'measurement', 'decimals', 'ratiosPercent', 'negatives', 'exponents']
+    const stage5 = new Set(SKILLS.filter(s => !upToStage4.includes(s.strand)).map(s => s.id))
+    for (const [k, status] of all.filter(([k]) => !(k in expectedStatuses))) expect([k, stage5.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
+    expect(Object.fromEntries(all.filter(([k]) => k in expectedStatuses))).toEqual(expectedStatuses)
+  })
+
+  test('Stage 4 fixture: baseline figures unchanged', async () => {
+    const { profile, responses } = await imported()
+    const got = Object.fromEntries(Object.keys(expectedBaselinePct).map(k => [k, pctOf(baselineEvidence(profile, responses, k))]))
+    expect(got).toEqual(expectedBaselinePct)
+  })
+
+  test('Stage 4 fixture: pending item shown unchanged after import', async () => {
+    const { profile } = await imported()
+    expect(profile.pending).toEqual(backup.profile.pending)
   })
 })
