@@ -496,10 +496,12 @@ describe('scientific notation: templates and answer keys (Task 9)', () => {
       const other = key === x ? y : x
       expect(cmpExact(sciExact(key), sciExact(other)) * (larger ? 1 : -1), i.prompt).toBe(1)
       const front = (l: string): Exact => ({ u: sci(l)!.m, scale: sci(l)!.mPlaces })
-      // A trap: the front numbers point the wrong way (concept). Otherwise they agree with the powers (unknown).
+      // A trap: the front numbers point the wrong way (concept). Otherwise they agree with the powers: unknown for large
+      // numbers, but concept for small ones, where reading 10⁻² as more than 10⁻¹ picks the wrong one (Task 9 re-review).
       const trap = cmpExact(front(other), front(key)) * (larger ? 1 : -1) === 1
       if (!trap) agree++
-      expect(i.choices!.find(c => c.label === other)!.error, i.prompt).toBe(trap ? 'concept' : 'unknown')
+      const small = sci(key)!.exp < 0
+      expect(i.choices!.find(c => c.label === other)!.error, i.prompt).toBe(trap || small ? 'concept' : 'unknown')
     }
     // About a third agree, so "pick the other front number" is not a rule that works (Task 9 review).
     expect(agree / 500).toBeGreaterThan(0.25)

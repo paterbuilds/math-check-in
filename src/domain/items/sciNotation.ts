@@ -151,8 +151,9 @@ function toStandard(rng: Rng): Made {
  * "Which is larger, 3.2 × 10⁵ or 8 × 10⁴?" Two times in three the wrong one has the larger mantissa (for "larger"; the
  * smaller for "smaller") and the other exponent, so comparing the front numbers alone, or reading 10⁻⁴ as more than
  * 10⁻³, picks it (concept). The other time the front numbers and the powers agree (5.2 × 10⁶ or 3 × 10⁵), so "pick the
- * other front number" is not a rule that works; that wrong is tagged unknown. Both numbers are large or both small; the
- * order in the prompt is random. Two choices: the two numbers.
+ * other front number" is not a rule that works. For large numbers that wrong is tagged unknown; for small ones it is still
+ * concept, since reading 10⁻² as more than 10⁻¹ (the exponent's sign ignored) picks it. Both numbers are large or
+ * both small; the order in the prompt is random. Two choices: the two numbers.
  */
 function compare(rng: Rng): Made {
   for (;;) {
@@ -171,7 +172,7 @@ function compare(rng: Rng): Made {
     return {
       skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: key.mantissa, exp: key.exp },
       answer: { kind: 'choice', choiceId: sciId(key) },
-      choices: rng.shuffle([choiceOf(key), choiceOf(wrong, trap ? 'concept' : 'unknown')]),
+      choices: rng.shuffle([choiceOf(key), choiceOf(wrong, trap || !large ? 'concept' : 'unknown')]),
     }
   }
 }
