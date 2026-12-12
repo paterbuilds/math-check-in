@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import type { DataVisual } from '../../../domain/types'
 import { formatNumber } from '../../../domain/items/distractors'
+import { percentToFraction } from '../../../domain/items/data/drawable'
 import './data.css'
 
 type Bar = Extract<DataVisual, { kind: 'barGraph' }>
@@ -76,15 +77,6 @@ function wrap(label: string, chars: number): string[] {
   return best
 }
 
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
-
-/** A percent as the simplified fraction a fraction pie prints (25 -> "1/4", 12.5 -> "1/8"), as pictureCues reads it. */
-function fractionLabel(percent: number): string {
-  let num = percent, den = 100
-  while (!Number.isInteger(num)) { num = Number((num * 10).toFixed(9)); den *= 10 }
-  const g = gcd(num, den)
-  return `${num / g}/${den / g}`
-}
 
 const PATTERN_COUNT = 7
 const patternFill = (i: number): string => `url(#dv-p${i % PATTERN_COUNT})`
@@ -126,7 +118,7 @@ function Lines({ lines, x, y, anchor = 'middle' }: { lines: string[]; x: number;
 }
 
 const Title = ({ text }: { text: string }) => (
-  <text x={W / 2} y="24" text-anchor="middle" font-size={TITLE_FONT} font-weight="700" fill="currentColor">{text}</text>
+  <text data-title x={W / 2} y="24" text-anchor="middle" font-size={TITLE_FONT} font-weight="700" fill="currentColor">{text}</text>
 )
 
 /** Font size for axis tick labels so the longest fits its spacing (never below 11). */
@@ -285,26 +277,43 @@ function PieChart({ v }: { v: Pie }) {
     start = end
     return slice
   })
-  // Labels sit just outside their slice at its middle; on each side a label too close to the one above moves down, and
-  // out far enough to clear the circle, joined to its slice by a leader line.
+  // Labels sit just outside their slice at its middle. A label too long for the space beside the pie puts its value on a
+  // second line. On each side, labels too close together are spread apart, downwards and then back up, so every label
+  // stays between the title and the total (or the bottom edge); a moved label goes out far enough to clear the circle and
+  // is joined to its slice by a leader line.
   const out = r + 16
+  const value = (p: number): string => {
+    if (v.show !== 'fraction') return `${formatNumber(p)}%`
+    const [n, d] = percentToFraction(p)
+    return `${n}/${d}`
+  }
+  const room = W / 2 - 4 - (out + 6)
   const labels = slices.map(s => {
     const [lx, ly] = at(s.mid, out)
-    return { ...s, lx, ly: ly + 5, right: lx >= cx, nudged: false }
+    const text = value(s.percent)
+    const lines = (s.label.length + 1 + text.length) * CHAR > room ? 2 : 1
+    // Above the centre a two-line label grows upwards, away from the pie.
+    const want = ly + 5 - (ly < cy ? (lines - 1) * LINE : 0)
+    return { ...s, text, lines, lx, want, ly: want, right: lx >= cx }
   })
+  const extra = (l: { lines: number }): number => (l.lines - 1) * LINE // how far a label's last line sits below its first
+  const minY = 46 // the first baseline, below the title
+  const maxY = v.total ? H - 30 : H - 6 // the last baseline, above the total or the bottom edge
   for (const side of [true, false]) {
-    const col = labels.filter(l => l.right === side).sort((a, b) => a.ly - b.ly)
-    for (let k = 1; k < col.length; k++) {
-      const l = col[k]
-      if (l.ly - col[k - 1].ly >= 20) continue
-      l.ly = col[k - 1].ly + 20
-      l.nudged = true
-      const dy = Math.abs(l.ly - 5 - cy)
+    const col = labels.filter(l => l.right === side).sort((a, b) => a.want - b.want)
+    for (let k = 0; k < col.length; k++) col[k].ly = Math.max(col[k].want, k === 0 ? minY : col[k - 1].ly + 20 + extra(col[k - 1]))
+    for (let k = col.length - 1; k >= 0; k--) {
+      col[k].ly = Math.min(col[k].ly, k === col.length - 1 ? maxY - extra(col[k]) : col[k + 1].ly - 20 - extra(col[k]))
+    }
+    for (const l of col) {
+      if (Math.abs(l.ly - l.want) <= 3) continue
+      // Clear the circle: the part of the label nearest the centre's height sits at least `out` across from it.
+      const top = l.ly - 15, bottom = l.ly + 5 + extra(l)
+      const dy = cy >= top && cy <= bottom ? 0 : Math.min(Math.abs(top - cy), Math.abs(bottom - cy))
       const clear = dy < out ? Math.sqrt(out * out - dy * dy) + 6 : 0
       l.lx = cx + (side ? 1 : -1) * Math.max(Math.abs(l.lx - cx), clear)
     }
   }
-  const value = (p: number): string => (v.show === 'fraction' ? fractionLabel(p) : `${formatNumber(p)}%`)
   const total = v.total && (v.total.unit === '$' ? `Total: $${formatNumber(v.total.value)}` : `Total: ${formatNumber(v.total.value)} ${v.total.unit}`)
   return (
     <svg class="data-svg pie-chart" viewBox={`0 0 ${W} ${H}`} data-cx={cx} data-cy={cy} data-r={r}>
@@ -322,15 +331,17 @@ function PieChart({ v }: { v: Pie }) {
         const [ex, ey] = at(l.mid, r)
         return (
           <g key={l.i}>
-            {l.nudged && <line x1={r2(ex)} y1={r2(ey)} x2={r2(l.lx + (l.right ? -2 : 2))} y2={r2(l.ly - 5)} stroke="currentColor" stroke-width="1.5" />}
+            {Math.abs(l.ly - l.want) > 3 && <line x1={r2(ex)} y1={r2(ey)} x2={r2(l.lx + (l.right ? -2 : 2))} y2={r2(l.ly - 5)} stroke="currentColor" stroke-width="1.5" />}
             <text data-slice-label={l.i} x={r2(l.lx)} y={r2(l.ly)} text-anchor={l.right ? 'start' : 'end'} font-size={FONT} fill="currentColor">
               <tspan>{l.label}</tspan>
-              <tspan data-slice-value dx="6" font-weight="700">{value(l.percent)}</tspan>
+              {l.lines === 2
+                ? <tspan data-slice-value x={r2(l.lx)} dy={LINE} font-weight="700">{l.text}</tspan>
+                : <tspan data-slice-value dx="6" font-weight="700">{l.text}</tspan>}
             </text>
           </g>
         )
       })}
-      {total && <text x={cx} y={H - 10} text-anchor="middle" font-size={FONT} fill="currentColor">{total}</text>}
+      {total && <text data-total x={cx} y={H - 10} text-anchor="middle" font-size={FONT} fill="currentColor">{total}</text>}
     </svg>
   )
 }

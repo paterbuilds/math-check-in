@@ -6,6 +6,8 @@ export const MAX_AXIS_STEPS = 12
 export const MAX_DOT_PLOT_SPAN = 20
 /** Largest denominator a fraction pie may print (12.5% -> 1/8, 5% -> 1/20; never 33/100). */
 export const MAX_PIE_DENOMINATOR = 20
+/** Longest pie slice label: it fits beside the pie on one line, with its value on the next line when needed. */
+export const MAX_SLICE_LABEL = 16
 
 const EPS = 1e-9
 const whole = (x: number): boolean => Math.abs(x - Math.round(x)) < EPS
@@ -19,12 +21,17 @@ function name(v: DataVisual): string {
   }
 }
 
-/** The denominator of a percent as a simplified fraction (25 -> 4, 12.5 -> 8). */
-function denominator(percent: number): number {
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+
+/**
+ * A percent as the simplified fraction a fraction pie prints: 25 -> [1, 4], 12.5 -> [1, 8]. The one source for both the
+ * renderer's labels and assertDrawable's denominator check (it matches tests/helpers/pictureCues.ts percentFraction).
+ */
+export function percentToFraction(percent: number): [number, number] {
   let num = percent, den = 100
   while (!Number.isInteger(num)) { num = Number((num * 10).toFixed(9)); den *= 10 }
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
-  return den / gcd(num, den)
+  const g = gcd(num, den)
+  return [num / g, den / g]
 }
 
 /**
@@ -33,7 +40,8 @@ function denominator(percent: number): number {
  * within min..max (at most 20), pie percents > 0 summing to 100 over 2–6 slices, tables of at most 6 body rows × 5
  * columns with every row as wide as the header, and categories matched by values (bars and every line series). Also
  * (candidate ruling, Task D1): a value axis is a whole number of steps, at most 12, from its start to max; a dot plot
- * spans at most 20; a fraction pie's fractions have denominators of at most 20. Pure, for templates' property tests.
+ * spans at most 20; a fraction pie's fractions have denominators of at most 20; a pie slice label has at most 16
+ * characters. Pure, for templates' property tests.
  */
 export function assertDrawable(v: DataVisual): void {
   const fail = (why: string): never => { throw new Error(`${name(v)}: ${why}`) }
@@ -75,7 +83,8 @@ export function assertDrawable(v: DataVisual): void {
       if (v.slices.length < 2 || v.slices.length > 6) fail(`${v.slices.length} slices (2–6)`)
       for (const s of v.slices) {
         if (!(s.percent > 0)) fail(`slice "${s.label}" is ${s.percent}%`)
-        if (v.show === 'fraction' && denominator(s.percent) > MAX_PIE_DENOMINATOR) fail(`slice "${s.label}" (${s.percent}%) is no simple fraction`)
+        if (s.label.length > MAX_SLICE_LABEL) fail(`slice label "${s.label}" is longer than ${MAX_SLICE_LABEL} characters`)
+        if (v.show === 'fraction' && percentToFraction(s.percent)[1] > MAX_PIE_DENOMINATOR) fail(`slice "${s.label}" (${s.percent}%) is no simple fraction`)
       }
       const sum = v.slices.reduce((a, s) => a + s.percent, 0)
       if (Math.abs(sum - 100) > EPS) fail(`percents sum to ${sum}, not 100`)

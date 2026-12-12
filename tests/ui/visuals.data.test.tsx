@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/preact'
 import { renderDataVisual } from '../../src/ui/student/visuals/data'
-import { assertDrawable } from '../../src/domain/items/data/drawable'
+import { assertDrawable, percentToFraction } from '../../src/domain/items/data/drawable'
 import type { DataVisual } from '../../src/domain/types'
 import { percentFraction, printedNumbers } from '../helpers/pictureCues'
 // @ts-expect-error -- node types are not installed (as the fixture generators); readFileSync is all this file uses
@@ -270,6 +270,52 @@ describe('pie charts', () => {
     expect(textNodes(f.el)).toContain('Total: 8 hours')
     f.unmount()
   })
+
+  it('prints the same fraction percentToFraction gives, which is pictureCues percentFraction', () => {
+    for (const p of [50, 25, 75, 20, 40, 60, 80, 10, 30, 70, 90, 12.5, 37.5, 62.5, 87.5, 5, 15, 35, 45, 55, 65, 85, 95]) {
+      expect(percentToFraction(p), String(p)).toEqual(percentFraction(p))
+    }
+  })
+
+  /** A generous box for drawn text (0.6 em a character at 16, as the renderer allows; 15 above the baseline, 5 below). */
+  type Box = { x0: number; x1: number; y0: number; y1: number; name: string }
+  const textBox = (t: Element, lines: string[], name: string): Box => {
+    const x = num(t, 'x'), y = num(t, 'y')
+    const w = Math.max(...lines.map(l => l.length)) * 9.6
+    const anchor = t.getAttribute('text-anchor')
+    const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x
+    return { x0, x1: x0 + w, y0: y - 15, y1: y + 5 + (lines.length - 1) * 18, name }
+  }
+  const overlap = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+  const crowded: [string, Pie][] = [
+    ['four small slices bunched before the total (review case)', { kind: 'pieChart', title: 'Monthly budget', slices: [44, 2, 2, 2, 2, 48].map((percent, i) => ({ label: ['Rent', 'Phone', 'Water', 'Gas', 'Bus', 'Other'][i], percent })), total: { value: 2400, unit: '$' } }],
+    ['four small slices at the bottom right', { kind: 'pieChart', title: 'Spending', slices: [40, 3, 3, 3, 3, 48].map((percent, i) => ({ label: ['Rent', 'Phone plan', 'Internet', 'Electric', 'Water', 'Food'][i], percent })), total: { value: 40, unit: 'people' } }],
+    ['four small slices at the top', { kind: 'pieChart', title: 'Spending', slices: [2, 2, 2, 2, 92].map((percent, i) => ({ label: ['Phone', 'Water', 'Gas', 'Bus', 'Rent'][i], percent })) }],
+    ['long labels', { kind: 'pieChart', title: 'Monthly costs', slices: [{ label: 'Transportation', percent: 12.5 }, { label: 'Phone and online', percent: 12.5 }, { label: 'Rent and utilities', percent: 50 }, { label: 'Food and household', percent: 25 }].map(s => ({ ...s, label: s.label.slice(0, 16) })), total: { value: 1600, unit: '$' } }],
+    ['long labels on a fraction pie', { kind: 'pieChart', title: 'Shift time', slices: [{ label: 'Customer service', percent: 37.5 }, { label: 'Stocking shelves', percent: 12.5 }, { label: 'Running register', percent: 25 }, { label: 'Cleaning the van', percent: 12.5 }, { label: 'Unloading trucks', percent: 12.5 }], show: 'fraction' }],
+    ['the budget pie', pie], ['the fraction pie', fractionPie],
+  ]
+  for (const [name, v] of crowded) {
+    it(`keeps every label inside the picture, clear of the title, the total and each other: ${name}`, () => {
+      expect(() => assertDrawable(v)).not.toThrow()
+      const { el, unmount } = draw(v)
+      const svg = el.querySelector('svg')!
+      const [, , W, H] = svg.getAttribute('viewBox')!.split(' ').map(Number)
+      const boxes = [...el.querySelectorAll('[data-slice-label]')].map((t, i) => {
+        const value = t.querySelector('[data-slice-value]')!
+        const lines = value.hasAttribute('dy') ? [v.slices[i].label, value.textContent!] : [`${v.slices[i].label} ${value.textContent}`]
+        return textBox(t, lines, v.slices[i].label)
+      })
+      const title = textBox(el.querySelector('[data-title]')!, [v.title], 'title')
+      const totalEl = el.querySelector('[data-total]')
+      const others = totalEl ? [title, textBox(totalEl, [totalEl.textContent!], 'total')] : [title]
+      for (const b of boxes) {
+        expect(b.x0 >= 0 && b.x1 <= W && b.y0 >= 0 && b.y1 <= H, `${b.name} inside ${JSON.stringify(b)}`).toBe(true)
+        for (const o of [...others, ...boxes.filter(c => c !== b)]) expect(overlap(b, o), `${b.name} clear of ${o.name}`).toBe(false)
+      }
+      unmount()
+    })
+  }
 })
 
 describe('dot plots', () => {
@@ -334,6 +380,7 @@ describe('assertDrawable (Ruling D1)', () => {
     ['one slice', { ...pie, slices: [{ label: 'Rent', percent: 100 }] }, /Monthly budget/],
     ['seven slices', { ...pie, slices: [...pie.slices, { label: 'More', percent: 0 }].map((s, i) => ({ ...s, percent: i < 3 ? 20 : 10 })) }, /Monthly budget/],
     ['a fraction pie with a percent that is no simple fraction', { ...fractionPie, slices: [{ label: 'A', percent: 33 }, { label: 'B', percent: 67 }] }, /Time at work/],
+    ['a slice label longer than 16 characters', { ...pie, slices: [{ label: 'Rent and utilities', percent: 60 }, { label: 'Food', percent: 40 }] }, /Monthly budget/],
     ['seven table rows', { ...table, rows: [...table.rows, ['Heat', '$1', '$2', '$3', '$4']] }, /Monthly bills/],
     ['six table columns', { ...table, columns: [...table.columns, 'May'], rows: table.rows.map(r => [...r, '$1']) }, /Monthly bills/],
     ['a row narrower than the header', { ...table, rows: [['Rent', '$1,200']] }, /Monthly bills/],
