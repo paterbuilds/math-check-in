@@ -262,10 +262,11 @@ describe('Stage 2 backup compatibility (Stage 3 §11)', () => {
   test('Stage 2 fixture: every unit keeps its status except oneMissNotYet units, which become unsure', async () => {
     const { profile, responses } = await imported()
     const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
-    // Units the Stage 2 fixture lists are compared in full; every other unit is a Stage 3 or 4 one and is untested.
+    // Units the Stage 2 fixture lists are compared in full; every other unit is from a later stage (strand order 5 and up) and is untested.
     const got = Object.fromEntries(all.filter(([k]) => k in expectedStatuses))
     const extra = all.filter(([k]) => !(k in expectedStatuses))
-    const laterStrands = new Set(SKILLS.filter(s => ['decimals', 'ratiosPercent', 'negatives', 'exponents'].includes(s.strand)).map(s => s.id))
+    const later = new Set(STRANDS.filter(st => st.order >= 5).map(st => st.id))
+    const laterStrands = new Set(SKILLS.filter(s => later.has(s.strand)).map(s => s.id))
     for (const [k, status] of extra) expect([k, laterStrands.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
     const want = { ...expectedStatuses }
     for (const u of oneMissNotYet) {
@@ -321,11 +322,12 @@ describe('Stage 3 backup compatibility (Stage 4 §11)', () => {
     return { profile: (await repo.getProfile())!, responses: await repo.responses() }
   }
 
-  test('Stage 3 fixture: every unit keeps its status; any other unit is a Stage 4 one, untested', async () => {
+  test('Stage 3 fixture: every unit keeps its status; any other unit is from a later stage, untested', async () => {
     const { profile, responses } = await imported()
     const all = [...statuses(engineState(profile, responses, now))].map(([k, v]) => [k, v.status] as const)
-    const stage4 = new Set(SKILLS.filter(s => s.strand === 'negatives' || s.strand === 'exponents').map(s => s.id))
-    for (const [k, status] of all.filter(([k]) => !(k in expectedStatuses))) expect([k, stage4.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
+    const later = new Set(STRANDS.filter(st => st.order >= 7).map(st => st.id))
+    const laterSkills = new Set(SKILLS.filter(s => later.has(s.strand)).map(s => s.id))
+    for (const [k, status] of all.filter(([k]) => !(k in expectedStatuses))) expect([k, laterSkills.has(k.split('#')[0]), status]).toEqual([k, true, 'untested'])
     expect(Object.fromEntries(all.filter(([k]) => k in expectedStatuses))).toEqual(expectedStatuses)
   })
 

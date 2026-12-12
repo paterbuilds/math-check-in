@@ -249,6 +249,9 @@ describe('skill map', () => {
     expect(edges.get('ratiosPercent')).toEqual(new Set(['decimals', 'fractions', 'wholeOps']))
     expect(edges.get('negatives')).toEqual(new Set(['numberSense', 'wholeOps', 'decimals']))
     expect(edges.get('exponents')).toEqual(new Set(['wholeOps', 'decimals', 'negatives']))
+    // Spec §7: Geometry and Data have no prerequisites on each other.
+    expect(edges.get('geometry')!.has('data')).toBe(false)
+    expect(edges.get('data')!.has('geometry')).toBe(false)
     expect([...edges.keys()]).toEqual(['numberSense', 'wholeOps', 'fractions', 'measurement', 'decimals', 'ratiosPercent', 'negatives', 'exponents', 'geometry', 'data'])
     const state = new Map<string, 'visiting' | 'done'>()
     const visit = (st: string, path: string[]): void => {
