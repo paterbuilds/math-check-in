@@ -63,8 +63,13 @@ export const areaForPerimeter = (figure: string, d: Dims): Wrong | null => wrong
 export const droppedHalf = (b: number, h: number): Wrong => ({ value: b * h, error: 'formula' })
 /** The slanted side used as the height: ½ × base × slant for a triangle (half), base × slant otherwise (formula). */
 export const slantForHeight = (b: number, slant: number, half: boolean): Wrong | null => wrong(half ? (b * slant) / 2 : b * slant, 'formula')
-/** A side label used for the wrong side, the slanted side taken as the base: ½ × slant × height, or slant × height (misread). */
-export const wrongSide = (slant: number, h: number, half: boolean): Wrong | null => wrong(half ? (slant * h) / 2 : slant * h, 'misread')
+/**
+ * The slanted side taken as the base: ½ × slant × height, or slant × height. On a picture a side label was read for the
+ * wrong side (misread); in words, with no picture to misread, the slanted side stood in for a perpendicular measure
+ * (formula; G4 fix round 1).
+ */
+export const wrongSide = (slant: number, h: number, half: boolean, pictured: boolean): Wrong | null =>
+  wrong(half ? (slant * h) / 2 : slant * h, pictured ? 'misread' : 'formula')
 
 /** The answer to a geometry item's question. */
 export function geoKey(op: GeoOperands): number {
@@ -85,9 +90,10 @@ function productSlips(a: number, b: number, scale = 1): (Wrong | null)[] {
 
 /**
  * Every honest wrong answer to the item, tagged, most diagnostic first (the key, repeats and values ≤ 0 or not whole
- * left out). The same list makes a template's choices and classifies a typed answer (errors/geometry.ts).
+ * left out). The same list makes a template's choices and classifies a typed answer (errors/geometry.ts). `pictured`:
+ * the item shows a picture; only then can a wrong be `misread` (an item without one never carries that tag).
  */
-export function geoWrongs(op: GeoOperands): Wrong[] {
+export function geoWrongs(op: GeoOperands, pictured: boolean): Wrong[] {
   const d = op.dims, f = op.figure
   const key = geoKey(op)
   const list: (Wrong | null)[] = []
@@ -105,21 +111,25 @@ export function geoWrongs(op: GeoOperands): Wrong[] {
     if (f === 'triangle') list.push(wrong(d.a + d.b, 'lostTrack'), wrong(d.b + d.c, 'lostTrack'), wrong(d.a + d.c, 'lostTrack'), wrong(noCarry(d.a + d.b, d.c, '+'), 'regrouping'))
   } else {
     list.push(perimeterForArea(f, d))
-    if (f === 'rectangle') list.push(wrong(d.l + d.w, 'concept'), ...productSlips(d.l, d.w))
+    // Ruling G12: the two dimensions added where the formula multiplies them is formula (design §10, the legs added).
+    if (f === 'rectangle') list.push(wrong(d.l + d.w, 'formula'), ...productSlips(d.l, d.w))
     if (f === 'square') list.push(wrong(2 * d.s, 'concept'), ...productSlips(d.s, d.s))
     if (f === 'unitGrid') {
+      list.push(wrong(d.cols + d.rows, 'formula'))
       // A row or a column miscounted on the picture.
-      list.push(wrong(d.cols + d.rows, 'concept'), wrong((d.rows - 1) * d.cols, 'misread'), wrong((d.rows + 1) * d.cols, 'misread'),
-        wrong(d.rows * (d.cols - 1), 'misread'), wrong(d.rows * (d.cols + 1), 'misread'))
+      if (pictured) {
+        list.push(wrong((d.rows - 1) * d.cols, 'misread'), wrong((d.rows + 1) * d.cols, 'misread'),
+          wrong(d.rows * (d.cols - 1), 'misread'), wrong(d.rows * (d.cols + 1), 'misread'))
+      }
     }
     if (f === 'triangle') {
       list.push(droppedHalf(d.b, d.h))
-      if (d.slant !== undefined) list.push(slantForHeight(d.b, d.slant, true), wrongSide(d.slant, d.h, true))
-      list.push(wrong(d.b + d.h, 'concept'), productSlips(d.b, d.h, 2)[0])
+      if (d.slant !== undefined) list.push(slantForHeight(d.b, d.slant, true), wrongSide(d.slant, d.h, true, pictured))
+      list.push(wrong(d.b + d.h, 'formula'), productSlips(d.b, d.h, 2)[0])
     }
     if (f === 'parallelogram') {
       // The triangle's ½ brought in where there is none: formula, as the ½ dropped is.
-      list.push(slantForHeight(d.b, d.slant, false), wrong((d.b * d.h) / 2, 'formula'), wrongSide(d.slant, d.h, false), productSlips(d.b, d.h)[0])
+      list.push(slantForHeight(d.b, d.slant, false), wrong((d.b * d.h) / 2, 'formula'), wrongSide(d.slant, d.h, false, pictured), wrong(d.b + d.h, 'formula'), productSlips(d.b, d.h)[0])
     }
   }
   const out: Wrong[] = []
@@ -157,7 +167,7 @@ export function geoMade(rng: Rng, n: ChoiceCount, base: Base, op: GeoOperands, t
   const key = geoKey(op)
   const made: Made = { speak: speakPrompt(base.prompt), ...base, geoOperands: op, answer: { kind: 'number', value: key } }
   if (typedOnly || rng.next() < 0.5) return made
-  const choices = honestChoices(rng, key, geoWrongs(op), n)
+  const choices = honestChoices(rng, key, geoWrongs(op, base.visual !== undefined), n)
   return choices ? { ...made, answer: { kind: 'choice', choiceId: choiceIdFor(key) }, choices } : made
 }
 

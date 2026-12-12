@@ -230,11 +230,30 @@ describe('G4 tagged builders (geoCommon)', () => {
     expect(slantForHeight(12, 9, true)).toEqual({ value: 54, error: 'formula' })
     expect(slantForHeight(12, 9, false)).toEqual({ value: 108, error: 'formula' })
     expect(slantForHeight(7, 9, true)).toBeNull()
-    expect(wrongSide(9, 8, true)).toEqual({ value: 36, error: 'misread' })
-    expect(wrongSide(9, 7, true)).toBeNull()
+    expect(wrongSide(9, 8, true, true)).toEqual({ value: 36, error: 'misread' })
+    expect(wrongSide(9, 8, false, true)).toEqual({ value: 72, error: 'misread' })
+    expect(wrongSide(9, 8, true, false)).toEqual({ value: 36, error: 'formula' })
+    expect(wrongSide(9, 7, true, true)).toBeNull()
   })
   test('geoWrongs never lists the key', () => {
-    for (const i of ALL.filter(x => !isSpot(x))) expect(geoWrongs(i.geoOperands!).map(w => w.value), where(i)).not.toContain(geoKey(i.geoOperands!))
+    for (const i of ALL.filter(x => !isSpot(x))) expect(geoWrongs(i.geoOperands!, i.visual !== undefined).map(w => w.value), where(i)).not.toContain(geoKey(i.geoOperands!))
+  })
+})
+
+describe('misread needs a picture (G4 fix round 1)', () => {
+  test('no item without a picture carries a misread choice, and no typed wrong on one classifies misread', () => {
+    const unpictured = ALL.filter(i => i.visual === undefined)
+    expect(unpictured.length).toBeGreaterThan(5000)
+    let typed = 0
+    for (const i of unpictured) {
+      for (const c of i.choices ?? []) expect(c.error, `${where(i)} ${c.label}`).not.toBe('misread')
+      const asTyped: Item = { ...i, answer: { kind: 'number', value: keyValue(i) }, choices: undefined }
+      for (const w of geoWrongs(i.geoOperands!, true)) {
+        expect(classifyError(asTyped, String(w.value)), `${where(i)} typed ${w.value}`).not.toBe('misread')
+        typed++
+      }
+    }
+    expect(typed).toBeGreaterThan(5000)
   })
 })
 

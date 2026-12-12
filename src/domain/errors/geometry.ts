@@ -29,7 +29,7 @@ export function classifyGeometry(item: Item, given: string): ErrorType | null {
   // A whole-number answer: the item's own tagged wrongs (the builders that make its wrong choices, Task G4).
   if (item.answer.kind === 'number' && item.geoOperands) {
     const g = normalizeNumber(given)
-    if (g !== null && g !== item.answer.value) return geoWrongs(item.geoOperands).find(w => w.value === g)?.error ?? null
+    if (g !== null && g !== item.answer.value) return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => w.value === g)?.error ?? null
   }
   return null
 }

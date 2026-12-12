@@ -96,9 +96,14 @@ describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)',
   const rectP = item('rectangle', 'perimeter', { l: 12, w: 5 }, 34)
   const rectA = item('rectangle', 'area', { l: 12, w: 7 }, 84)
   const square = item('square', 'area', { s: 9 }, 81)
-  const tri = item('triangle', 'area', { b: 12, h: 8, slant: 10 }, 48)
-  const par = item('parallelogram', 'area', { b: 18, h: 8, slant: 10 }, 144)
-  const grid = item('unitGrid', 'area', { cols: 7, rows: 4 }, 28)
+  // A picture (a misread needs one); triWords and parWords are the same shapes in words.
+  const pictured = (it: Item): Item => ({ ...it, format: 'visual', visual: { kind: 'shape2d', shape: it.geoOperands!.figure as 'triangle', labels: {} } })
+  const triWords = item('triangle', 'area', { b: 12, h: 8, slant: 10 }, 48)
+  const parWords = item('parallelogram', 'area', { b: 18, h: 8, slant: 10 }, 144)
+  const tri = pictured(triWords)
+  const par = pictured(parWords)
+  const gridWords = item('unitGrid', 'area', { cols: 7, rows: 4 }, 28)
+  const grid: Item = { ...gridWords, format: 'visual', visual: { kind: 'unitGrid', cols: 7, rows: 4 } }
   const sides = item('triangle', 'perimeter', { a: 9, b: 12, c: 15 }, 36)
   const missing = item('rectangle', 'missingSide', { P: 46, l: 15 }, 8)
 
@@ -107,7 +112,7 @@ describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)',
     ['rectangle perimeter: two sides only', rectP, '17', 'concept'],
     ['rectangle perimeter: a side missed', rectP, '29', 'lostTrack'],
     ['rectangle area: the perimeter', rectA, '38', 'formula'],
-    ['rectangle area: added', rectA, '19', 'concept'],
+    ['rectangle area: the two sides added (Ruling G12)', rectA, '19', 'formula'],
     ['rectangle area: a times-table slip', rectA, '86', 'fact'],
     ['rectangle area: a carry dropped', rectA, '74', 'regrouping'],
     ['square area: the perimeter', square, '36', 'formula'],
@@ -119,7 +124,11 @@ describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)',
     ['parallelogram area: halved as a triangle', par, '72', 'formula'],
     ['parallelogram area: the perimeter', par, '56', 'formula'],
     ['parallelogram area: the slanted side for the base', par, '80', 'misread'],
-    ['triangle area: added', tri, '20', 'concept'],
+    ['triangle area: base and height added (Ruling G12)', tri, '20', 'formula'],
+    ['parallelogram area: base and height added (Ruling G12)', par, '26', 'formula'],
+    ['triangle in words: the slanted side for the base (no picture to misread)', triWords, '40', 'formula'],
+    ['parallelogram in words: the slanted side for the base', parWords, '80', 'formula'],
+    ['unit grid: the two sides added (Ruling G12)', grid, '11', 'formula'],
     ['triangle area: a times-table slip', tri, '49', 'fact'],
     ['square area: a times-table slip', square, '90', 'fact'],
     ['missing side: the length not taken away', missing, '23', 'lostTrack'],
@@ -139,5 +148,7 @@ describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)',
     expect(classifyGeometry(rectA, 'twelve')).toBeNull()
     expect(classifyGeometry(rectA, '500')).toBeNull()
     expect(classifyGeometry(rectA, '84.5')).toBeNull()
+    // A unit grid with no picture has no row to miscount.
+    expect(classifyGeometry(gridWords, '21')).toBeNull()
   })
 })
