@@ -92,29 +92,34 @@ export function scisIn(text: string): Sci[] {
 
 /**
  * "Write 4,500,000 in scientific notation." Every choice is written as m × 10ⁿ and exactly one is normalised and right.
- * No two choices share an exponent, so the key is never the odd one out (Task 9 review), and among the normalised
- * choices the key never sits between 10ᵉ⁻¹ and 10ᵉ⁺¹ (R13). On a random side s (kept in range):
- * - the point moved one place (10ᵉ⁺ˢ) and two places (10ᵉ⁺²ˢ), placeValue;
- * - then either the same value not normalised, on the other side (45 × 10⁵ beside 4.5 × 10⁷ and 4.5 × 10⁸), concept;
- * - or a sign flipped (concept): the key's own (10⁻ᵉ) or, half the time, the one-place-off choice's (10⁻⁽ᵉ⁺ˢ⁾), so a
- *   ±pair of exponents does not point at the key.
- * Two choices: one of those wrongs.
+ * No two choices share an exponent (so the key is never the odd one out), and no choice, normalised or not, has 10ᵉ⁻¹
+ * when another has 10ᵉ⁺¹ (so the key never sits visually between them; R13, Task 9 review). On a random side s, kept
+ * in range, the point moved one and two places (10ᵉ⁺ˢ, 10ᵉ⁺²ˢ; placeValue), and then one of:
+ * - a sign flip (half the items; concept): the key's own (10⁻ᵉ), or half the time the one-place-off choice's
+ *   (10⁻⁽ᵉ⁺ˢ⁾), so a ±pair of exponents does not point at the key;
+ * - the point moved three places (10ᵉ⁺³ˢ, in range; placeValue): the key then ends a run, so it is not always inside;
+ * - the same value not normalised two places the other way (450 × 10⁴ beside 4.5 × 10⁷, 4.5 × 10⁸; concept).
+ * Fewer choices: a random subset of those wrongs.
  */
 function toScientific(rng: Rng, n: ChoiceCount): Made {
   const large = rng.next() < 0.55
   const s = drawSci(rng, large)
-  let side: 1 | -1 = rng.next() < 0.5 ? 1 : -1
-  if (!inRange(large, s.exp + 2 * side)) side = side === 1 ? -1 : 1
-  const [one, two] = [1, 2].map(k => ({ mantissa: s.mantissa, exp: s.exp + k * side, error: 'placeValue' as const }))
-  const other = notNormalised(s, side === 1 ? -1 : 1)
-  const flipped = rng.next() < 0.5 ? exponentSignIgnored(s) : { ...exponentSignIgnored(one), error: 'concept' as const }
-  const third = other.exp !== 0 && rng.next() < 0.5 ? other : flipped
-  // Three choices: the two place slips (the key then ends the run), a sign flip with one of them, or (less often, as
-  // it puts the key between two exponents) the unnormalised form with one: the key is the middle exponent about as
-  // often as either end.
-  const r3 = rng.next()
-  const three = r3 < 0.3 ? [one, two] : [r3 < 0.8 || other.exp === 0 ? flipped : other, rng.pick([one, two])]
-  const picked = n === 4 ? [one, two, third] : n === 3 ? three : [rng.pick([one, two, third])]
+  const sides = ([1, -1] as const).filter(d => inRange(large, s.exp + 2 * d))
+  let side: 1 | -1 = sides[rng.int(0, sides.length - 1)]
+  const moved = (k: number): SciWrong => ({ mantissa: s.mantissa, exp: s.exp + k * side, error: 'placeValue' })
+  const roll = rng.next()
+  const flipKey = rng.next() < 0.5
+  let third: 'flip' | 'run' | 'unnorm' = roll < 0.5 ? 'flip' : roll < 0.75 ? 'run' : 'unnorm'
+  if (third === 'run') {
+    const ok = sides.filter(d => inRange(large, s.exp + 3 * d))
+    if (ok.length === 0) third = 'flip'
+    else if (!ok.includes(side)) side = ok[0]
+  }
+  const unnorm = notNormalised(notNormalised(s, side === 1 ? -1 : 1), side === 1 ? -1 : 1)
+  if (third === 'unnorm' && (unnorm.exp === 0 || Math.abs(unnorm.exp) > 9)) third = 'flip'
+  const flipped: SciWrong = flipKey ? exponentSignIgnored(s) : { ...exponentSignIgnored(moved(1)), error: 'concept' }
+  const extra = third === 'flip' ? flipped : third === 'run' ? moved(3) : unnorm
+  const picked = rng.shuffle([moved(1), moved(2), extra]).slice(0, n - 1)
   const prompt = `Write ${standardText(s)} in scientific notation.`
   return {
     skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: s.mantissa, exp: s.exp },

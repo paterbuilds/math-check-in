@@ -592,7 +592,7 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
         if (c.label === keyOf(i)) continue
         const s = sci(c.label)!
         const kind = s.m === k.m && s.mPlaces === k.mPlaces
-          ? (Math.sign(s.exp) !== Math.sign(k.exp) ? 'sign' : [1, 2].includes(Math.abs(s.exp - k.exp)) ? 'moved' : 'other')
+          ? (Math.sign(s.exp) !== Math.sign(k.exp) ? 'sign' : [1, 2, 3].includes(Math.abs(s.exp - k.exp)) ? 'moved' : 'other')
           : 'notNormalised'
         if (!tags.has(kind)) tags.set(kind, new Set())
         tags.get(kind)!.add(c.error!)
@@ -651,7 +651,7 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
   }
 
   test('standard -> scientific: no choice repeats an exponent, so the key is never the odd one out; guessing stays near 1/n', () => {
-    // Measured (fix round 1): n=4 signOdd 33.3%, signPair 42.9%, pair 25.9%, middle 38.9%; n=3 44.5%, 50.4%, 33.0%, 43.4%.
+    // Measured (fix round 2): n=4 signOdd 31.4%, signPair 44.7%, pair 26.6%, middle 24.1%; n=3 41.8%, 49.2%, 34.6%, 32.8%.
     // At n=3, knowing only the sign rule rules out a sign-flipped choice, which leaves two: that is knowledge, not a giveaway.
     const four = guessRates(4), three = guessRates(3)
     expect(four.repeated).toBe(0)
@@ -659,14 +659,14 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
     expect(four.signOdd).toBeLessThanOrEqual(0.4)
     expect(four.signPair).toBeLessThanOrEqual(0.45)
     expect(four.pair).toBeLessThanOrEqual(0.35)
-    expect(four.middle).toBeLessThanOrEqual(0.45)
+    expect(four.middle).toBeLessThanOrEqual(0.3)
     expect(three.signOdd).toBeLessThanOrEqual(0.55)
     expect(three.signPair).toBeLessThanOrEqual(0.55)
     expect(three.pair).toBeLessThanOrEqual(0.4)
-    expect(three.middle).toBeLessThanOrEqual(0.5)
+    expect(three.middle).toBeLessThanOrEqual(0.4)
   })
 
-  test('standard -> scientific: among the normalised choices the key is never between 10ᵉ⁻¹ and 10ᵉ⁺¹, nor always the largest or smallest exponent', () => {
+  test('standard -> scientific: the key is never between 10ᵉ⁻¹ and 10ᵉ⁺¹ (every choice, normalised or not), nor always the largest or smallest exponent', () => {
     for (const n of [3, 4] as const) {
       let flanked = 0, max = 0, min = 0
       const items = sciItems('toScientific', 500, n)
@@ -674,8 +674,7 @@ describe('scientific notation: tagged builders and honest choices (spec §10)', 
         const k = sci(keyOf(i))!.exp
         const all = i.choices!.map(c => sci(c.label)!)
         const es = all.map(c => c.exp)
-        const normal = all.filter(c => { const w = c.m / 10n ** BigInt(c.mPlaces); return w >= 1n && w < 10n }).map(c => c.exp)
-        if (normal.includes(k - 1) && normal.includes(k + 1)) flanked++
+        if (es.includes(k - 1) && es.includes(k + 1)) flanked++
         if (k === Math.max(...es)) max++
         if (k === Math.min(...es)) min++
       }
