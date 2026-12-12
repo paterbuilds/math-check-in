@@ -22,6 +22,7 @@ import { NEGATIVE_TEMPLATES } from './negatives'
 import { NEGATIVE_WORD_TEMPLATES } from './negativeWords'
 import { EXPONENT_TEMPLATES } from './exponents'
 import { SCI_TEMPLATES } from './sciNotation'
+import { EXPONENT_WORD_TEMPLATES } from './exponentWords'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -73,6 +74,7 @@ export function registerNegatives(): void {
 export function registerExponents(): void {
   registerTemplates(EXPONENT_TEMPLATES)
   registerTemplates(SCI_TEMPLATES)
+  registerTemplates(EXPONENT_WORD_TEMPLATES)
 }
 
 /** Registers every template set. Later tasks append their register function here. Idempotent. */

@@ -10,6 +10,9 @@ import { readSigned, sAbs, sCalc, sExpr, signedTypedMade } from '../../src/domai
 import type { SKind } from '../../src/domain/items/negativeCommon'
 import { sdec } from '../../src/domain/signedDec'
 import type { SDec } from '../../src/domain/signedDec'
+import { decEq as decEqT, decLabel, decShift as decShiftT } from '../../src/domain/decimals'
+import { scisIn, sciValue as sciValueT } from '../../src/domain/items/sciNotation'
+import { evalExpr } from '../../src/domain/items/wholeOpsCommon'
 
 const typed = (a: number, b: number, op: Op, skillId: string): Item => ({
   id: 't', skillId, format: 'symbolic', prompt: `${a} ${op} ${b} = ?`, speak: '',
@@ -596,6 +599,144 @@ describe('classifyError: signed items (Negatives, spec §10)', () => {
     expect(checked).toBeGreaterThan(3000)
     for (const k of ['neg-add/word/sign', 'neg-add/word/concept', 'neg-add/symbolic/regrouping', 'neg-subtract/word/concept', 'neg-dec-add-sub/word/sign',
       'neg-mul-div/word/fact', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept', 'neg-meaning/word/sign']) expect(seen, k).toContain(k)
+    expect(unmatched.slice(0, 20)).toEqual([])
+  })
+})
+
+describe('classifyError: exponents and scientific notation (spec §10, Task 10)', () => {
+  registerAllTemplates()
+  const base = { id: 'e', format: 'symbolic' as const, speak: '', seed: 1, templateId: 'e' }
+  /** A typed power item: "What is 3⁴?". */
+  const power = (b: number, e: number, skillId = 'exp-evaluate'): Item => ({
+    ...base, skillId, prompt: `What is ${b}^${e}?`, answer: { kind: 'number', value: b ** e }, expOperands: { base: b, exp: e },
+  })
+  /** A typed root item: "What is √49?" (expOperands: the root, squared). */
+  const root = (k: number): Item => ({ ...base, skillId: 'sqrt', prompt: `What is √${k * k}?`, answer: { kind: 'number', value: k }, expOperands: { base: k, exp: 2 } })
+  /** A typed order-of-operations item as the symbolic template writes it ("2 + 3² = ?"), or a story with its expression. */
+  const ooo = (text: string, value: number, story = false): Item => ({
+    ...base, skillId: 'exp-order-of-ops', format: story ? 'word' : 'symbolic', prompt: story ? 'A story.' : `${text} = ?`,
+    answer: { kind: 'number', value }, expOperands: { base: 0, exp: 2, ...(story ? { expr: text } : {}) },
+  })
+  /** Scientific notation typed as a regular number: m × 10^exp. */
+  const sci = (m: string, exp: number): Item => {
+    const mantissa = parseDecimal(m)!
+    const v = decShiftT(mantissa, exp)
+    return {
+      ...base, skillId: 'sci-notation', prompt: `Write ${m} × 10^${exp} as a regular number.`, expOperands: { mantissa, exp },
+      answer: v.places === 0 ? { kind: 'number', value: v.units } : { kind: 'decimal', units: v.units, places: v.places },
+    }
+  }
+
+  test('spec §10: 3⁴ typed 12 (base × exponent) or 64 (swapped) is concept', () => {
+    expect(classifyError(power(3, 4), '12')).toBe('concept')
+    expect(classifyError(power(3, 4), '64')).toBe('concept')
+  })
+  test('spec §10: √49 typed 24.5 (halved) is concept; √n typed n (the root not taken) is concept (Task 8)', () => {
+    expect(classifyError(root(7), '24.5')).toBe('concept')
+    expect(classifyError(root(7), '49')).toBe('concept')
+    expect(classifyError(root(20), '200')).toBe('concept') // halved, listed first (Task 8 fix round 1)
+    expect(classifyError(root(30), '300')).toBe('placeValue')
+    expect(classifyError(root(30), '3')).toBe('placeValue')
+  })
+  test('spec §10: 10⁴ typed 1000 is placeValue; 4.5 × 10⁶ typed 450000 is placeValue', () => {
+    expect(classifyError(power(10, 4), '1000')).toBe('placeValue')
+    expect(classifyError(power(10, 4), '100,000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '450000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '45,000,000')).toBe('placeValue')
+  })
+  test('spec §10: 3.2 × 10⁻⁴ typed 32000 (the exponent sign ignored) is concept', () => {
+    expect(classifyError(sci('3.2', -4), '32000')).toBe('concept')
+    expect(classifyError(sci('3.2', -4), '32,000')).toBe('concept')
+    expect(classifyError(sci('4.5', 6), '0.0000045')).toBe('lostTrack') // 7 places: no pad takes it
+    expect(classifyError(sci('4.5', 3), '0.0045')).toBe('concept')
+  })
+  test('Task 9 notes: the point moved 2 or 3 places is placeValue; the sign flipped and a place off (−(e + s)) is concept', () => {
+    expect(classifyError(sci('4.5', 6), '45000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '4500')).toBe('placeValue')
+    expect(classifyError(sci('3.2', -4), '0.032')).toBe('placeValue')
+    expect(classifyError(sci('3.2', -4), '3200')).toBe('concept') // 3.2 × 10³: sign flipped, one place off
+    expect(classifyError(sci('3.2', -4), '320000')).toBe('concept') // 3.2 × 10⁵
+    expect(classifyError(sci('4.5', 5), '0.000045')).toBe('concept') // 4.5 × 10⁻⁵
+  })
+  test('spec §10: 2 + 3² typed 25 (the + before the power) is concept; (2 + 3)² typed 13 (each squared first) is concept', () => {
+    expect(classifyError(ooo('2 + 3²', 11), '25')).toBe('concept')
+    expect(classifyError(ooo('(2 + 3)²', 25), '13')).toBe('concept')
+    expect(classifyError(ooo('2 + 3²', 11), '8')).toBe('concept') // 3² worked as 3 × 2
+  })
+  test('stories keep their expression: 4 × 5² + 40 typed 440; 12² − 3² typed 81 (subtracted before squaring) is concept', () => {
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '440')).toBe('concept')
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '80')).toBe('concept')
+    expect(classifyError(ooo('12² − 3²', 135, true), '81')).toBe('concept')
+    expect(classifyError(ooo('12² − 3²', 135, true), '18')).toBe('concept')
+  })
+  test('Task 8 notes: b(b + 1) on a square up to 12² (not 10²) is fact', () => {
+    expect(classifyError(power(7, 2), '56')).toBe('fact')
+    expect(classifyError(power(12, 2), '156')).toBe('fact')
+    expect(classifyError(power(13, 2), '182')).not.toBe('fact')
+  })
+  test('anything else falls through to the existing rules; the right value is never a slip', () => {
+    expect(classifyError(power(3, 4), '81')).toBe('unknown')
+    expect(classifyError(power(3, 4), 'abc')).toBe('lostTrack')
+    expect(classifyError(power(3, 4), '')).toBe('lostTrack')
+    expect(classifyError(power(3, 4), '810')).toBe('placeValue') // a zero too many, as today
+    expect(classifyError(sci('3.2', -4), '0.00032')).toBe('unknown')
+    expect(classifyError(sci('4.5', 6), '4,500,000')).toBe('unknown')
+    expect(classifyError(root(7), '6')).toBe('unknown')
+  })
+
+  /**
+   * A choice item as a typed item answered with each choice's value, or null when its choices have no typed form:
+   * spot-the-mistake (lines), "between 7 and 8" pairs, and "which is larger" (the pick is the diagnosis). Number labels
+   * stay as written; expressions ("3 × 4", "4³") are typed as their value; "m × 10ⁿ" as the regular number.
+   */
+  function typedExp(item: Item): { item: Item; text: (label: string) => string | null } | null {
+    if (item.format === 'spotMistake' || item.templateId === 'sci-notation.compare') return null
+    const key = item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label
+    if (/ and /.test(key)) return null
+    const text = (label: string): string | null => {
+      if (/×\s10/.test(label)) { const [s] = scisIn(label); return decLabel(sciValueT(s)) }
+      if (/^[\d,]+(\.\d+)?$/.test(label)) return label
+      return String(evalExpr(label))
+    }
+    const v = parseDecimal(text(key)!)!
+    const answer: Item['answer'] = v.places === 0 ? { kind: 'number', value: v.units } : { kind: 'decimal', units: v.units, places: v.places }
+    return { item: { ...item, answer, choices: undefined }, text }
+  }
+
+  test('every tagged Exponents distractor, typed as text, classifies to its own tag (300 seeds)', () => {
+    const unmatched: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const skillId of ['exp-meaning', 'exp-evaluate', 'sqrt', 'exp-order-of-ops', 'sci-notation']) {
+      for (const format of ['visual', 'symbolic', 'word'] as const) {
+        for (let seed = 1; seed <= 300; seed++) {
+          let item: Item
+          try { item = generateItem(skillId, { seed, choices: 4, format }) } catch { break }
+          if (item.answer.kind !== 'choice') continue
+          const t = typedExp(item)
+          if (!t) continue
+          const right = parseDecimal(t.text(item.choices!.find(c => c.id === (item.answer as { choiceId: string }).choiceId)!.label)!)!
+          for (const c of item.choices!) {
+            if (!c.error || c.error === 'unknown') continue
+            const typed = t.text(c.label)!
+            const v = parseDecimal(typed)
+            // Not normalised (45 × 10⁵) is the right value in the wrong form: typed, it is the right answer. A sign-flipped
+            // large number (4.5 × 10⁻⁸) has more places than any pad takes: it cannot be typed.
+            if (v && decEqT(v, right)) continue
+            if (!v) continue
+            checked++
+            seen.add(`${skillId}/${format}/${c.error}`)
+            const got = classifyError(t.item, typed)
+            if (got !== c.error) unmatched.push(`${item.templateId} seed ${seed}: ${item.prompt} typed ${typed}: ${got}, wanted ${c.error}`)
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(2000)
+    for (const k of ['exp-meaning/symbolic/concept', 'exp-meaning/visual/concept', 'exp-evaluate/symbolic/concept', 'exp-evaluate/symbolic/placeValue',
+      'exp-evaluate/symbolic/fact', 'exp-evaluate/word/concept', 'exp-evaluate/word/fact', 'sqrt/symbolic/concept', 'sqrt/symbolic/placeValue',
+      'sqrt/visual/concept', 'sqrt/word/concept', 'sqrt/word/placeValue', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept',
+      'sci-notation/symbolic/concept', 'sci-notation/symbolic/placeValue', 'sci-notation/word/concept', 'sci-notation/word/placeValue']) expect(seen, k).toContain(k)
     expect(unmatched.slice(0, 20)).toEqual([])
   })
 })

@@ -69,10 +69,10 @@ describe('registration and coverage', () => {
   })
   test('is idempotent (scientific notation too)', () => {
     const before = expSkills.flatMap(x => templatesFor(x.id)).length
-    expect(templatesFor('sci-notation').length).toBe(4)
+    expect(sciTemplates().length).toBe(4)
     registerExponents(); registerAllTemplates()
     expect(expSkills.flatMap(x => templatesFor(x.id)).length).toBe(before)
-    expect(templatesFor('sci-notation').length).toBe(4)
+    expect(sciTemplates().length).toBe(4)
   })
 })
 
@@ -197,7 +197,8 @@ describe('ranges (spec §7.2)', () => {
     const allowed = new Set([...Array.from({ length: 15 }, (_, k) => (k + 1) ** 2), 400, 900, 2500, 10_000])
     let estimates = 0
     let big = 0
-    for (const i of itemsOf('sqrt', 300)) {
+    // Word stories (Task 10) state the area in words, with no root sign: wordProblems.test.ts checks their ranges.
+    for (const i of itemsOf('sqrt', 300).filter(x => x.format !== 'word')) {
       const m = /√([\d,]+)/.exec(i.prompt)!
       const n = Number(m[1].replace(/,/g, ''))
       if (/between/.test(i.prompt)) {
@@ -217,7 +218,7 @@ describe('ranges (spec §7.2)', () => {
     expect(big).toBeGreaterThan(0)
   })
   test('exp-order-of-ops: every step a whole number ≥ 0, every expression has a power, answers ≤ 999', () => {
-    const items = itemsOf('exp-order-of-ops', 400)
+    const items = itemsOf('exp-order-of-ops', 400).filter(x => x.format !== 'word') // stories: wordProblems.test.ts
     for (const i of items) {
       const exprs = i.format === 'spotMistake'
         ? (i.visual as { lines: string[] }).lines.flatMap(l => /^\d+\. (.+) = (.+)$/.exec(l)!.slice(1, 3))
@@ -405,7 +406,7 @@ function cmpExact(a: Exact, b: Exact): number {
   return x < y ? -1 : x > y ? 1 : 0
 }
 const SCI_IN = /\d+(?:\.\d+)? × 10⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g
-const sciTemplates = (): ItemTemplate[] => templatesFor('sci-notation')
+const sciTemplates = (): ItemTemplate[] => templatesFor('sci-notation').filter(t => t.format !== 'word')
 const sciItems = (id: string, seeds = 500, n: 2 | 3 | 4 = 4): Item[] => {
   const t = sciTemplates().find(x => x.id === `sci-notation.${id}`)!
   return Array.from({ length: seeds }, (_, s) => build(t, s + 1, n))
@@ -720,7 +721,7 @@ describe('scientific notation: read-aloud (spec §8.4)', () => {
       for (const t of templatesFor(sk.id)) {
         for (let seed = 1; seed <= 30; seed++) {
           const i = build(t, seed)
-          if (i.padPlaces !== undefined) expect([t.id, i.answer.kind]).toEqual(['sci-notation.toStandard', 'decimal'])
+          if (i.padPlaces !== undefined) expect([t.skillId, i.answer.kind]).toEqual(['sci-notation', 'decimal'])
         }
       }
     }

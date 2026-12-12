@@ -149,8 +149,12 @@ export interface Item {
   signed?: true
   /** Single-operation signed items (Negatives strand; used to classify typed errors). */
   signedOperands?: { a: SDec; b: SDec; op: Op }
-  /** Exponent items (used to classify typed errors): a power base^exp, or scientific notation mantissa × 10^exp. */
-  expOperands?: { base: number; exp: number } | { mantissa: Dec; exp: number }
+  /**
+   * Exponent items (used to classify typed errors): a power base^exp, or scientific notation mantissa × 10^exp. An
+   * order-of-operations story (Stage 4 Task 10) also keeps its expression as written ("5 × 6² + 40"), which its prompt
+   * does not show; symbolic items are read from the prompt.
+   */
+  expOperands?: { base: number; exp: number; expr?: string } | { mantissa: Dec; exp: number }
   /**
    * Stage 4 (spec §8.2): decimal places the pad takes, when not the kind's fixed limit. Small-number scientific-notation
    * items set 6 (fixed for the skill, never taken from the answer). Items without it use 3 for decimals as before.

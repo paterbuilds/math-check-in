@@ -91,6 +91,7 @@ describe('adaptive engine', () => {
   // Stage 4 Task 5: Negatives adds 7 skills; measured 20-seed max 225 (mean 208.75), so the bound is 225 + 20 = 245.
   // Stage 4 Task 8: four Exponents skills with templates; measured 20-seed max 230 (mean 221.5), still within 245.
   // Stage 4 Task 9: sci-notation added; measured 20-seed max 233 (mean 223.25, min 209), seed 17 230; still within 245.
+  // Stage 4 Task 10: Exponents word stories added; measured 20-seed max 233 (mean 224.25, min 209), seed 17 230; within 245.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()

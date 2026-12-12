@@ -3,6 +3,9 @@ import { decAdd, decCmp, decDiv, decEq, decMul, decNorm, decSub } from '../decim
 import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
+import type { Wrong } from '../items/distractors'
+import { exprWrongs, powerWrongs, rootWrongList, sumFirstWrongs, tokensOf } from '../items/exponentCommon'
+import { sciValue } from '../items/sciNotation'
 import { factSlip as signedFactSlip, signedOpWrongs, sizeWork } from '../items/negativeCommon'
 import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
 import { sCmp, sEq, sNeg } from '../signedDec'
@@ -387,15 +390,70 @@ function classifySigned(item: Item, given: string): ErrorType {
   return 'unknown'
 }
 
+// ---------- exponent items (Stage 4 Exponents, spec §10) ----------
+
+/**
+ * The tagged wrongs of an exponent item, in the order its choices list them (first tag wins), from the Task 8 builders:
+ * a power (powerWrongs: 3⁴ -> 12 or 64 concept, 10⁴ -> 1,000 placeValue, 7² -> 56 fact), a root (rootWrongList: √49 ->
+ * 24.5 or 49 concept, √900 -> 300 or 3 placeValue), or an expression with powers (exprWrongs, then sumFirstWrongs: 2 +
+ * 3² -> 25, 12² − 3² -> 81 concept), read from a story's expOperands.expr or a symbolic prompt "2 + 3² = ?".
+ */
+function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }): Wrong[] {
+  if (item.skillId === 'sqrt') return rootWrongList(ops.base * ops.base, ops.base)
+  if (item.skillId === 'exp-order-of-ops') {
+    const text = ops.expr ?? /^(.+) = \?$/.exec(item.prompt)?.[1]
+    if (!text) return []
+    const t = tokensOf(text)
+    return [...exprWrongs(t), ...sumFirstWrongs(t)].filter((w): w is Wrong => w !== null)
+  }
+  return powerWrongs(ops.base, ops.exp)
+}
+
+/**
+ * Scientific notation (expOperands { mantissa, exp }): the same digits with the point moved. The exponent's sign ignored
+ * (3.2 × 10⁻⁴ -> 32,000), also with a place off (3.2 × 10³), is concept; the same sign with the wrong number of places
+ * (4.5 × 10⁶ -> 450,000 or 45,000,000) is placeValue. Exact (Dec), never a float. Null: other digits.
+ */
+function sciSlip(s: { mantissa: Dec; exp: number }, g: Dec): ErrorType | null {
+  if (decEq(sciValue({ mantissa: s.mantissa, exp: -s.exp }), g)) return 'concept'
+  for (let e = -14; e <= 14; e++) {
+    if (e === s.exp || !decEq(sciValue({ mantissa: s.mantissa, exp: e }), g)) continue
+    return Math.sign(e) === -Math.sign(s.exp) ? 'concept' : 'placeValue'
+  }
+  return null
+}
+
+/**
+ * Exponent items (expOperands, spec §10): a typed value (whole or decimal, commas allowed) matched against the item's own
+ * tagged wrongs; for scientific notation, sciSlip. Null when it is not decided here (unparsable, the right value, or no
+ * match): the existing rules then run as before.
+ */
+function classifyExponent(item: Item, given: string): ErrorType | null {
+  const ops = item.expOperands
+  const answer = item.answer
+  if (!ops || (answer.kind !== 'number' && answer.kind !== 'decimal')) return null
+  const g = parseDecimal(given)
+  if (!g) return null
+  const right = decNorm(answer.kind === 'number' ? { units: answer.value, places: 0 } : { units: answer.units, places: answer.places })
+  if (decEq(g, right)) return null
+  if ('mantissa' in ops) return sciSlip(ops, g)
+  return expWrongs(item, ops).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, g) })?.error ?? null
+}
+
 /**
  * What kind of slip a wrong typed answer looks like. Choice items return the chosen choice's error tag.
- * Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
+ * Signed items and exponent items (their own tagged wrongs) are checked first. Money, time, decimal and fraction answers have their own checks; unit conversions are checked before the number and fraction ones.
  * Typed items with operands are checked in order: regrouping, placeValue, fact, concept, lostTrack, else unknown.
  */
 export function classifyError(item: Item, given: string): ErrorType {
   const answer = item.answer
   if (answer.kind === 'choice') return item.choices?.find(c => c.id === given)?.error ?? 'unknown'
   if (item.signed) return classifySigned(item, given)
+  if (item.expOperands) {
+    // Exponent items: the item's own tagged wrongs first (spec §10); otherwise the existing order.
+    const own = classifyExponent(item, given)
+    if (own) return own
+  }
   if (answer.kind === 'money') return classifyMoney(item, given)
   if (answer.kind === 'time') return classifyTime(item, given)
   if (answer.kind === 'decimal') return classifyDecimal(item, given)

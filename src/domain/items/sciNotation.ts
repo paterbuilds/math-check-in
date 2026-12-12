@@ -104,6 +104,16 @@ export function scisIn(text: string): Sci[] {
 function toScientific(rng: Rng, n: ChoiceCount): Made {
   const large = rng.next() < 0.55
   const s = drawSci(rng, large)
+  const prompt = `Write ${standardText(s)} in scientific notation.`
+  return {
+    skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: s.mantissa, exp: s.exp },
+    answer: { kind: 'choice', choiceId: sciId(s) }, choices: sciChoices(rng, s, n),
+  }
+}
+
+/** The choices of a standard -> scientific item for s, as toScientific describes: the key and n − 1 tagged wrongs. */
+export function sciChoices(rng: Rng, s: Sci, n: ChoiceCount): Choice[] {
+  const large = s.exp > 0
   const sides = ([1, -1] as const).filter(d => inRange(large, s.exp + 2 * d))
   let side: 1 | -1 = sides[rng.int(0, sides.length - 1)]
   const moved = (k: number): SciWrong => ({ mantissa: s.mantissa, exp: s.exp + k * side, error: 'placeValue' })
@@ -120,12 +130,7 @@ function toScientific(rng: Rng, n: ChoiceCount): Made {
   const flipped: SciWrong = flipKey ? exponentSignIgnored(s) : { ...exponentSignIgnored(moved(1)), error: 'concept' }
   const extra = third === 'flip' ? flipped : third === 'run' ? moved(3) : unnorm
   const picked = rng.shuffle([moved(1), moved(2), extra]).slice(0, n - 1)
-  const prompt = `Write ${standardText(s)} in scientific notation.`
-  return {
-    skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), expOperands: { mantissa: s.mantissa, exp: s.exp },
-    answer: { kind: 'choice', choiceId: sciId(s) },
-    choices: rng.shuffle([choiceOf(s), ...picked.map(w => choiceOf(w, w.error))]),
-  }
+  return rng.shuffle([choiceOf(s), ...picked.map(w => choiceOf(w, w.error))])
 }
 
 // ---------- scientific → standard (typed) ----------
@@ -137,12 +142,17 @@ function toScientific(rng: Rng, n: ChoiceCount): Made {
 function toStandard(rng: Rng): Made {
   const large = rng.next() < 0.5
   const s = drawSci(rng, large)
-  const v = sciValue(s)
   const prompt = `Write ${sciText(s)} as a regular number.`
-  const base = { skillId: SCI, format: 'symbolic' as const, prompt, speak: sciSpeak(prompt), expOperands: { mantissa: s.mantissa, exp: s.exp } }
-  return large
-    ? { ...base, answer: { kind: 'number', value: v.units } }
-    : { ...base, answer: { kind: 'decimal', units: v.units, places: v.places }, padPlaces: 6 }
+  return { skillId: SCI, format: 'symbolic', prompt, speak: sciSpeak(prompt), ...standardAnswer(s) }
+}
+
+/** The typed answer for s as a regular number: the whole-number pad when large, the 6-place decimal pad when small. */
+export function standardAnswer(s: Sci): Pick<Made, 'answer' | 'expOperands' | 'padPlaces'> {
+  const v = sciValue(s)
+  const expOperands = { mantissa: s.mantissa, exp: s.exp }
+  return s.exp > 0
+    ? { expOperands, answer: { kind: 'number', value: v.units } }
+    : { expOperands, answer: { kind: 'decimal', units: v.units, places: v.places }, padPlaces: 6 }
 }
 
 // ---------- which is larger or smaller (choices) ----------

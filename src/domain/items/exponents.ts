@@ -4,10 +4,7 @@ import { speakMath } from '../speakMath'
 import { choiceIdFor, formatNumber as fmt } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
-import {
-  addFirstWrong, baseTimesExp, exprChoiceMade, halvedRoot, plusText, powerFirstWrong, powerText, powerZeros, speakPrompt, swappedPower,
-  timesText, workedMade,
-} from './exponentCommon'
+import { exprChoiceMade, exprWrongs, plusText, powerText, powerWrongs, rootWrongList, speakPrompt, timesText, workedMade } from './exponentCommon'
 import type { ExprWrong } from './exponentCommon'
 import { applyAt, leftmostIndex, nextOpIndex, reduce, render } from './orderOfOps'
 import type { Tok } from './orderOfOps'
@@ -61,7 +58,7 @@ function numberChoices(base: Pick<Made, 'skillId' | 'format' | 'prompt'> & Parti
 }
 
 /** solve() answer: the id of the choice worth v, or v as typed text. */
-function answerFor(item: Item, v: number): string {
+export function answerFor(item: Item, v: number): string {
   if (item.answer.kind !== 'choice') return String(v)
   const c = item.choices!.find(x => Number(x.label.replace(/,/g, '')) === v)
   if (!c) throw new Error(`no choice worth ${v} in ${item.id}`)
@@ -177,10 +174,8 @@ function evalPower(rng: Rng): { b: number; e: number } {
  * (placeValue), b(b + 1) for a square in the times table (fact), and one factor too many or too few, one side only
  * ('unknown').
  */
-const evalWrongs = (rng: Rng, b: number, e: number): (Wrong | null)[] => [
-  baseTimesExp(b, e), swappedPower(b, e), ...(b === 10 ? powerZeros(e) : []),
-  e === 2 && b <= 12 && b !== 10 ? { value: b * (b + 1), error: 'fact' } : null,
-  { value: b ** (e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
+export const evalWrongs = (rng: Rng, b: number, e: number): Wrong[] => [
+  ...powerWrongs(b, e), { value: b ** (e > 2 && rng.next() < 0.5 ? e - 1 : e + 1), error: 'unknown' },
 ]
 
 const evalSymbolic: ItemTemplate = {
@@ -230,11 +225,8 @@ const evalSpot: ItemTemplate = {
  * 30, 50, 100 a zero too many or too few (placeValue; k × 10 only when it is not n ÷ 2 or n, as for √400 -> 200, which
  * is halved); one neighbouring root, one side only ('unknown').
  */
-const rootWrongs = (rng: Rng, n: number, k: number): Wrong[] => [
-  halvedRoot(n), { value: n, error: 'concept' },
-  ...(k % 10 === 0 && k * 10 !== n / 2 && k * 10 !== n ? [{ value: k * 10, error: 'placeValue' as const }] : []),
-  ...(k % 10 === 0 ? [{ value: k / 10, error: 'placeValue' as const }] : []),
-  { value: k > 2 && rng.next() < 0.5 ? k - 1 : k + 1, error: 'unknown' },
+export const rootWrongs = (rng: Rng, n: number, k: number): Wrong[] => [
+  ...rootWrongList(n, k), { value: k > 2 && rng.next() < 0.5 ? k - 1 : k + 1, error: 'unknown' },
 ]
 
 /** Which two consecutive whole numbers √n lies between: "7 and 8" (id "b7_8"). */
@@ -330,55 +322,11 @@ const LONG: ((rng: Rng) => Tok[])[] = [
 ]
 
 /** The first power in the tokens: its base (a bracket's value for "(2 + 3)²") and exponent. */
-function firstPower(t: Tok[]): { base: number; exp: number } {
+export function firstPower(t: Tok[]): { base: number; exp: number } {
   const i = t.indexOf('^')
   const exp = t[i + 1] as number
   if (t[i - 1] !== ')') return { base: t[i - 1] as number, exp }
   return { base: reduce(t.slice(t.lastIndexOf('(', i) + 1, i - 1))!, exp }
-}
-
-/** The value worked strictly left to right, ignoring which operation comes first (brackets still first). */
-function leftToRight(t: Tok[]): number | null {
-  try {
-    let cur = t
-    while (cur.length > 1) { const i = leftmostIndex(cur); cur = applyAt(cur, i < 0 ? nextOpIndex(cur) : i) }
-    return cur[0] as number
-  } catch { return null }
-}
-
-/** The value with every power b^e worked as b × e. */
-const powersAsTimes = (t: Tok[]): number | null => reduce(t.map(x => (x === '^' ? '×' : x)))
-
-/**
- * Tagged wrongs (concept), first tag wins: the operation done before the power, the power taken of each bracketed number
- * first, every power worked as base × exponent, and the whole expression worked left to right.
- */
-function oooWrongs(t: Tok[]): (Wrong | null)[] {
-  const out: (Wrong | null)[] = []
-  // "a op b^e" anywhere: (a op b)^e.
-  for (let i = 3; i + 1 < t.length; i++) {
-    if (t[i] !== '^' || typeof t[i - 1] !== 'number' || typeof t[i - 3] !== 'number' || t[i - 4] === '^') continue
-    const op = t[i - 2]
-    if (op !== '+' && op !== '-' && op !== '×') continue
-    const w = addFirstWrong(t[i - 3] as number, op, t[i - 1] as number, t[i + 1] as number)
-    if (w) out.push(firstStepWrong(t, i - 3, i + 1, w))
-  }
-  // "(a op b)^e": a^e op b^e.
-  for (let i = 0; i + 6 < t.length; i++) {
-    if (t[i] !== '(' || t[i + 4] !== ')' || t[i + 5] !== '^') continue
-    const op = t[i + 2]
-    if (op !== '+' && op !== '-') continue
-    const w = powerFirstWrong(t[i + 1] as number, op, t[i + 3] as number, t[i + 6] as number)
-    if (w) out.push(firstStepWrong(t, i, i + 6, w))
-  }
-  for (const v of [powersAsTimes(t), leftToRight(t)]) if (v !== null) out.push({ value: v, error: 'concept' })
-  return out
-}
-
-/** The whole expression's value when tokens lo..hi (inclusive) are worked to the wrong value w. */
-function firstStepWrong(t: Tok[], lo: number, hi: number, w: Wrong): Wrong | null {
-  const v = reduce([...t.slice(0, lo), w.value, ...t.slice(hi + 1)])
-  return v === null ? null : { value: v, error: w.error }
 }
 
 function oooSymbolic(rng: Rng, n: ChoiceCount): Made {
@@ -391,7 +339,7 @@ function oooSymbolic(rng: Rng, n: ChoiceCount): Made {
     const extra = { expOperands: firstPower(toks) }
     const speak = `What is ${speakMath(text)}?`
     if (rng.next() < 0.5) return typed(OOO, 'symbolic', prompt, answer, extra, speak)
-    return numberChoices({ skillId: OOO, format: 'symbolic', prompt, speak, ...extra }, rng, answer, oooWrongs(toks), n)
+    return numberChoices({ skillId: OOO, format: 'symbolic', prompt, speak, ...extra }, rng, answer, exprWrongs(toks), n)
   }
 }
 

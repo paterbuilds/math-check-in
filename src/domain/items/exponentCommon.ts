@@ -4,6 +4,8 @@ import { speakMath } from '../speakMath'
 import { formatNumber, lineChoices } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount } from './generator'
+import { applyAt, leftmostIndex, nextOpIndex, reduce } from './orderOfOps'
+import type { Tok } from './orderOfOps'
 import { evalExpr, speakLines, superscript } from './wholeOpsCommon'
 import type { Made } from './wholeOpsCommon'
 
@@ -56,6 +58,102 @@ export function addFirstWrong(a: number, op: '+' | '-' | '×', b: number, e: num
   const inside = combine(a, op, b)
   const v = inside ** e
   return whole(inside) && whole(v) && v !== combine(a, op, b ** e) ? { value: v, error: 'concept' } : null
+}
+
+/**
+ * The tagged wrongs for b^e, in order (the first tag wins for a value listed twice): base × exponent and swapped
+ * (concept), a zero off for powers of 10 (placeValue), b(b + 1) for a square in the times table (fact; b ≤ 12, not 10).
+ * Choice items add one factor too many or too few ('unknown'); the classifier matches typed answers against this list.
+ */
+export const powerWrongs = (b: number, e: number): Wrong[] => [
+  baseTimesExp(b, e), swappedPower(b, e), ...(b === 10 ? powerZeros(e) : []),
+  ...(e === 2 && b <= 12 && b !== 10 ? [{ value: b * (b + 1), error: 'fact' as const }] : []),
+]
+
+/**
+ * The tagged wrongs for √n (n = k²), in order: halved and the number itself, the root not taken (concept); for 10, 20,
+ * 30, 50 and 100 a zero too many or too few (placeValue; k × 10 only when it is not n ÷ 2 or n, as for √400 -> 200,
+ * which is halved). Choice items add one neighbouring root ('unknown').
+ */
+export const rootWrongList = (n: number, k: number): Wrong[] => [
+  halvedRoot(n), { value: n, error: 'concept' },
+  ...(k % 10 === 0 && k * 10 !== n / 2 && k * 10 !== n ? [{ value: k * 10, error: 'placeValue' as const }] : []),
+  ...(k % 10 === 0 ? [{ value: k / 10, error: 'placeValue' as const }] : []),
+]
+
+// ---------- expressions with powers (exp-order-of-ops) ----------
+
+/** An expression as written ("5 × 6² + 40", "(2 + 3)²") as tokens; a superscript run is '^' and its exponent. */
+export function tokensOf(text: string): Tok[] {
+  const sup = '⁰¹²³⁴⁵⁶⁷⁸⁹'
+  return (text.match(/\d[\d,]*|[⁰¹²³⁴⁵⁶⁷⁸⁹]+|[+\-−×÷()]/g) ?? []).flatMap((t): Tok[] => {
+    if (/^\d/.test(t)) return [Number(t.replace(/,/g, ''))]
+    if (sup.includes(t[0])) return ['^', Number([...t].map(c => sup.indexOf(c)).join(''))]
+    return [t === '−' ? '-' : (t as Tok)]
+  })
+}
+
+/** The value worked strictly left to right, ignoring which operation comes first (brackets still first). */
+function leftToRight(t: Tok[]): number | null {
+  try {
+    let cur = t
+    while (cur.length > 1) { const i = leftmostIndex(cur); cur = applyAt(cur, i < 0 ? nextOpIndex(cur) : i) }
+    return cur[0] as number
+  } catch { return null }
+}
+
+/** The value with every power b^e worked as b × e. */
+const powersAsTimes = (t: Tok[]): number | null => reduce(t.map(x => (x === '^' ? '×' : x)))
+
+/** The whole expression's value when tokens lo..hi (inclusive) are worked to the wrong value w. */
+function firstStepWrong(t: Tok[], lo: number, hi: number, w: Wrong): Wrong | null {
+  const v = reduce([...t.slice(0, lo), w.value, ...t.slice(hi + 1)])
+  return v === null ? null : { value: v, error: w.error }
+}
+
+/**
+ * Tagged wrongs (concept) for an expression with powers, first tag wins: the operation done before the power, the power
+ * taken of each bracketed number first, every power worked as base × exponent, and the whole expression worked left
+ * to right. Each is the whole expression's value with that slip.
+ */
+export function exprWrongs(t: Tok[]): (Wrong | null)[] {
+  const out: (Wrong | null)[] = []
+  // "a op b^e" anywhere: (a op b)^e.
+  for (let i = 3; i + 1 < t.length; i++) {
+    if (t[i] !== '^' || typeof t[i - 1] !== 'number' || typeof t[i - 3] !== 'number' || t[i - 4] === '^') continue
+    const op = t[i - 2]
+    if (op !== '+' && op !== '-' && op !== '×') continue
+    const w = addFirstWrong(t[i - 3] as number, op, t[i - 1] as number, t[i + 1] as number)
+    if (w) out.push(firstStepWrong(t, i - 3, i + 1, w))
+  }
+  // "(a op b)^e": a^e op b^e.
+  for (let i = 0; i + 6 < t.length; i++) {
+    if (t[i] !== '(' || t[i + 4] !== ')' || t[i + 5] !== '^') continue
+    const op = t[i + 2]
+    if (op !== '+' && op !== '-') continue
+    const w = powerFirstWrong(t[i + 1] as number, op, t[i + 3] as number, t[i + 6] as number)
+    if (w) out.push(firstStepWrong(t, i, i + 6, w))
+  }
+  for (const v of [powersAsTimes(t), leftToRight(t)]) if (v !== null) out.push({ value: v, error: 'concept' })
+  return out
+}
+
+/**
+ * "a^e op b^e" (two powers, + or −) worked as (a op b)^e, the operation before the powers: 12² − 3² -> 9² = 81
+ * (concept). Stories of two squares use it; the classifier checks it after exprWrongs.
+ */
+export function sumFirstWrongs(t: Tok[]): Wrong[] {
+  const out: Wrong[] = []
+  for (let i = 0; i + 6 < t.length; i++) {
+    if (typeof t[i] !== 'number' || t[i + 1] !== '^' || typeof t[i + 4] !== 'number' || t[i + 5] !== '^' || t[i + 2] !== t[i + 6]) continue
+    const op = t[i + 3]
+    if ((op !== '+' && op !== '-') || (i > 0 && t[i - 1] !== '+' && t[i - 1] !== '-') || (t[i + 7] !== undefined && t[i + 7] !== '+' && t[i + 7] !== '-' && t[i + 7] !== ')')) continue
+    const inside = op === '+' ? (t[i] as number) + (t[i + 4] as number) : (t[i] as number) - (t[i + 4] as number)
+    if (inside < 0) continue
+    const w = firstStepWrong(t, i, i + 6, { value: inside ** (t[i + 2] as number), error: 'concept' })
+    if (w && w.value !== reduce(t)) out.push(w)
+  }
+  return out
 }
 
 // ---------- choices and worked lines ----------
