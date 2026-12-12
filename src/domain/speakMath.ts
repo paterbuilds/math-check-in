@@ -77,6 +77,9 @@ function speakSymbols(text: string): string {
       return before !== '' && ENDS_NUMBER.test(before[before.length - 1]) ? '−' : ' negative '
     })
     .replace(/√/g, ' the square root of ')
+    // A power of ten in scientific notation ("4 × 10³") reads like every other one there, "ten to the third power"; 10² or
+    // 10³ standing alone ("What is 10³?") is still "ten squared", "ten cubed" (exponents sample review).
+    .replace(/(×\s*10)([²³])(?![⁰¹²³⁴⁵⁶⁷⁸⁹])/g, (_m, times: string, sup: string) => `${times} to the ${sup === '²' ? 'second' : 'third'} power `)
     .replace(SUPERSCRIPT_RUN, sup => ` ${speakPower(sup)} `)
     .replace(/(\d)°([FC]\b)?/g, (_m, d: string, scale: string | undefined) =>
       `${d} degrees${scale === undefined ? '' : scale === 'F' ? ' Fahrenheit' : ' Celsius'}`)

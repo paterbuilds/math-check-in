@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { speakMath } from '../../../src/domain/speakMath'
 import { isCorrect } from '../../../src/domain/answers'
 import { createRng } from '../../../src/domain/rng'
 import { SKILLS } from '../../../src/domain/skillmap'
@@ -748,6 +749,23 @@ describe('scientific notation: read-aloud (spec §8.4)', () => {
       const [a, b] = [Number(i.prompt[6]), Number(i.prompt[8])]
       expect(i.speak).toBe(`Write ${DIGIT[a]} point ${DIGIT[b]} times ten to the sixth power as a regular number.`)
     }
+  })
+  test('choices and worked lines, as a screen reader hears them (speakMath), read every power of ten the same way: never "ten squared" or "ten cubed"', () => {
+    let squaredOrCubed = 0
+    for (const t of templatesFor('sci-notation')) {
+      for (let seed = 1; seed <= 600; seed++) {
+        const i = build(t, seed)
+        const texts = [...(i.choices ?? []).map(c => c.label), ...((i.visual as { lines?: string[] } | undefined)?.lines ?? [])].filter(x => /× 10/.test(x))
+        for (const x of texts) {
+          if (/× 10[²³](?![⁰¹²³⁴⁵⁶⁷⁸⁹])/.test(x)) squaredOrCubed++
+          expect(speakMath(x), x).not.toMatch(/ten (squared|cubed)/)
+        }
+        expect(i.speak, i.prompt).not.toMatch(/ten (squared|cubed)/)
+      }
+    }
+    expect(squaredOrCubed).toBeGreaterThan(0)
+    // A power of ten on its own (exp-evaluate: "What is 10³?") is still "ten cubed".
+    expect(speakMath('What is 10³?')).toBe('What is ten cubed?')
   })
   test('standard -> scientific never reads out the answer (no "times ten" in its read-aloud)', () => {
     for (const i of sciItems('toScientific', 300)) expect(i.speak, i.prompt).not.toMatch(/times|power/)

@@ -125,7 +125,8 @@ const EVAL = 'exp-evaluate'
  */
 const evalRoom = story(EVAL, 'room', (rng, { choices }) => {
   const s = rng.pick([8, 9, 11, 12])
-  const room = rng.pick(['bedroom', 'home office', 'living room', 'storage room', 'meeting room'])
+  // A living room or meeting room 8 or 9 feet across is not a real one (sample review).
+  const room = rng.pick(s >= 11 ? ['bedroom', 'home office', 'living room', 'storage room', 'meeting room'] : ['bedroom', 'home office', 'storage room', 'laundry room'])
   const floor = rng.pick(['carpet', 'vinyl flooring', 'wood flooring', 'floor tile'])
   const prompt = `A square ${room} measures ${s} feet on each side. How many square feet of ${floor} will cover the whole floor?`
   return numberStory(rng, choices, EVAL, prompt, s * s, [], { expOperands: { base: s, exp: 2 } }, true)
@@ -209,11 +210,12 @@ const OOO = 'exp-order-of-ops'
  * classifier's order so a value keeps one tag: the expression's tagged wrongs (exprWrongs, sumFirstWrongs; concept),
  * then the story's own slips (storyExprWrongs: the square dropped, one power as base × exponent, the price paid on the
  * fee, concept; the fee, the island or the price left out, one rug, lostTrack). Any 10 times the answer or more is left out
- * (a left-to-right reading of 12² − 3² is (144 − 3)², which no one would offer for a floor).
+ * (a left-to-right reading of 12² − 3² is (144 − 3)², which no one would offer for a floor), and so is any tenth of it or
+ * less (10 − 3² = 1 square foot of a 10-foot kitchen's floor; sample review).
  */
 function oooStory(rng: Rng, n: ChoiceCount, prompt: string, toks: Tok[]): Made {
   const value = reduce(toks)!
-  const wrongs = [...exprWrongs(toks), ...sumFirstWrongs(toks), ...storyExprWrongs(toks)].filter(w => w && w.value < 10 * value)
+  const wrongs = [...exprWrongs(toks), ...sumFirstWrongs(toks), ...storyExprWrongs(toks)].filter(w => w && w.value < 10 * value && w.value > value / 10)
   return numberStory(rng, n, OOO, prompt, value, wrongs, { expOperands: { ...firstPower(toks), expr: render(toks) } })
 }
 /** Pavers for a square patio plus delivery: price × side² + fee. */

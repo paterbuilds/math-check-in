@@ -72,10 +72,11 @@ export function drawSci(rng: Rng, large: boolean): Sci {
   return { mantissa: { units: Number(digits), places }, exp }
 }
 
-/** Read-aloud: speakMath as a sentence, with every power of ten read the same way ("ten to the third power", not "ten cubed"). */
+/**
+ * Read-aloud: speakMath as a sentence. speakMath reads every power of ten after a "×" the same way ("ten to the third
+ * power", not "ten cubed"), so a screen reader hears choices and worked lines as Read aloud says them (sample review).
+ */
 export const sciSpeak = (text: string): string => speakPrompt(text)
-  .replace(/\bten squared\b/g, 'ten to the second power')
-  .replace(/\bten cubed\b/g, 'ten to the third power')
 
 const choiceOf = (s: Sci, error?: ErrorType): Choice => ({ id: sciId(s), label: sciText(s), ...(error ? { error } : {}) })
 

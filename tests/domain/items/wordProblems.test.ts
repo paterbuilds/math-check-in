@@ -647,3 +647,32 @@ describe('exponent word problems (Task 10)', () => {
     }
   })
 })
+
+describe('exponent word problems: sample-review regressions', () => {
+  const its = (id: string, seeds = 600): Item[] => {
+    const t = EXPONENT_WORD_TEMPLATES.find(x => x.id === id)!
+    return [2, 3, 4].flatMap(n => Array.from({ length: seeds }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n as 2 | 3 | 4)))
+  }
+  test('a square room is a believable size: a living room or meeting room is at least 11 feet on a side', () => {
+    const rooms = its('exp-evaluate.story.room')
+    expect(rooms.some(i => /living room|meeting room/.test(i.prompt))).toBe(true)
+    for (const i of rooms) {
+      const s = Number(/measures (\d+) feet/.exec(i.prompt)![1])
+      if (/living room|meeting room/.test(i.prompt)) expect(s, i.prompt).toBeGreaterThanOrEqual(11)
+    }
+  })
+  test('order-of-operations story choices are a believable size: every wrong is more than a tenth of the answer', () => {
+    // 10 − 3² = 1 square foot of a 10-foot kitchen's floor is not an answer anyone would weigh against 91.
+    let seen = 0
+    for (const id of ['exp-order-of-ops.story.patio', 'exp-order-of-ops.story.island', 'exp-order-of-ops.story.rugs']) {
+      for (const i of its(id).filter(x => x.choices)) {
+        const key = Number(i.choices!.find(c => c.id === (i.answer as { choiceId: string }).choiceId)!.label.replace(/,/g, ''))
+        for (const c of i.choices!) {
+          seen++
+          expect(Number(c.label.replace(/,/g, '')), `${i.prompt} ${c.label}`).toBeGreaterThan(key / 10)
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(500)
+  })
+})
