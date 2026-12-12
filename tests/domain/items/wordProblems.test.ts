@@ -459,8 +459,9 @@ describe('negative-number word problems', () => {
         expect(it.choices!.filter(c => c.error === 'wholeNumberThinking'), `${it.id}: ${it.prompt}`).toHaveLength(1)
       }
     }
-    // Ruling T8: neg-meaning and neg-subtract stories are typed (their wording fixes the answer's sign).
-    const typedOnly = ['neg-meaning', 'neg-subtract']
+    // Ruling T8: neg-meaning and neg-subtract stories are typed (their wording fixes the answer's sign); so are the
+    // neg-mul-div stories (final review I1).
+    const typedOnly = ['neg-meaning', 'neg-subtract', 'neg-mul-div']
     for (const skillId of new Set(NEGATIVE_WORD_TEMPLATES.map(t => t.skillId).filter(s => s !== 'neg-compare'))) {
       const all = NEGATIVE_WORD_TEMPLATES.filter(t => t.skillId === skillId).flatMap(t => items(t, 60))
       expect(all.some(i => i.answer.kind === 'choice'), skillId).toBe(!typedOnly.includes(skillId))

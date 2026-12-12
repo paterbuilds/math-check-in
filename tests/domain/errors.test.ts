@@ -602,7 +602,8 @@ describe('classifyError: signed items (Negatives, spec §10)', () => {
     // neg-meaning and neg-subtract stories are typed (their wording fixes the sign), so their tags are met typed.
     for (const k of ['neg-add/word/sign', 'neg-add/symbolic/sign', 'neg-add/symbolic/concept', 'neg-add/word/concept',
       'neg-subtract/symbolic/concept', 'neg-dec-add-sub/symbolic/concept', 'neg-dec-add-sub/word/sign',
-      'neg-mul-div/word/fact', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept']) expect(seen, k).toContain(k)
+      'neg-mul-div/symbolic/sign', 'neg-mul-div/symbolic/fact', 'abs-value/word/concept']) expect(seen, k).toContain(k)
+    // Final review I1: neg-mul-div stories are typed (each shape fixes the sign), so their fact tags are met typed.
     expect(unmatched.slice(0, 20)).toEqual([])
   })
 })
@@ -620,13 +621,22 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     expect(classifyError(tile(4, 3), '3')).toBe('concept')
     expect(classifyError(tile(4, 3), '12')).toBe('concept')
     expect(classifyError(tile(4, 3), '64')).toBe('lostTrack')
+    // Final review I2: "How many 7s are multiplied together to make 7²?" (answer 2): 1 (7 × 2 holds one 7) is concept;
+    // the base copied (7) and the value (49) are lostTrack.
+    const howMany = (b: number, e: number): Item => ({ ...tile(b, e), prompt: `This square of tiles shows ${b}${e === 2 ? '²' : '³'}. How many ${b}s are multiplied together to make ${b}${e === 2 ? '²' : '³'}?`, answer: { kind: 'number', value: e } }) as Item
+    expect(classifyError(howMany(7, 2), '1')).toBe('concept')
+    expect(classifyError(howMany(7, 2), '7')).toBe('lostTrack')
+    expect(classifyError(howMany(7, 2), '49')).toBe('lostTrack')
+    expect(classifyError(howMany(4, 3), '4')).toBe('lostTrack')
+    expect(classifyError(howMany(4, 3), '1')).toBe('concept')
     // The generated items carry expOperands, so the same tags hold for them.
     let seen = 0
     for (let seed = 1; seed <= 200; seed++) {
       const it = generateItem('exp-meaning', { seed, choices: 2, format: 'visual' })
       if (it.answer.kind === 'choice') continue
       const { base, exp } = it.expOperands as { base: number; exp: number }
-      if (exp !== base) expect(classifyError(it, String(exp)), it.prompt).toBe('concept')
+      if (/How many/.test(it.prompt)) expect(classifyError(it, String(base)), it.prompt).toBe('lostTrack')
+      else expect(classifyError(it, String(exp)), it.prompt).toBe('concept')
       seen++
     }
     expect(seen).toBeGreaterThan(0)

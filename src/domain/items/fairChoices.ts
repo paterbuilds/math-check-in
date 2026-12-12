@@ -2,7 +2,7 @@ import type { Rng } from '../rng'
 
 /**
  * Fair choice sets for Stage 4 (Ruling T7 sweep). A test-wise student who never works the problem may pick by one fixed
- * rule: a rank (the smallest, the largest …), the middle, the choice that stands alone or sits in a cluster, the most
+ * rule: a rank (the smallest, the largest …), the middle, the choice that stands alone or sits in a cluster, the farthest from its nearest neighbour, the most
  * trailing zeros, the perfect square, cube or power, the only positive or negative, the odd sign out, a ± pair or the
  * choice outside one, the largest or smallest size, or for expressions the most or fewest terms, the odd form out or a
  * shared term count. These are the rules of the test battery (tests/helpers/cueBattery.ts), restated here so a
@@ -58,6 +58,12 @@ export function keyScores(opts: CueOpt[]): Map<string, number> {
   if (!opts.some(o => o.form)) {
     const isolated = opts.filter(o => !opts.some(p => p !== o && near(o.v, p.v)))
     add('isolated', isolated)
+    if (opts.length >= 3) {
+      // The farthest from its nearest neighbour, on the choices' own scale (final review M1).
+      const gap = (o: CueOpt): number => Math.min(...opts.filter(p => p !== o).map(p => Math.abs(p.v - o.v)))
+      const best = Math.max(...opts.map(gap))
+      add('farthest', opts.filter(o => gap(o) === best))
+    }
     add('clustered', opts.filter(o => !isolated.includes(o)))
     const z = Math.max(...opts.map(o => zeros(o.v)))
     add('zeros', z > 0 ? opts.filter(o => zeros(o.v) === z) : [])

@@ -87,24 +87,35 @@ function meaningWrongs(b: number, e: number, conceptOnly = false): ExprWrong[] {
  * counting the tiles, so it asks for the missing factor, "7² = 7 × ?" (a cube: "4³ = 4 × 4 × ?"), answer the base. Its
  * typed slips (missingFactorWrongs in classify) are the exponent (2: 7² read as 7 × 2, concept, spec §10), the base
  * times the exponent (14, concept) and the power's value (49, lostTrack: the whole power, not the blank).
+ * Final review I2: the base is printed twice in that question, so copying a shown number found it. Half the typed items
+ * ask instead "How many 7s are multiplied together to make 7²?" (answer the exponent; slips in classify, howManyWrongs),
+ * so copying a number shown is right half the time at most, and 7² read as 7 × 2 (one 7) is still caught. A typed item
+ * never has the base equal to the exponent (3³), where every number shown would be the answer.
  */
 const meaningVisual: ItemTemplate = {
   id: `${MEANING}.visual`, skillId: MEANING, format: 'visual',
   make(rng, { choices }) {
-    const cube = rng.next() < 0.4
-    const b = cube ? rng.int(2, 5) : rng.int(3, 9)
-    const e = cube ? 3 : 2
-    const pw = powerText(b, e)
-    const shows = cube ? `This cube of blocks shows ${pw}.` : `This square of tiles shows ${pw}.`
-    const extra = { visual: cube ? { kind: 'tileSquare' as const, side: b, cube: true as const } : { kind: 'tileSquare' as const, side: b }, expOperands: { base: b, exp: e } }
-    const made = exprChoiceMade({ skillId: MEANING, format: 'visual', prompt: `${shows} Which means the same as ${pw}?`, ...extra }, rng, timesText(b, e), meaningWrongs(b, e), choices)
-    if (made) return made
-    const prompt = `${shows} Fill in the missing number: ${pw} = ${Array(e - 1).fill(b).join(' × ')} × ?`
-    return typed(MEANING, 'visual', prompt, b, extra, speakPrompt(prompt).replace(/ times\?$/, ' times what number?'))
+    for (;;) {
+      const cube = rng.next() < 0.4
+      const b = cube ? rng.int(2, 5) : rng.int(3, 9)
+      const e = cube ? 3 : 2
+      const pw = powerText(b, e)
+      const shows = cube ? `This cube of blocks shows ${pw}.` : `This square of tiles shows ${pw}.`
+      const extra = { visual: cube ? { kind: 'tileSquare' as const, side: b, cube: true as const } : { kind: 'tileSquare' as const, side: b }, expOperands: { base: b, exp: e } }
+      const made = exprChoiceMade({ skillId: MEANING, format: 'visual', prompt: `${shows} Which means the same as ${pw}?`, ...extra }, rng, timesText(b, e), meaningWrongs(b, e), choices)
+      if (made) return made
+      if (b === e) continue
+      if (rng.next() < 0.5) {
+        const prompt = `${shows} How many ${b}s are multiplied together to make ${pw}?`
+        return typed(MEANING, 'visual', prompt, e, extra, speakPrompt(prompt).replace(/\bsixs\b/g, 'sixes')) // "6s" is read "sixes"
+      }
+      const prompt = `${shows} Fill in the missing number: ${pw} = ${Array(e - 1).fill(b).join(' × ')} × ?`
+      return typed(MEANING, 'visual', prompt, b, extra, speakPrompt(prompt).replace(/ times\?$/, ' times what number?'))
+    }
   },
   solve: item => {
     const { base, exp } = powerIn(item.prompt)
-    if (item.answer.kind !== 'choice') return String(base)
+    if (item.answer.kind !== 'choice') return String(/How many \d+s are multiplied/.test(item.prompt) ? exp : base)
     return item.choices!.find(c => c.label === timesText(base, exp))!.id
   },
 }

@@ -20,7 +20,8 @@ import type { Item } from '../../src/domain/types'
  *
  * Rules on values: each rank by value (smallest … largest); the middle (nearest the midpoint of the smallest and largest,
  * inner choices only); the isolated choices (no other within 2–100, or within a tenth of the larger for big numbers) and
- * the clustered ones (the rest); the most trailing zeros; the perfect squares, the perfect cubes and the perfect powers
+ * the clustered ones (the rest); the farthest from the others (the largest gap to its nearest neighbour, 3+ choices;
+ * final review M1); the most trailing zeros; the perfect squares, the perfect cubes and the perfect powers
  * (b^e, b and e at least 2; amended T7, fix round 3); for scientific notation, the odd exponent out (the one exponent
  * seen once while another repeats) and the largest or smallest exponent.
  * Signed values (T7 sweep): the positives, the negatives, the odd sign out (the one choice whose sign no other shares),
@@ -136,6 +137,16 @@ export const SHAPE_SIGN = 'sign by prompt shape'
 /** A prompt with its numbers replaced by "#" ("What is −3 − (−8)?" -> "What is # − (#)?"). */
 export const promptShape = (prompt: string): string => prompt.replace(/[−-]?\$?\d[\d,]*(\.\d+)?/g, '#')
 
+/**
+ * The choices farthest from their nearest neighbour (final review M1): "isolated" uses a fixed nearness (within 100),
+ * blind to small values ({11, 91, 14}: 91 stands out), so this rule measures it on the choices' own scale.
+ */
+function farthest<T extends { v: number }>(opts: T[]): T[] {
+  const gap = (o: T): number => Math.min(...opts.filter(p => p !== o).map(p => Math.abs(p.v - o.v)))
+  const best = Math.max(...opts.map(gap))
+  return opts.filter(o => gap(o) === best)
+}
+
 export function cueRates(items: Item[], exempt: (rule: string) => boolean = () => false): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
   const add = (rule: string, opts: Opt[], set: Opt[]): void => {
@@ -179,6 +190,7 @@ export function cueRates(items: Item[], exempt: (rule: string) => boolean = () =
     if (!opts.some(o => o.form)) {
       const isolated = opts.filter(o => !opts.some(p => p !== o && near(o.v, p.v)))
       add('isolated', opts, isolated)
+      if (opts.length >= 3) add('farthest from the others', opts, farthest(opts))
       add('clustered', opts, opts.filter(o => !isolated.includes(o)))
       const z = Math.max(...opts.map(o => zeros(o.v)))
       add('most trailing zeros', opts, z > 0 ? opts.filter(o => zeros(o.v) === z) : [])

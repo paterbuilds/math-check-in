@@ -240,23 +240,56 @@ describe('ranges (spec §7.2)', () => {
 })
 
 describe('skill-specific items', () => {
-  test('exp-meaning: a typed tile picture asks the missing factor (Ruling T8: never a tile count), answer the base', () => {
-    const typedVis = itemsOf('exp-meaning', 300, 'visual').filter(i => i.answer.kind !== 'choice')
-    expect(typedVis.length).toBeGreaterThan(0)
+  test('exp-meaning: a typed tile picture asks the missing factor or how many factors (never a tile count); slips tagged', () => {
+    const typedVis = itemsOf('exp-meaning', 400, 'visual').filter(i => i.answer.kind !== 'choice')
+    let missing = 0, howMany = 0
     for (const i of typedVis) {
       const v = i.visual as { side: number; cube?: true }
+      const b = v.side, e = v.cube ? 3 : 2
+      expect(b, i.prompt).not.toBe(e) // 3³: every number shown would be the answer
+      if (/How many \d+s are multiplied together/.test(i.prompt)) {
+        // Final review I2: answer the exponent; 1 (7² as 7 × 2, one 7) concept; the base copied or the value lostTrack.
+        howMany++
+        expect(i.prompt, i.prompt).toMatch(new RegExp(`How many ${b}s are multiplied together to make ${b}[²³]\\?$`))
+        expect(i.answer, i.prompt).toEqual({ kind: 'number', value: e })
+        expect(i.speak, i.prompt).not.toMatch(/sixs/)
+        expect(classifyError(i, '1'), i.prompt).toBe('concept')
+        expect(classifyError(i, String(b)), i.prompt).toBe('lostTrack')
+        expect(classifyError(i, String(b ** e)), i.prompt).toBe('lostTrack')
+        continue
+      }
+      missing++
       expect(i.prompt, i.prompt).not.toMatch(/how many/i)
-      expect(i.prompt, i.prompt).toMatch(v.cube ? new RegExp(`= ${v.side} × ${v.side} × \\?$`) : new RegExp(`= ${v.side} × \\?$`))
-      expect(i.answer, i.prompt).toEqual({ kind: 'number', value: v.side })
+      expect(i.prompt, i.prompt).toMatch(v.cube ? new RegExp(`= ${b} × ${b} × \\?$`) : new RegExp(`= ${b} × \\?$`))
+      expect(i.answer, i.prompt).toEqual({ kind: 'number', value: b })
       expect(i.speak, i.prompt).toMatch(/times what number\?$/)
       // The exponent read as a factor (7² -> 7 × 2) and the base times the exponent are concept; the power's value is
       // lostTrack (Ruling T8, spec §10).
-      const e = v.cube ? 3 : 2
-      if (e !== v.side) expect(classifyError(i, String(e)), i.prompt).toBe('concept')
-      expect(classifyError(i, String(v.side * e)), i.prompt).toBe('concept')
-      expect(classifyError(i, String(v.side ** e)), i.prompt).toBe('lostTrack')
-      expect(classifyError(i, String(v.side)), i.prompt).toBe('unknown')
+      expect(classifyError(i, String(e)), i.prompt).toBe('concept')
+      expect(classifyError(i, String(b * e)), i.prompt).toBe('concept')
+      expect(classifyError(i, String(b ** e)), i.prompt).toBe('lostTrack')
+      expect(classifyError(i, String(b)), i.prompt).toBe('unknown')
     }
+    expect(missing).toBeGreaterThan(20)
+    expect(howMany).toBeGreaterThan(20)
+  })
+  test('exp-meaning: copying a number shown in a typed tile prompt is right at most half the time (final review I2)', () => {
+    const typedVis = Array.from({ length: 1000 }, (_, s) => instantiate(templatesFor('exp-meaning').find(x => x.format === 'visual')!, createRng(s + 1), s + 1, 2))
+      .filter(i => i.answer.kind === 'number')
+    expect(typedVis.length).toBeGreaterThan(200)
+    let anyShown = 0, base = 0, exponent = 0
+    for (const i of typedVis) {
+      const right = (i.answer as { value: number }).value
+      const { base: b, exp: e } = i.expOperands as { base: number; exp: number }
+      const shown = [...new Set([b, e])] // the digits printed, and the power's superscript
+      anyShown += shown.filter(x => x === right).length / shown.length
+      base += b === right ? 1 : 0
+      exponent += e === right ? 1 : 0
+    }
+    expect(anyShown / typedVis.length).toBeLessThanOrEqual(0.5)
+    // Always copying the base, or always the exponent, is right on one question form only (about half).
+    expect(base / typedVis.length).toBeLessThanOrEqual(0.58)
+    expect(exponent / typedVis.length).toBeLessThanOrEqual(0.58)
   })
   test('exp-meaning: square and cube tile pictures name the matching power; the side is the base', () => {
     const vis = itemsOf('exp-meaning', 300, 'visual')

@@ -91,6 +91,9 @@ describe('Ruling T7 cue battery over every Stage 4 choice template (T7 sweep)', 
   const ALWAYS_TYPED = [
     'neg-meaning.visual', 'neg-meaning.story.forecast', 'neg-meaning.story.sealevel', 'neg-meaning.story.overdraft',
     'abs-value.story.bill', 'neg-subtract.story.temperature', 'neg-subtract.story.elevation', 'neg-subtract.story.garage',
+    // Final review I1: every neg-mul-div story shape fixes the answer's sign (times and share negative, how many and
+    // cancelled fees positive), so the stories are typed.
+    'neg-mul-div.story.temperature', 'neg-mul-div.story.diver', 'neg-mul-div.story.fees',
     'exp-evaluate.story.codes', 'exp-evaluate.story.crate', 'exp-evaluate.story.room', 'sqrt.visual', 'sqrt.story.garden',
     'sqrt.story.lot', 'sqrt.story.tiles', 'exp-order-of-ops.story.island', 'exp-order-of-ops.story.patio',
     'exp-order-of-ops.story.rugs', 'sci-notation.toStandard', 'sci-notation.story.population', 'sci-notation.story.storage',
@@ -107,6 +110,29 @@ describe('Ruling T7 cue battery over every Stage 4 choice template (T7 sweep)', 
       seen.push(t.id)
     }
     expect(ALWAYS_TYPED.filter(id => !seen.includes(id))).toEqual([])
+  }, 60_000)
+  test('× and ÷ choice sets always hold −key; the key is positive about half the time, overall and within each prompt shape (final review I1)', () => {
+    for (const t of STAGE4.filter(x => x.skillId === 'neg-mul-div')) {
+      const shapes = new Map<string, [number, number]>()
+      let neg = 0, total = 0
+      for (const n of [2, 3, 4] as const) {
+        for (let seed = 1; seed <= 1000; seed++) {
+          const it = instantiate(t, createRng(seed), seed, n)
+          if (!it.choices) continue
+          const key = it.choices.find(c => c.id === (it.answer as { choiceId: string }).choiceId)!.label
+          const minus = key.startsWith('−') ? key.slice(1) : `−${key}`
+          expect(it.choices.map(c => c.label), it.prompt).toContain(minus)
+          expect(it.choices.length, it.prompt).not.toBe(3)
+          const isNeg = key.startsWith('−')
+          neg += isNeg ? 1 : 0; total++
+          const k = promptShape(it.prompt), g = shapes.get(k) ?? [0, 0]
+          g[0] += isNeg ? 1 : 0; g[1]++; shapes.set(k, g)
+        }
+      }
+      if (!total) continue
+      expect([t.id, Math.abs(neg / total - 0.5) <= 0.05], `${t.id}: ${neg}/${total} negative`).toEqual([t.id, true])
+      for (const [k, [ng, all]] of shapes) if (all >= 100) expect([k, Math.abs(ng / all - 0.5) <= 0.08], `${k}: ${ng}/${all}`).toEqual([k, true])
+    }
   }, 60_000)
   test('every choice item of these templates is read by the battery (no label it cannot read)', () => {
     const unread: string[] = []

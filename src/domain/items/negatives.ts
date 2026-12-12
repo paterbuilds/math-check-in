@@ -522,9 +522,13 @@ const decSpot: ItemTemplate = {
 const MD = 'neg-mul-div'
 
 /** a × b (factors 2–12) or a ÷ b (divisor and quotient 2–12); at least one negative, every sign combination. */
-function mulDivOperands(rng: Rng): { a: SDec; b: SDec; op: '×' | '÷' } {
+/**
+ * signHalf (final review I1, "What is a × b?" items): both negative half the time, so the answer is positive about half
+ * the time (each mixed-sign order a quarter); otherwise the three sign patterns are equally likely (spot the mistake).
+ */
+function mulDivOperands(rng: Rng, signHalf = false): { a: SDec; b: SDec; op: '×' | '÷' } {
   const op = rng.pick(['×', '÷'] as const)
-  const combo = rng.pick(['-+', '+-', '--'] as const)
+  const combo = signHalf ? rng.pick(['-+', '+-', '--', '--'] as const) : rng.pick(['-+', '+-', '--'] as const)
   const x = rng.int(2, 12), y = rng.int(2, 12)
   const [sa, sb] = [combo[0] === '-' ? -1 : 1, combo[1] === '-' ? -1 : 1]
   return op === '×' ? { a: sInt(sa * x), b: sInt(sb * y), op } : { a: sInt(sa * x * y), b: sInt(sb * y), op }
@@ -532,7 +536,7 @@ function mulDivOperands(rng: Rng): { a: SDec; b: SDec; op: '×' | '÷' } {
 
 const mdSymbolic: ItemTemplate = {
   id: `${MD}.symbolic`, skillId: MD, format: 'symbolic',
-  make(rng, { choices }) { return opMade(rng, MD, choices, () => mulDivOperands(rng), null) },
+  make(rng, { choices }) { return opMade(rng, MD, choices, () => mulDivOperands(rng, true)) },
   solve: solveOpPrompt,
 }
 

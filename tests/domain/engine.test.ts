@@ -98,6 +98,8 @@ describe('adaptive engine', () => {
   // Ruling T8 (sign fair within prompt shapes; tile items ask the power): seed 17 228 -> 228, mean 224.7 -> 223.8, max 232
   // -> 231, min 209. T8 fix round 2 (a negative kept in every operation item; tile slip tagged): unchanged, 228 / 223.8 /
   // 231 / 209.
+  // Final review fix wave (× ÷ sign rule, tile question varies, isolation cue): seed 17 228 -> 228, mean 223.8 -> 223.15,
+  // max 231, min 209.
   test('knows-everything student finishes in ≤ 245 questions with every measurable skill mastered or assumed', () => {
     const r = run(knowsEverything())
     expect(nextItem(r.state, 99)).toBeNull()

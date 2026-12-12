@@ -175,20 +175,24 @@ export const opDraw = (base: Base, a: SDec, op: Op, b: SDec, kind: SKind = 'numb
  * Ruling T7 sweep: + and − (balance SIGNED_BALANCE) cannot hide the key's sign or size within one item (the honest
  * slips of −3 + 8 are all larger, those of −3 + (−8) all smaller), so their choice items balance it across items: a
  * choice item draws its question again (up to 100 times) until the answer has the sign of a fair coin, and fairPick
- * scores the sign and size rules as SignedBalance says. × and ÷ (balance null) have slips on both sides and are fair
- * within each item. A story whose answer always has one sign also passes null.
+ * scores the sign and size rules as SignedBalance says. (× and ÷ used to pass null; see final review I1 below.)
  *
  * Ruling T8: the coin is tossed within the prompt's shape (promptShape: the wording with the numbers taken out, so
  * "… degrees colder …" and "a − (−b)" are shapes), not across the template, so a student who learns which sign a shape
  * usually has gains nothing. The first draw picks the shape (at its usual rate); the item then draws again within that
  * shape until the answer has the coin's sign. A shape that never gives the other sign in 300 draws has its sign fixed by
  * the wording, and the item is typed.
+ *
+ * Final review I1: × and ÷ are balanced the same way (SIGNED_BALANCE; they used to pass null and fairPick chose
+ * same-sign fact sets, so an always-positive student scored well). Every × or ÷ choice set holds −key: 2 choices are
+ * {key, −key}; 4 are {key, −key, f, −f} with f a times-table slip (timesFour), above or below the key's size by a coin.
  */
 export function balancedOpMade(rng: Rng, n: ChoiceCount, draw: () => OpDraw, balance: SignedBalance | null = SIGNED_BALANCE): Made {
   const typedItem = rng.next() < 0.5
   const first = draw()
   const typedOf = (d: OpDraw): Made => signedTypedMade({ ...d.base, signedOperands: { a: d.a, b: d.b, op: d.op } }, sCalc(d.a, d.op, d.b)!, d.kind)
   if (typedItem) return typedOf(first)
+  const mulDiv = first.op === '×' || first.op === '÷'
   let d = first
   let four: Choice[] | null = null
   if (balance) {
@@ -204,7 +208,7 @@ export function balancedOpMade(rng: Rng, n: ChoiceCount, draw: () => OpDraw, bal
     // Four choices when the shape gives at least three cells: a cell drawn evenly, so the key's rank among ±key and
     // ±concept is spread over the ranks. Otherwise the sign is a fair coin within the shape and two choices show.
     const pool = [...cells.values()]
-    const fourDraw = n === 4 && cells.size >= 3 ? rng.pick(pool) : null
+    const fourDraw = !mulDiv && n === 4 && cells.size >= 3 ? rng.pick(pool) : null
     if (fourDraw) {
       four = plusMinusFour(rng, sCalc(fourDraw.a, fourDraw.op, fourDraw.b)!, signedOpWrongs(fourDraw.a, fourDraw.b, fourDraw.op), fourDraw.kind)
       if (four) d = fourDraw
@@ -214,14 +218,38 @@ export function balancedOpMade(rng: Rng, n: ChoiceCount, draw: () => OpDraw, bal
       const firstNeg = cellOf(first)[0] === '-'
       d = wantNeg === firstNeg ? first : pool.find(e => (cellOf(e)[0] === '-') === wantNeg)!
     }
+    if (mulDiv && n === 4) four = timesFour(rng, d)
   }
   const value = sCalc(d.a, d.op, d.b)!
   const withOps = { ...d.base, signedOperands: { a: d.a, b: d.b, op: d.op } }
+  if (!four && balance && mulDiv) four = rng.shuffle([{ id: sChoiceId(value), label: sShow(value, d.kind) }, { id: sChoiceId(sNeg(value)), label: sShow(sNeg(value), d.kind), error: 'sign' as const }])
   if (four) {
     const { speak, ...rest } = withOps
     return { ...rest, speak: speak ?? speakMath(withOps.prompt), answer: { kind: 'choice', choiceId: sChoiceId(value) }, choices: four }
   }
   return signedFairMade(withOps, rng, value, signedOpChoiceWrongs(d.a, d.b, d.op), balance ? 2 : n, d.kind, balance)
+}
+
+/**
+ * Final review I1: four × or ÷ choices, the key, −key ('sign') and a times-table slip f with both signs ('fact'; the
+ * other sign is a compound slip, Ruling T4): f is a slip below the key's size or one above it, by a fair coin, so the
+ * key's rank and size are spread. Null (two choices instead) when the item has no slip on the side the coin names.
+ */
+function timesFour(rng: Rng, d: OpDraw): Choice[] | null {
+  const value = sCalc(d.a, d.op, d.b)!
+  const ws = signedOpChoiceWrongs(d.a, d.b, d.op).filter(w => w.error === 'fact' && !isNeg(w.value) === !isNeg(value))
+  const below = rng.next() < 0.5
+  const side = ws.filter(w => (sCmp(sAbs(w.value), sAbs(value)) < 0) === below && !sEq(sAbs(w.value), sAbs(value)))
+  if (!side.length) return null
+  const f = rng.pick(side)
+  const minusF = signedOpChoiceWrongs(d.a, d.b, d.op).find(w => sEq(w.value, sNeg(f.value)))
+  if (!minusF) return null
+  return rng.shuffle([
+    { id: sChoiceId(value), label: sShow(value, d.kind) },
+    { id: sChoiceId(sNeg(value)), label: sShow(sNeg(value), d.kind), error: 'sign' as const },
+    { id: sChoiceId(f.value), label: sShow(f.value, d.kind), error: f.error },
+    { id: sChoiceId(minusF.value), label: sShow(minusF.value, d.kind), error: minusF.error },
+  ])
 }
 
 /**

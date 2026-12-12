@@ -278,7 +278,7 @@ const subElevation = story(SUB, 'elevation', (rng, { choices }) => balancedOpMad
     const prompt = `Compared with sea level, a lake shore is at ${sLabel(sInt(a))} feet and the floor of a cave is at ${sLabel(sInt(b))} feet. How many feet higher is the lake shore than the cave floor?`
     return opDraw(base(SUB, prompt), sInt(a), '-', sInt(b))
   }
-}, null), item => {
+}), item => {
   const m = match(item.prompt, /lake shore is at (\S+) feet and the floor of a cave is at (\S+) feet/)
   return solveOp(item, read(m[1]), '-', read(m[2]))
 })
@@ -291,7 +291,7 @@ const subGarage = story(SUB, 'garage', (rng, { choices }) => balancedOpMade(rng,
     const prompt = `In a parking garage, the street is level 0 and the levels below it are negative. How many levels does the elevator go down from level ${sLabel(sInt(a))} to level ${sLabel(sInt(b))}?`
     return opDraw(base(SUB, prompt), sInt(a), '-', sInt(b))
   }
-}, null), item => {
+}), item => {
   const m = match(item.prompt, /down from level (\S+) to level (\S+)\?/)
   return solveOp(item, read(m[1]), '-', read(m[2]))
 })
@@ -376,6 +376,8 @@ const MD = 'neg-mul-div'
  * −$8.00") and never say which sign the answer has, so the story tests the sign rule: a negative times a positive, a
  * negative shared out (negative ÷ positive), how many times a negative change fits into a negative total (negative ÷
  * negative, a positive answer) and cancelled fees (negative × negative, a positive answer). Factors 2–12.
+ * Final review I1: each of these shapes fixes the answer's sign by its wording, so balancedOpMade types them (Ruling
+ * T8); a typed answer still needs the sign rule, and its slips keep their tags.
  */
 type MdShape = 'times' | 'share' | 'howMany'
 
@@ -397,7 +399,7 @@ const mdTemperature = story(MD, 'temperature', (rng, { choices }) => balancedOpM
   }
   const prompt = `The temperature is changing by ${signed(-k, 'degrees')} every hour. How many hours will it take for the temperature to change by ${signed(-k * n, 'degrees')}?`
   return opDraw(base(MD, prompt), sInt(-k * n), '÷', sInt(-k))
-}, null), item => {
+}), item => {
   let m = /changed by (\S+) degrees every hour for (\d+) hours/.exec(item.prompt)
   if (m) return solveOp(item, read(m[1]), '×', sInt(Number(m[2])))
   m = /Over (\d+) hours, the temperature changed by (\S+) degrees/.exec(item.prompt)
@@ -421,7 +423,7 @@ const mdDiver = story(MD, 'diver', (rng, { choices }) => balancedOpMade(rng, cho
   }
   const prompt = `A diver's elevation changes by ${signed(-k, 'feet')} every minute. How many minutes will it take for her elevation to change by ${signed(-k * n, 'feet')}?`
   return opDraw(base(MD, prompt), sInt(-k * n), '÷', sInt(-k))
-}, null), item => {
+}), item => {
   let m = /changes by (\S+) feet every minute\. What is the total change in her elevation after (\d+) minutes/.exec(item.prompt)
   if (m) return solveOp(item, read(m[1]), '×', sInt(Number(m[2])))
   m = /changed by (\S+) feet in (\d+) minutes/.exec(item.prompt)
@@ -451,7 +453,7 @@ const mdFees = story(MD, 'fees', (rng, { choices }) => balancedOpMade(rng, choic
   const m = rng.int(2, 12)
   const prompt = `Over ${m} months, fees changed your bank balance by ${sMoneyLabel(cash(-k * m * 100))}, the same amount each month. What was the change from fees each month?`
   return opDraw(base(MD, prompt), sInt(-k * m), '÷', sInt(m), 'money')
-}, null), item => {
+}), item => {
   const MONEY = String.raw`(−\$[\d,]+\.\d{2})`
   // "−$8.00" as the whole number −8, as the operands are written.
   const whole = (text: string): SDec => sInt(-Number(text.replace(/[−$,]/g, '')))

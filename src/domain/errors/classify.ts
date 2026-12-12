@@ -404,6 +404,7 @@ function classifySigned(item: Item, given: string): ErrorType {
  */
 function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }): Wrong[] {
   if (MISSING_FACTOR.test(item.prompt)) return missingFactorWrongs(ops.base, ops.exp)
+  if (HOW_MANY.test(item.prompt)) return howManyWrongs(ops.base, ops.exp)
   if (item.skillId === 'sqrt') {
     const n = ops.base * ops.base
     return [...rootWrongList(n, ops.base), ...(item.format === 'word' ? storyRootWrongs(n, ops.base) : [])]
@@ -428,6 +429,18 @@ const MISSING_FACTOR = /= \d+(?: × \d+)* × \?$/
  */
 export function missingFactorWrongs(b: number, e: number): Wrong[] {
   return [{ value: e, error: 'concept' as const }, { value: b * e, error: 'concept' as const }, { value: b ** e, error: 'lostTrack' as const }]
+}
+
+/** A tile picture's typed "How many 7s are multiplied together to make 7²?" (final review I2), answer the exponent. */
+const HOW_MANY = /How many \d+s are multiplied together to make/
+
+/**
+ * The slips of a how-many item: 1 (7² read as 7 × 2 holds one 7) is concept, spec §10 base × exponent. The base (7: the
+ * number the question names, copied) and the power's value (49) are lostTrack: both answer a question that was not
+ * asked (which number, what total) rather than show a wrong idea of a power; the base is never the exponent here.
+ */
+export function howManyWrongs(b: number, e: number): Wrong[] {
+  return [{ value: 1, error: 'concept' as const }, { value: b, error: 'lostTrack' as const }, { value: b ** e, error: 'lostTrack' as const }]
 }
 
 /**

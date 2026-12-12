@@ -77,8 +77,8 @@ function subsets<T>(xs: T[], k: number): T[][] {
 
 /**
  * True when one simple rule picks out the key in a group of at most `most` choices (1: alone): the perfect squares or cubes,
- * the most trailing zeros, the choices with no other within 2–100 (or a tenth of the larger, for big numbers), or the
- * choices with such a neighbour; with 4 choices, also the middle choice (middleOf). With 4 choices a group of 2 holding
+ * the most trailing zeros, the choices with no other within 2–100 (or a tenth of the larger, for big numbers), the
+ * choices with such a neighbour, or the choice farthest from its nearest neighbour (final review M1); with 4 choices, also the middle choice (middleOf). With 4 choices a group of 2 holding
  * the key is already a 50% guess, so most = n ÷ 2.
  */
 export function singlesOut(key: number, others: number[], most = 1): boolean {
@@ -89,7 +89,11 @@ export function singlesOut(key: number, others: number[], most = 1): boolean {
   const zeros = (v: number): number => { let k = 0; while (Number.isInteger(v) && v !== 0 && v % 10 === 0) { v /= 10; k++ } return k }
   const near = (a: number, b: number): boolean => { const d = Math.abs(a - b); return d >= 2 && d <= Math.max(100, Math.max(a, b) / 10) }
   const isolated = (v: number): boolean => !all.some(o => o !== v && near(v, o))
-  return alone(square) || alone(cube) || (zeros(key) > 0 && alone(v => zeros(v) >= zeros(key))) || alone(isolated) || alone(v => !isolated(v)) || middleOf(key, others)
+  // The farthest from its nearest neighbour, on the choices' own scale (final review M1: "near" is any gap up to 100, so
+  // {11, 91, 14} looked clustered while 91 stood out).
+  const gap = (v: number): number => Math.min(...all.filter(o => o !== v).map(o => Math.abs(o - v)))
+  const farthest = (v: number): boolean => all.length >= 3 && gap(v) === Math.max(...all.map(gap))
+  return alone(square) || alone(cube) || (zeros(key) > 0 && alone(v => zeros(v) >= zeros(key))) || alone(isolated) || alone(v => !isolated(v)) || alone(farthest) || middleOf(key, others)
 }
 
 /**
