@@ -1,7 +1,7 @@
 # SDD ledger — Stage 5 Data part — plan: docs/superpowers/plans/2026-12-11-stage5-geometry-and-data.md (Tasks D1–D6)
 Spec: docs/superpowers/specs/2026-12-11-stage5-geometry-and-data-design.md (+ current-design.md, Stage 4/3/2/parent designs, decisions.md). Read the design, `current-design.md`, `decisions.md` and this ledger first.
 Branch: plan/stage5-data (its own worktree), from `plan/stage5-geometry-and-data`.
-BASE: this task's commit (see stage5-sdd-ledger.md) — the Task F4 commit "test: stage 5 engine helpers, per-part bounds, part ledgers"; the foundation ledger records its SHA.
+BASE: the foundation-complete commit "docs: stage 5 foundation complete" on plan/stage5-geometry-and-data (SHA in the next line once recorded).
 Never push, merge to master or deploy without the user's yes. Stop when the last task is complete; do not merge.
 
 ## How to resume
