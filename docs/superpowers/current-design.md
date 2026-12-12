@@ -1,7 +1,7 @@
 # Math check-in — current design
 
 What is true now, in one place. The dated specs in `specs/` hold the reasoning; where they disagree with this page, this page is newer.
-Ids like 2-R15 point to `decisions.md`. As of 2026-12-11 (Stage 4 branch `plan/stage4-negatives-and-exponents`, built, not yet merged or deployed).
+Ids like 2-R15 point to `decisions.md`. As of 2026-12-12 (Stage 4 merged to master and deployed 2026-12-11; Stage 5 designed and planned, not started).
 
 ## What it is
 
@@ -27,8 +27,8 @@ An offline math diagnostic for unschooled 18–21-year-old special-ed students p
 | 4 | Measurement | 9 | live | Stage 2 §7.2 |
 | 5 | Decimals | 7 | live (Stage 3) | Stage 3 §7.1 |
 | 6 | Ratios and percent | 9 | live (Stage 3) | Stage 3 §7.2 |
-| 7 | Negative numbers | 7 | built (Stage 4), not deployed | Stage 4 §7.1 |
-| 8 | Exponents and roots | 5 | built (Stage 4), not deployed | Stage 4 §7.2 |
+| 7 | Negative numbers | 7 | live (Stage 4) | Stage 4 §7.1 |
+| 8 | Exponents and roots | 5 | live (Stage 4) | Stage 4 §7.2 |
 | — | Geometry, Data and statistics, Algebra | — | no stage assigned | parent §7 |
 
 The staging in parent spec §10b is superseded (U-1209a, U-1210a; Stage 4 scope chosen by the user 2026-12-10, Stage 4 §1). Calculator off for every Stage 4 skill; no size ladders.

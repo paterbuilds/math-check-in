@@ -6,3 +6,8 @@ dist-single
 test-results/
 playwright-report/
 .claude/worktrees/
+
+# Local only: Netlify link, setup log, editor launch config
+.netlify/
+setup-log.txt
+.claude/launch.json
