@@ -61,3 +61,4 @@ Task F4 tests changed (from task-F4-report.md): bound test split (20 seeds × 5%
 Task F4: complete (commits b63fab1..dc13c1c, review clean after fix round 1)
 FOUNDATION COMPLETE: parts branch from the commit 'docs: stage 5 foundation complete' (the commit that adds this line). Its SHA is written into both part ledgers' BASE line by the next commit.
 Parts BASE = 02b1d02.
+Parts proposed as session cards (2026-12-12): Data task_52624888, Geometry task_c3b4c335 (automated turn cannot start sessions; user starts them). Briefs tell each to fast-forward to plan/stage5-geometry-and-data first (cards start from master).
