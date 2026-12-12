@@ -5,7 +5,7 @@ import { parseDecimal } from '../answers'
 import { choiceIdFor, formatNumber as fmt } from './distractors'
 import type { Wrong } from './distractors'
 import type { ChoiceCount, ItemTemplate } from './generator'
-import { baseTimesExp, swappedPower, exprWrongs, powerZeros, speakPrompt, storyExprWrongs, storyPowerWrongs, sumFirstWrongs } from './exponentCommon'
+import { exprWrongs, speakPrompt, storyExprWrongs, sumFirstWrongs } from './exponentCommon'
 import { answerFor, firstPower } from './exponents'
 import { render, reduce } from './orderOfOps'
 import type { Tok } from './orderOfOps'
@@ -76,7 +76,7 @@ function subsets<T>(xs: T[], k: number): T[][] {
 }
 
 /**
- * True when one simple rule picks out the key in a group of at most `most` choices (1: alone): the perfect squares,
+ * True when one simple rule picks out the key in a group of at most `most` choices (1: alone): the perfect squares or cubes,
  * the most trailing zeros, the choices with no other within 2–100 (or a tenth of the larger, for big numbers), or the
  * choices with such a neighbour; with 4 choices, also the middle choice (middleOf). With 4 choices a group of 2 holding
  * the key is already a 50% guess, so most = n ÷ 2.
@@ -85,10 +85,11 @@ export function singlesOut(key: number, others: number[], most = 1): boolean {
   const all = [key, ...others]
   const alone = (pred: (v: number) => boolean): boolean => pred(key) && others.filter(pred).length < most
   const square = (v: number): boolean => Number.isInteger(v) && Number.isInteger(Math.sqrt(v))
+  const cube = (v: number): boolean => Number.isInteger(v) && v > 0 && Math.round(Math.cbrt(v)) ** 3 === v
   const zeros = (v: number): number => { let k = 0; while (Number.isInteger(v) && v !== 0 && v % 10 === 0) { v /= 10; k++ } return k }
   const near = (a: number, b: number): boolean => { const d = Math.abs(a - b); return d >= 2 && d <= Math.max(100, Math.max(a, b) / 10) }
   const isolated = (v: number): boolean => !all.some(o => o !== v && near(v, o))
-  return alone(square) || (zeros(key) > 0 && alone(v => zeros(v) >= zeros(key))) || alone(isolated) || alone(v => !isolated(v)) || middleOf(key, others)
+  return alone(square) || alone(cube) || (zeros(key) > 0 && alone(v => zeros(v) >= zeros(key))) || alone(isolated) || alone(v => !isolated(v)) || middleOf(key, others)
 }
 
 /**
@@ -131,17 +132,16 @@ const evalRoom = story(EVAL, 'room', (rng, { choices }) => {
 }, item => { const s = numIn(item.prompt, /measures (\d+) feet/); return answerFor(item, s * s) })
 
 /**
- * The space inside a cube: crates 2, 4 or 5 feet (not 3: 3 × 3 and 3³ repeat 3² and the key), a storage unit 10 feet.
- * Wrongs: b × 3 and 3ᵇ (concept; the one slip above the key for a crate), a zero off for 10
- * (placeValue; 100 keeps this tag, as in classify.ts), one face (b², concept; storyPowerWrongs), and one factor too many
- * (b⁴, 'unknown').
+ * The space inside a cube: crates 2, 4 or 5 feet, a storage unit 10 feet. Always typed, as the room is (Ruling T7,
+ * amended): the key is a perfect cube and none of its honest slips is (b × 3, 3ᵇ, one face b², b⁴, 100 or 10,000 for
+ * the storage unit), so "pick the cube" found it every time. A typed slip still gets its tag (classify.ts: 3b and 3ᵇ
+ * concept, a zero off placeValue, b² concept from storyPowerWrongs).
  */
 const evalCrate = story(EVAL, 'crate', (rng, { choices }) => {
   const b = rng.pick([2, 4, 5, 10])
   const thing = b === 10 ? 'storage unit' : rng.pick(['shipping crate', 'packing crate', 'storage bin'])
   const prompt = `A ${thing} is a cube that measures ${b} feet on each side. How many cubic feet of space are inside it?`
-  const wrongs: Wrong[] = [baseTimesExp(b, 3), swappedPower(b, 3), ...(b === 10 ? powerZeros(3) : []), ...storyPowerWrongs(b, 3), { value: b ** 4, error: 'unknown' }]
-  return numberStory(rng, choices, EVAL, prompt, b ** 3, wrongs, { expOperands: { base: b, exp: 3 } })
+  return numberStory(rng, choices, EVAL, prompt, b ** 3, [], { expOperands: { base: b, exp: 3 } }, true)
 }, item => { const b = numIn(item.prompt, /measures (\d+) feet/); return answerFor(item, b ** 3) })
 
 /**

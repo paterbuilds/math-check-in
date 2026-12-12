@@ -691,6 +691,9 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     expect(classifyError(story(12, 2), '48')).toBe('concept')
     expect(classifyError(story(12, 2), '156')).toBe('fact') // room stories are typed (Ruling T7): s(s + 1) keeps its tag
     expect(classifyError(story(4, 3), '16')).toBe('concept')
+    expect(classifyError(story(4, 3), '81')).toBe('concept') // crates are typed (Ruling T7): 3ᵇ and b × 3 keep their tags
+    expect(classifyError(story(4, 3), '12')).toBe('concept')
+    expect(classifyError(story(10, 3), '100')).toBe('placeValue')
     expect(classifyError(power(12, 2), '48')).not.toBe('concept')
   })
   test('typed root stories (Ruling T7: no choices) keep their slips: n ÷ 2, n, n ÷ 4, the zeros dropped concept; a zero off placeValue', () => {
@@ -775,7 +778,7 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     }
     expect(checked).toBeGreaterThan(2000)
     for (const k of ['exp-meaning/symbolic/concept', 'exp-meaning/visual/concept', 'exp-evaluate/symbolic/concept', 'exp-evaluate/symbolic/placeValue',
-      'exp-evaluate/symbolic/fact', 'exp-evaluate/word/concept', 'sqrt/symbolic/concept', 'sqrt/symbolic/placeValue',
+      'exp-evaluate/symbolic/fact', 'sqrt/symbolic/concept', 'sqrt/symbolic/placeValue',
       'sqrt/visual/concept', 'exp-order-of-ops/symbolic/concept', 'exp-order-of-ops/word/concept', 'exp-order-of-ops/word/lostTrack',
       'sci-notation/symbolic/concept', 'sci-notation/symbolic/placeValue', 'sci-notation/word/concept', 'sci-notation/word/placeValue']) expect(seen, k).toContain(k)
     expect(unmatched.slice(0, 20)).toEqual([])

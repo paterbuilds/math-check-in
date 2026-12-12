@@ -546,10 +546,12 @@ describe('exponent word problems (Task 10)', () => {
       }
     }
   })
-  test('typed and multiple-choice items appear for every skill but sqrt, whose stories are typed (Ruling T7)', () => {
-    const roots = EXPONENT_WORD_TEMPLATES.filter(t => t.skillId === 'sqrt').flatMap(t => [2, 3, 4].flatMap(n => items(t, 100, n as 2 | 3 | 4)))
-    expect(roots.every(i => i.answer.kind === 'number')).toBe(true)
-    for (const id of ['exp-evaluate', 'exp-order-of-ops', 'sci-notation']) {
+  test('typed and multiple-choice items appear for exp-order-of-ops and sci-notation; sqrt and exp-evaluate stories are typed (Ruling T7)', () => {
+    // Every exp-evaluate story's key is a perfect square or cube, or a power written in the prompt, and its honest slips
+    // are not (room, crate, codes); every honest slip of a small root is larger than the root (garden, lot, tiles).
+    const typed = EXPONENT_WORD_TEMPLATES.filter(t => t.skillId === 'sqrt' || t.skillId === 'exp-evaluate').flatMap(t => [2, 3, 4].flatMap(n => items(t, 100, n as 2 | 3 | 4)))
+    expect(typed.every(i => i.answer.kind === 'number')).toBe(true)
+    for (const id of ['exp-order-of-ops', 'sci-notation']) {
       const all = EXPONENT_WORD_TEMPLATES.filter(t => t.skillId === id).flatMap(t => items(t, 60))
       expect(all.some(i => i.answer.kind === 'choice'), id).toBe(true)
       expect(all.some(i => i.answer.kind !== 'choice'), id).toBe(true)

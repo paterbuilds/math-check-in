@@ -9,7 +9,8 @@ import type { Item } from '../../src/domain/types'
  *
  * Rules: each rank by value (smallest … largest); the middle (nearest the midpoint of the smallest and largest, inner
  * choices only); the isolated choices (no other within 2–100, or within a tenth of the larger for big numbers) and the
- * clustered ones (the rest); the most trailing zeros; the perfect squares; for scientific notation, the odd exponent out
+ * clustered ones (the rest); the most trailing zeros; the perfect squares, the perfect cubes and the perfect powers (b^e,
+ * b and e at least 2; amended T7, fix round 3); for scientific notation, the odd exponent out
  * (the one exponent seen once while another repeats) and the largest or smallest exponent. A rule that does not apply to
  * an item (labels that are not numbers) leaves it out of that rule's average.
  */
@@ -46,6 +47,13 @@ const zeros = (v: number): number => {
   return k
 }
 const isSquare = (v: number): boolean => Number.isInteger(v) && v > 0 && Number.isInteger(Math.sqrt(v))
+const isCube = (v: number): boolean => Number.isInteger(v) && v > 0 && Math.round(Math.cbrt(v)) ** 3 === v
+/** b^e for whole b ≥ 2 and e ≥ 2 (4, 8, 9, 16, 25, 27, 32 …). */
+const isPower = (v: number): boolean => {
+  if (!Number.isInteger(v) || v < 4) return false
+  for (let e = 2; 2 ** e <= v; e++) { const b = Math.round(v ** (1 / e)); if (b ** e === v) return true }
+  return false
+}
 
 export function cueRates(items: Item[]): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
@@ -71,6 +79,8 @@ export function cueRates(items: Item[]): CueRates {
     const z = Math.max(...opts.map(o => zeros(o.v)))
     add('most trailing zeros', opts, z > 0 ? opts.filter(o => zeros(o.v) === z) : [])
     add('perfect square', opts, opts.filter(o => isSquare(o.v)))
+    add('perfect cube', opts, opts.filter(o => isCube(o.v)))
+    add('perfect power', opts, opts.filter(o => isPower(o.v)))
     if (opts.every(o => o.exp !== undefined)) {
       const exps = opts.map(o => o.exp!)
       const times = (e: number): number => exps.filter(x => x === e).length
