@@ -1,0 +1,104 @@
+import { describe, expect, test } from 'vitest'
+import { createRng } from '../../../src/domain/rng'
+import { SKILLS } from '../../../src/domain/skillmap'
+import { instantiate, templatesFor } from '../../../src/domain/items/generator'
+import type { ItemTemplate } from '../../../src/domain/items/generator'
+import { registerAllTemplates } from '../../../src/domain/items'
+import type { Item } from '../../../src/domain/types'
+import { cueBound, cueRates } from '../../helpers/cueBattery'
+import type { CueRates } from '../../helpers/cueBattery'
+import { pictureCueRates, printedNumbers, readNumber } from '../../helpers/pictureCues'
+
+registerAllTemplates()
+
+/**
+ * The Data part's cue battery (Stage 5 spec §12; rulings 4-T7, 4-T8, 4-T10, 4-T12): every Data choice template at 2, 3
+ * and 4 choices, grouped by the choices actually shown, through the generic battery and the picture rules (tallest,
+ * shortest, first and last category, a value printed on the picture). Spot-the-mistake is left out (its choices are the
+ * worked lines).
+ */
+const DATA: ItemTemplate[] = [...new Map(SKILLS.filter(s => s.strand === 'data')
+  .flatMap(s => templatesFor(s.id)).filter(t => t.format !== 'spotMistake').map(t => [t.id, t])).values()]
+
+/**
+ * Picture rules that are the skill itself, by the item's ask (candidate ruling, as 4-T7's ORDER_IS_THE_SKILL): "which row
+ * is largest" is answered by finding the largest, so the tallest rule is left out for it, and the shortest rule for
+ * "which is smallest". Every other rule still applies to those items.
+ */
+const PICTURE_SKILL_RULE: Record<string, string> = { largest: 'tallest', smallest: 'shortest' }
+
+/** Picture-rule rates over a group, with the rule that is the skill left out per ask (rates pooled over the group). */
+function pictureRates(group: Item[]): CueRates {
+  const sum: Record<string, number> = {}, count: Record<string, number> = {}
+  const byAsk = new Map<string, Item[]>()
+  for (const it of group) {
+    const ask = it.dataOperands?.ask ?? ''
+    byAsk.set(ask, [...(byAsk.get(ask) ?? []), it])
+  }
+  for (const [ask, its] of byAsk) {
+    const r = pictureCueRates(its)
+    for (const [rule, v] of Object.entries(r)) {
+      if (PICTURE_SKILL_RULE[ask] === rule) continue
+      sum[rule] = (sum[rule] ?? 0) + v * its.length
+      count[rule] = (count[rule] ?? 0) + its.length
+    }
+  }
+  // The opposite of the printed-value rule (this file's own addition): a value NOT printed on the picture, as a bar
+  // between gridlines is often the one asked about. Numeric choices only.
+  for (const it of group) {
+    const opts = it.choices!.map(c => ({ v: readNumber(c.label), key: c.id === (it.answer as { choiceId: string }).choiceId }))
+    if (!it.visual || opts.some(o => o.v === null)) continue
+    const printed = printedNumbers(it.visual)
+    const set = opts.filter(o => !printed.some(p => Math.abs(p - o.v!) < 1e-9))
+    const s = set.length ? set : opts
+    sum['not printed'] = (sum['not printed'] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
+    count['not printed'] = (count['not printed'] ?? 0) + 1
+  }
+  const out: CueRates = {}
+  for (const k of Object.keys(sum)) out[k] = sum[k] / count[k]
+  return out
+}
+
+describe('Data cue battery (generic rules and picture rules)', () => {
+  test('there are Data choice templates', () => {
+    expect(DATA.length).toBeGreaterThanOrEqual(4)
+  })
+  test('no single-rule guess beats chance + 15 points at n = 2, 3, 4 (1000 seeds per template, grouped by choice count)', () => {
+    const bad: string[] = []
+    for (const t of DATA) {
+      for (const n of [2, 3, 4] as const) {
+        const its = Array.from({ length: 1000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
+        for (const size of [2, 3, 4]) {
+          const group = its.filter(i => i.choices!.length === size)
+          if (!group.length) continue
+          const rates = { ...cueRates(group), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])) }
+          for (const [rule, v] of Object.entries(rates)) {
+            if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  }, 300_000)
+  /** Templates that are always typed (none yet). Every other template keeps a share of choice items. */
+  const ALWAYS_TYPED: string[] = []
+  test('always-typed templates are exactly the list; every other template keeps a share of choice items', () => {
+    for (const t of DATA) {
+      const share = Array.from({ length: 500 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, 4)).filter(i => i.choices).length / 500
+      if (ALWAYS_TYPED.includes(t.id)) expect([t.id, share]).toEqual([t.id, 0])
+      else expect([t.id, share >= 0.1], `${t.id}: ${share}`).toEqual([t.id, true])
+    }
+    expect(ALWAYS_TYPED.filter(id => !DATA.some(t => t.id === id))).toEqual([])
+  }, 60_000)
+  test('every choice item is read by the battery: numbers by the generic rules, category names by the picture rules', () => {
+    const unread: string[] = []
+    for (const t of DATA) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const it = instantiate(t, createRng(seed), seed, ((seed % 3) + 2) as 2 | 3 | 4)
+        if (!it.choices) continue
+        if (Object.keys(cueRates([it])).length === 0 && Object.keys(pictureCueRates([it])).length === 0) unread.push(`${t.id}: ${it.choices.map(c => c.label).join(' | ')}`)
+      }
+    }
+    expect(unread.slice(0, 10)).toEqual([])
+  })
+})
