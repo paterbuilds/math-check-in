@@ -2,6 +2,7 @@
 Spec: docs/superpowers/specs/2026-12-11-stage5-geometry-and-data-design.md (+ current-design.md, Stage 4/3/2/parent designs, decisions.md). Read the design, `current-design.md`, `decisions.md` and this ledger first.
 Branch: plan/stage5-geometry (its own worktree), from `plan/stage5-geometry-and-data`.
 BASE: the foundation-complete commit "docs: stage 5 foundation complete" on plan/stage5-geometry-and-data (SHA in the next line once recorded).
+BASE SHA: 02b1d02
 Never push, merge to master or deploy without the user's yes. Stop when the last task is complete; do not merge.
 
 ## How to resume
