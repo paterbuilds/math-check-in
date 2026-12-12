@@ -1,10 +1,10 @@
 # Rulings index
 
-One row per ruling, so an id means one thing. Ids are prefixed by stage: `1-` Stage 1, `2-` Stage 2, `3-` Stage 3, `U-` a decision by the user.
+One row per ruling, so an id means one thing. Ids are prefixed by stage: `1-` Stage 1, `2-` Stage 2, `3-` Stage 3, `4-` Stage 4, `U-` a decision by the user.
 Code comments and ledgers keep their bare numbers (R13, S7). Use this table to tell which stage a bare number belongs to.
 
-As of 2026-12-10: Stage 3 complete (39ac184) and merged to master, ledger through S12. Add later rulings at the bottom of their section.
-Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stage 2, on the Stage 3 branch), the Stage 3 ledger (`.superpowers/sdd/2026-12-10-stage3-decimals-and-percent/progress.md` in the Stage 3 worktree, not in git yet), and code comments.
+As of 2026-12-10: Stage 3 complete (39ac184) and merged to master, ledger through S12. As of 2026-12-11: Stage 4 built on `plan/stage4-negatives-and-exponents` (not yet merged), ledger through T8. Add later rulings at the bottom of their section.
+Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stage 2, on the Stage 3 branch), the Stage 3 ledger (`.superpowers/sdd/2026-12-10-stage3-decimals-and-percent/progress.md` in the Stage 3 worktree, not in git yet), the Stage 4 ledger (`.superpowers/sdd/2026-12-10-stage4-negatives-and-exponents/progress.md` in the Stage 4 worktree; to be copied to `handoff/stage4-sdd-ledger.md`, 4-P2), and code comments.
 
 ## User decisions
 
@@ -103,3 +103,18 @@ Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stag
 | 3-S10 | Calculator messages ("Can't divide by 0") show in place of the number and are exempt from the 12-character number cap | active |
 | 3-S11 | Spot-checks are not subject to cross-strand gating; gating tests exclude spot-check items | active |
 | 3-S12 | Percent coverage checks (discount, tax, tip, interest; increase and decrease) run on the non-word templates; word stories have their own suite | active |
+
+## Stage 4
+
+| Id | Ruling | Status |
+|---|---|---|
+| 4-P1 | The "no symbol left in the read-aloud" check is a Task 3 helper, asserted over the Stage 4 templates by each template task (5, 6, 8, 9, 10); a Task 3 assertion over no templates would prove nothing | active |
+| 4-P2 | The live ledger is the sdd workspace file (as 3-P1); it is copied to `handoff/stage4-sdd-ledger.md` and committed at the end, as Stage 3's was | active |
+| 4-T1 | The Stage 1–3 speak snapshot is a per-template hash file (`tests/fixtures/speak-stage3.hashes.json`: template id → SHA-256 of its 200 seeds' read-aloud), converted from master output; a failure names the changed template. The 13.4 MB full-text file is not committed | active; changes plan Task 3 |
+| 4-T2 | Negatives keeps the single entry `neg-add`. `neg-compare`, `abs-value` and `neg-mul-div` go unasked only when `neg-meaning` is itself not yet (the parent design's step-down); with `neg-meaning` solid all three are reached | active |
+| 4-T3 | The knows-everything test's student seed moves 2 → 11 (seed 2 has a legitimate 2-miss not yet on `neg-compare`) | superseded by 4-T5 |
+| 4-T4 | A compound slip (−7 × 8 typed 54: wrong sign and a wrong fact) classifies `fact`, per spec §10; the plan's "same sign as the answer" wording loses to the spec | active |
+| 4-T5 | The knows-everything test's student seed moves 11 → 17 (seed 11 has a legitimate spot-check slip); same basis as 4-T3 | active |
+| 4-T6 | Exponents keeps the single entry `exp-evaluate` (spec §7.2); if it is not yet, its dependants stay untested | active |
+| 4-T7 | Every Stage 4 choice item is guarded by one generic cue battery (rank position, middle, isolation, cluster, trailing zeros, perfect square, perfect cube or power, odd exponent) at 2, 3 and 4 choices: every single-rule guess ≤ chance + 15 points. Items with no fair choice set are typed | active; extended by 4-T8 |
+| 4-T8 | The battery gains a prompt-conditioned rule (the key's sign given the prompt's shape). ± choice items use {±key, ±concept} at 4 or 2 choices where the shape mixes sums and differences; shapes whose sign is fixed by the wording are typed or sign-balanced within the shape | active |

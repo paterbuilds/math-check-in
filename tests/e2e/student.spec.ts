@@ -362,3 +362,81 @@ test('Negatives items are answered with the "−" key, a positive one without it
   await expect(minus).toHaveCount(0)
   expect(await countResponses(page)).toBe(4)
 })
+
+test('a scientific-notation item is answered on the pad, and a reload mid-question keeps it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const item = {
+    id: 'sci-notation.toStandard:9', skillId: 'sci-notation', templateId: 'sci-notation.toStandard', seed: 9, format: 'symbolic',
+    prompt: 'Write 3.2 × 10⁻⁵ as a regular number.', speak: 'Write three point two times ten to the negative fifth power as a regular number.',
+    answer: { kind: 'decimal', units: 32, places: 6 }, padPlaces: 6, expOperands: { mantissa: { units: 32, places: 1 }, exp: -5 },
+  }
+  await setPending(page, item)
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('[data-prompt] sup')).toHaveText('−5')
+  await expect(page.getByRole('button', { name: 'Calculator', exact: true })).toHaveCount(0)
+
+  // Half-typed, then the page reloads: the same question comes back, with nothing recorded.
+  await page.waitForTimeout(450)
+  for (const k of ['0', 'Decimal point', '0', '0']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('0.00')
+  await page.reload()
+  await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+  await expect(page.locator('[data-number-entry]')).toHaveText('')
+  expect(await countResponses(page)).toBe(1)
+
+  await page.waitForTimeout(450)
+  // Six places are taken; a seventh is refused.
+  for (const k of ['0', 'Decimal point', '0', '0', '0', '0', '3', '2', '5']) await page.getByRole('button', { name: k, exact: true }).click()
+  await expect(page.locator('[data-number-entry]')).toHaveText('0.000032')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
+  expect(await countResponses(page)).toBe(2)
+  expect(await lastResponse(page)).toMatchObject({ itemId: item.id, given: '0.000032', correct: true })
+})
+
+test('the largest tile square and cube fit a Chromebook screen above the pad', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 })
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await answerOne(page)
+
+  const items = [
+    { id: 'sqrt.visual:3', skillId: 'sqrt', templateId: 'sqrt.visual', seed: 3, format: 'visual',
+      prompt: 'This square is made of 100 tiles. What is √100?', speak: 'This square is made of one hundred tiles. What is the square root of one hundred?',
+      answer: { kind: 'number', value: 10 }, visual: { kind: 'tileSquare', side: 10 }, expOperands: { base: 10, exp: 2 } },
+    { id: 'exp-meaning.visual:4', skillId: 'exp-meaning', templateId: 'exp-meaning.visual', seed: 4, format: 'visual',
+      prompt: 'This cube of blocks shows 5³. Fill in the missing number: 5³ = 5 × 5 × ?',
+      speak: 'This cube of blocks shows five to the third power. Fill in the missing number: five to the third power equals five times five times what number?',
+      answer: { kind: 'number', value: 5 }, visual: { kind: 'tileSquare', side: 5, cube: true }, expOperands: { base: 5, exp: 3 } },
+  ]
+  for (const [i, item] of items.entries()) {
+    await setPending(page, item)
+    await page.reload()
+    await expect(question(page)).toHaveAttribute('data-item-id', item.id)
+    const svg = page.locator('svg.tile-square')
+    await expect(svg).toHaveAttribute('aria-label', item.visual.cube ? 'Cube made of blocks' : 'Square made of tiles')
+    const box = (await svg.boundingBox())!
+    const done = (await page.getByRole('button', { name: 'Done' }).boundingBox())!
+    console.log(`${item.id}: ${box.width.toFixed(0)} × ${box.height.toFixed(0)} px, bottom at ${(box.y + box.height).toFixed(0)} of 650; Done button bottom at ${(done.y + done.height).toFixed(0)}`)
+    expect(box.height).toBeLessThanOrEqual(260)
+    // The whole picture is on screen at the top of the question.
+    expect(box.y + box.height).toBeLessThanOrEqual(650)
+    await page.waitForTimeout(450)
+    for (const k of String(item.answer.value)) await page.getByRole('button', { name: k, exact: true }).click()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
+    expect(await countResponses(page)).toBe(2 + i)
+  }
+})

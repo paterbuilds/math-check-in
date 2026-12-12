@@ -140,6 +140,9 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
 .thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
+/* Squares of tiles and cubes of blocks (Stage 4): square drawings 15rem (240 px) wide; the max-height backstop keeps them
+   clear of the pad on a short Chromebook screen at larger text sizes. */
+.tile-square { width: 15rem; max-width: 100%; height: auto; max-height: min(15rem, 40vh); }
 .money { width: 100%; max-width: 36rem; max-height: 22rem; }
 .base-ten { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; }
 .bt-group { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; max-width: 16rem; }

@@ -6,7 +6,7 @@ import { MathText } from './MathText'
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
  * measurement pictures (clock, ruler, gauge, measuring cup, money), decimal pictures (hundred grid, decimal line) or
- * ratio and percent pictures (ratio table, percent bar).
+ * ratio and percent pictures (ratio table, percent bar), a thermometer, or a square of tiles or cube of blocks.
  * Every SVG draws in currentColor, and its aria-label says what the picture is, never the reading.
  */
 export function Visual({ v }: { v: VisualSpec }) {
@@ -82,7 +82,7 @@ export function Visual({ v }: { v: VisualSpec }) {
     case 'thermometer':
       return <Thermometer {...v} />
     case 'tileSquare':
-      return null // Drawn in Stage 4 Task 11.
+      return v.cube ? <TileCube side={v.side} /> : <TileSquare side={v.side} />
   }
 }
 
@@ -124,6 +124,68 @@ function Thermometer({ unit, min, max, step, labelEvery, value }: { unit: 'F' | 
       {Array.from({ length: ticks + 1 }, (_, i) => i).filter(i => on(i, labelEvery)).map(i => (
         <text key={i} x={tubeR + 34} y={y(i) + 7} text-anchor="start" font-size="20" fill="currentColor">{signedLabel(min + i * step)}</text>
       ))}
+    </svg>
+  )
+}
+
+/**
+ * A square of side × side tiles (Stage 4 §8.5: exp-meaning and sqrt). A fixed 300-unit drawing whatever the side, so
+ * 3 × 3 and 10 × 10 are the same size (10 × 10 tiles are 28 units, about 22 px at 15rem wide). No numbers or labels:
+ * items such as "7² = 7 × ?" are answered from the tiles alone. Its aria-label never gives the count.
+ */
+function TileSquare({ side }: { side: number }) {
+  const pad = 10
+  const t = (300 - 2 * pad) / side
+  return (
+    <svg class="visual tile-square" viewBox="0 0 300 300" role="img" aria-label="Square made of tiles">
+      {Array.from({ length: side * side }, (_, i) => (
+        <rect key={i} data-tile={i} x={round2(pad + (i % side) * t)} y={round2(pad + Math.floor(i / side) * t)} width={round2(t)} height={round2(t)}
+          fill="currentColor" fill-opacity={TILE_OPACITY} stroke="currentColor" stroke-width="3" />
+      ))}
+    </svg>
+  )
+}
+
+/** Tiles are lightly tinted, so their edges stay clear in both contrast modes. */
+const TILE_OPACITY = 0.12
+
+/**
+ * A cube of side × side × side blocks as a simple 3-D stack (cabinet projection): the front face square, the top and right
+ * faces drawn back at 45°, each face side × side blocks and shaded differently. 300 × 300 overall, so it is no taller
+ * than the tile square. No numbers or labels; the aria-label never gives the count.
+ */
+function TileCube({ side }: { side: number }) {
+  const x0 = 15
+  const y0 = 85 // the front face's top-left corner
+  const size = 200 // the front face's side
+  const back = 70 // how far the top and right faces reach back (right and up)
+  const u = size / side
+  const k = back / side
+  const cell = (key: string, face: string, opacity: number, corners: [number, number][]) => (
+    <polygon key={key} data-tile={key} data-face={face} points={corners.map(([x, y]) => `${round2(x)},${round2(y)}`).join(' ')}
+      fill="currentColor" fill-opacity={opacity} stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+  )
+  const cells = []
+  for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) {
+    const x = x0 + c * u
+    const y = y0 + r * u
+    cells.push(cell(`f${r}-${c}`, 'front', 0.2, [[x, y], [x + u, y], [x + u, y + u], [x, y + u]]))
+  }
+  for (let d = 0; d < side; d++) for (let c = 0; c < side; c++) {
+    // Top face: c along the front edge, d going back.
+    const x = x0 + c * u + d * k
+    const y = y0 - d * k
+    cells.push(cell(`t${d}-${c}`, 'top', 0.06, [[x, y], [x + u, y], [x + u + k, y - k], [x + k, y - k]]))
+  }
+  for (let d = 0; d < side; d++) for (let r = 0; r < side; r++) {
+    // Right face: d going back, r down the side.
+    const x = x0 + size + d * k
+    const y = y0 + r * u - d * k
+    cells.push(cell(`r${d}-${r}`, 'right', 0.38, [[x, y], [x + k, y - k], [x + k, y + u - k], [x, y + u]]))
+  }
+  return (
+    <svg class="visual tile-square tile-cube" viewBox="0 0 300 300" role="img" aria-label="Cube made of blocks">
+      {cells}
     </svg>
   )
 }

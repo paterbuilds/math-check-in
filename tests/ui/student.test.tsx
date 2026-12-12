@@ -1593,3 +1593,97 @@ describe('scientific notation pad (Stage 4 §8.2: 6 places for small numbers)', 
     expect([...document.querySelectorAll('sup')].some(s => s.textContent === '−5')).toBe(true)
   })
 })
+
+describe('tile-square picture (Stage 4 §8.5, Task 11)', () => {
+  const pictures: [string, Item['visual'], string, number][] = [
+    ['square 3', { kind: 'tileSquare', side: 3 }, 'Square made of tiles', 9],
+    ['square 7', { kind: 'tileSquare', side: 7 }, 'Square made of tiles', 49],
+    ['square 10', { kind: 'tileSquare', side: 10 }, 'Square made of tiles', 100],
+    // A cube shows its three visible faces, each side × side blocks.
+    ['cube 2', { kind: 'tileSquare', side: 2, cube: true }, 'Cube made of blocks', 12],
+    ['cube 5', { kind: 'tileSquare', side: 5, cube: true }, 'Cube made of blocks', 75],
+  ]
+
+  test('it draws in currentColor in high contrast, prints no numbers, and its label never gives the count', () => {
+    document.body.classList.add('contrast-high')
+    try {
+      for (const [name, v, label, tiles] of pictures) {
+        const { container, unmount } = render(<Visual v={v!} />)
+        const svg = container.querySelector('svg')
+        expect(svg, name).not.toBeNull()
+        expect(svg!.getAttribute('role'), name).toBe('img')
+        expect(svg!.getAttribute('aria-label'), name).toBe(label)
+        expect(svg!.getAttribute('aria-label'), name).not.toMatch(/\d/)
+        expect(svg!.outerHTML, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
+        for (const el of svg!.querySelectorAll('*')) {
+          for (const attr of ['fill', 'stroke']) {
+            const val = el.getAttribute(attr)
+            if (val !== null) expect(['currentColor', 'none'], `${name} ${el.tagName} ${attr}`).toContain(val)
+          }
+        }
+        // No numbers or labels beyond the tiles: "7² = 7 × ?" must not be answered by the picture's text.
+        expect(svg!.querySelectorAll('text'), name).toHaveLength(0)
+        expect(svg!.textContent ?? '', name).toBe('')
+        expect(svg!.querySelectorAll('[data-tile]'), name).toHaveLength(tiles)
+        unmount()
+      }
+    } finally {
+      document.body.classList.remove('contrast-high')
+    }
+  })
+
+  test('every generated square and cube fits a Chromebook screen: at 15rem (240 px) wide it is at most 260 px tall', () => {
+    const heights = new Map<string, number>()
+    const measure = (v: NonNullable<Item['visual']>): number => {
+      const { container, unmount } = render(<Visual v={v} />)
+      const [, , w, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+      unmount()
+      return (h * 240) / w
+    }
+    let seen = 0
+    for (const skill of ['exp-meaning', 'sqrt']) {
+      const tpl = templatesFor(skill).find(t => t.format === 'visual')!
+      for (let seed = 1; seed <= 200; seed++) {
+        const item = instantiate(tpl, createRng(seed), seed, 4)
+        if (item.visual?.kind !== 'tileSquare') continue
+        seen++
+        const key = `${item.visual.cube ? 'cube' : 'square'} ${item.visual.side}`
+        if (!heights.has(key)) heights.set(key, measure(item.visual))
+      }
+    }
+    expect(seen).toBeGreaterThan(200)
+    // The largest of each kind (squares 3–10, cubes 2–5) is among those drawn.
+    expect(heights.has('square 10')).toBe(true)
+    expect(heights.has('cube 5')).toBe(true)
+    for (const [key, h] of heights) expect(h, key).toBeLessThanOrEqual(260)
+    // Tiles on the largest square stay big enough to see and count: at least 18 px each.
+    const { container, unmount } = render(<Visual v={{ kind: 'tileSquare', side: 10 }} />)
+    const [, , w] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+    const tile = Number(container.querySelector('[data-tile]')!.getAttribute('width'))
+    expect((tile * 240) / w).toBeGreaterThanOrEqual(18)
+    unmount()
+  })
+})
+
+describe('superscripts at extra-large text in the dyslexia font (Review Focus #5)', () => {
+  test('a prompt with 10⁻⁴ and a choice with 3⁴ draw real superscripts', async () => {
+    const item: Item = {
+      id: 'sci-notation.compare:4', skillId: 'sci-notation', templateId: 'sci-notation.compare', seed: 4, format: 'symbolic',
+      prompt: 'Which is more than 10⁻⁴?', speak: speakMath('Which is more than 10⁻⁴?'),
+      answer: { kind: 'choice', choiceId: 'c1' }, choices: [{ id: 'c1', label: '3⁴' }, { id: 'c2', label: '10⁻⁵' }],
+    }
+    const repo = await openDb(dbName())
+    await repo.saveProfile(mkProfile({
+      settings: { ...mkProfile().settings, speechAvailable: false, textSize: 'xl', font: 'dyslexia' }, pending: { item, sessionId: 's1' },
+    }))
+    render(<App repo={repo} />)
+    await shownItem(repo)
+    await waitFor(() => { for (const c of ['text-xl', 'font-dyslexia']) expect(document.body.classList).toContain(c) })
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect([...heading.querySelectorAll('sup.math-sup')].map(s => s.textContent)).toEqual(['−4'])
+    expect(heading.innerHTML).toContain('10<sup class="math-sup">−4</sup>')
+    const button = document.querySelector('button[data-choice="c1"]')!
+    expect(button.innerHTML).toContain('3<sup class="math-sup">4</sup>')
+    expect(screen.getByRole('button', { name: 'three to the fourth power' })).toBe(button)
+  })
+})

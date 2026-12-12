@@ -5,7 +5,7 @@ once it is installed. Everything a student does stays on that Chromebook. Nothin
 
 ## What it checks
 
-Six strands, in this order. A basic calculator is offered only for discounts, sales tax, tips and interest, and
+Eight strands, in this order. A basic calculator is offered only for discounts, sales tax, tips and interest, and
 for percent increase and decrease, where the GED allows one.
 
 - **Number sense:** read numbers aloud (a teacher check), write numbers from spoken form, place value, compare and
@@ -24,9 +24,15 @@ for percent increase and decrease, where the GED allows one.
 - **Ratios and percents:** ratios, rates and unit price, proportions, what a percent means, percent,
   decimal and fraction, percent of a number, find the percent or the whole, discounts, sales tax,
   tips and interest (calculator), percent increase and decrease (calculator).
+- **Negative numbers:** what a negative number means, compare and order negative numbers, absolute value
+  and distance, add with negative numbers, subtract with negative numbers, add and subtract signed decimals
+  and money, multiply and divide with negative numbers.
+- **Exponents and roots:** what a power means, work out powers, square roots, order of operations with
+  powers, scientific notation.
 
 Students type fractions on a fraction pad, money on a pad with a fixed `$` and a decimal point,
 decimals and percents on the same number pad (percents with a fixed `%`),
+negative answers with a “−” key that Negatives items add to the pad,
 and times in hour and minute boxes (`__ : __` for a clock time, `__ hours __ minutes` for a length
 of time).
 
