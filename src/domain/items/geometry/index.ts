@@ -1,2 +1,7 @@
-/** Every geometry template (Stage 5). Registers nothing yet; the Geometry part adds its templates here. Idempotent. */
-export function registerGeometry(): void {}
+import { registerTemplates } from '../generator'
+import { POLYGON_TEMPLATES } from './polygons'
+
+/** Every geometry template (Stage 5): perimeter, area-rect and area-triangle (Task G4). Idempotent. */
+export function registerGeometry(): void {
+  registerTemplates(POLYGON_TEMPLATES)
+}

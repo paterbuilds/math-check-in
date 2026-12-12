@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import type { GeometryVisual, Shape2d, Shape2dLabel } from '../../../domain/types'
+import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRIANGLE_APEX, clamp, fit, heightOverDiameter, measure, ratio } from '../../../domain/items/geometry/scale'
 import './geometry.css'
 
 /**
@@ -87,31 +88,12 @@ type P = [number, number]
 const W = 480
 const FONT = 22
 const GAP = 10
-const MAX_W = 260 // a flat shape's widest; leaves ~110 units each side for labels
-const MAX_H = 260
 const TOP = 40 // room above for a label
 const r2 = (n: number): number => Math.round(n * 100) / 100
-const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n))
 const svgBox = (h: number) => `0 0 ${W} ${r2(h)}`
 
-/** "12.5 ft" -> 12.5 ft; "$40" -> 40; "?" or text -> null. */
-function measure(text: string | undefined): { n: number; unit: string } | null {
-  const m = /^\s*\$?(\d[\d,]*(?:\.\d+)?)\s*(.*?)\s*$/.exec(text ?? '')
-  if (!m) return null
-  const n = Number(m[1].replace(/,/g, ''))
-  return n > 0 ? { n, unit: m[2] } : null
-}
-
-/** a / b when both are readable numbers in the same unit, else null. */
-function ratio(a: string | undefined, b: string | undefined, bTimes = 1): number | null {
-  const x = measure(a), y = measure(b)
-  return x && y && x.unit === y.unit ? x.n / (y.n * bTimes) : null
-}
-
-/** The width and height of a drawing of the given aspect (width / height) in the largest box that fits. */
-function fit(aspect: number, maxW = MAX_W, maxH = MAX_H): { w: number; h: number } {
-  return aspect >= maxW / maxH ? { w: maxW, h: maxW / aspect } : { w: maxH * aspect, h: maxH }
-}
+// measure, ratio, fit and the "roughly to scale" ranges live in domain/items/geometry/scale.ts (Ruling G4). MAX_W is a
+// flat shape's widest, leaving ~110 units each side for labels.
 
 const stroke = { stroke: 'currentColor', fill: 'none', 'stroke-linecap': 'round' } as const
 const DASH = '8 6'
@@ -202,7 +184,7 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
   switch (shape) {
     case 'rectangle':
     case 'square': {
-      const aspect = shape === 'square' ? 1 : clamp(ratio(labels.width, labels.height) ?? 1.6, 0.5, 2.5)
+      const aspect = shape === 'square' ? 1 : clamp(ratio(labels.width, labels.height) ?? 1.6, RANGE.rectangle)
       const { w, h } = fit(aspect)
       const l = L(w), B = T + h
       return {
@@ -211,11 +193,11 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
       }
     }
     case 'rectangleWithHole': {
-      const { w, h } = fit(clamp(ratio(labels.width, labels.height) ?? 1.5, 1.1, 1.8))
+      const { w, h } = fit(clamp(ratio(labels.width, labels.height) ?? 1.5, RANGE.yard))
       const l = L(w), B = T + h
       // The hole: big enough for its two labels, at least 30 units in from the outer edges.
-      const hw = clamp((ratio(labels.a, labels.width) ?? 0.45) * w, 120, w - 60)
-      const hh = clamp((ratio(labels.b, labels.height) ?? 0.45) * h, 80, h - 60)
+      const hw = clamp((ratio(labels.a, labels.width) ?? 0.45) * w, [HOLE.minW, w - HOLE.inset])
+      const hh = clamp((ratio(labels.b, labels.height) ?? 0.45) * h, [HOLE.minH, h - HOLE.inset])
       const hl = l + (w - hw) / 2, ht = T + (h - hh) / 2
       const hr = hl + hw, hb = ht + hh
       const shade = `M ${r2(l)} ${r2(T)} H ${r2(l + w)} V ${r2(B)} H ${r2(l)} Z M ${r2(hl)} ${r2(ht)} H ${r2(hr)} V ${r2(hb)} H ${r2(hl)} Z`
@@ -230,15 +212,15 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
       return { height: B + bottomRoom, parts }
     }
     case 'triangle': {
-      const { w, h } = fit(clamp(ratio(labels.base, labels.height) ?? 1.4, 0.9, 2.5))
+      const { w, h } = fit(clamp(ratio(labels.base, labels.height) ?? 1.4, RANGE.triangle))
       const l = L(w), B = T + h
-      const apex: P = [l + 0.3 * w, T]
+      const apex: P = [l + TRIANGLE_APEX * w, T]
       const parts = outline([apex, [l + w, B], [l, B]], ['slant', 'base', 'side'], labels)
       if (labels.height !== undefined) parts.push(...heightDown(apex, [apex[0], B], 'height', labels.height))
       return { height: B + bottomRoom, parts }
     }
     case 'rightTriangle': {
-      const { w, h } = fit(clamp(ratio(labels.legB, labels.legA) ?? 1.33, 0.75, 2.2))
+      const { w, h } = fit(clamp(ratio(labels.legB, labels.legA) ?? 1.33, RANGE.rightTriangle))
       const l = L(w), B = T + h
       const parts = outline([[l, T], [l + w, B], [l, B]], ['hyp', 'legB', 'legA'], labels)
       parts.push(rightAngle([l, B], UP, RIGHT, 18))
@@ -246,9 +228,9 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
     }
     case 'parallelogram': {
       // The base is `bw` long; the top is shifted right by `off`, so the slanted sides lean right.
-      const aspect = clamp(ratio(labels.base, labels.height) ?? 1.8, 1, 2.5)
-      const { w, h } = fit(aspect * 1.28)
-      const bw = w / 1.28, off = w - bw
+      const aspect = clamp(ratio(labels.base, labels.height) ?? 1.8, RANGE.parallelogram)
+      const { w, h } = fit(aspect * (1 + PARALLELOGRAM_SHIFT))
+      const bw = w / (1 + PARALLELOGRAM_SHIFT), off = w - bw
       const l = L(w), B = T + h
       const tl: P = [l + off, T]
       const parts = outline([tl, [l + w, T], [l + bw, B], [l, B]], [undefined, 'slant', 'base', undefined], labels)
@@ -256,8 +238,8 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
       return { height: B + bottomRoom, parts }
     }
     case 'trapezoid': {
-      const { w, h } = fit(clamp(ratio(labels.bottom, labels.height) ?? 1.7, 1.1, 2.6))
-      const tw = clamp(ratio(labels.top, labels.bottom) ?? 0.6, 0.45, 0.8) * w
+      const { w, h } = fit(clamp(ratio(labels.bottom, labels.height) ?? 1.7, RANGE.trapezoid))
+      const tw = clamp(ratio(labels.top, labels.bottom) ?? 0.6, RANGE.trapezoidTop) * w
       const o1 = (w - tw) * 0.4
       const l = L(w), B = T + h
       const tl: P = [l + o1, T]
@@ -270,8 +252,8 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
     case 'houseShape': {
       // A wall rectangle under a roof triangle; the roof is at least 100 units tall so its height label fits inside it.
       const w = MAX_W
-      const wallH = clamp(w / (ratio(labels.width, labels.height) ?? 1.6), 90, 150)
-      const roofH = clamp((ratio(labels.slant, labels.height) ?? 0.6) * wallH, 100, 130)
+      const wallH = clamp(w / (ratio(labels.width, labels.height) ?? 1.6), HOUSE.wall)
+      const roofH = clamp((ratio(labels.slant, labels.height) ?? 0.6) * wallH, HOUSE.roof)
       const l = L(w), eave = T + roofH, B = eave + wallH
       const apex: P = [l + w / 2, T]
       const parts = outline([apex, [l + w, eave], [l + w, B], [l, B], [l, eave]], [undefined, 'height', 'width', undefined, undefined], labels)
@@ -284,11 +266,11 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
     case 'lShape': {
       // a…f clockwise from the top edge: a top, b down the arm's right side, c along the step, d down the right side,
       // e the bottom, f up the left side.
-      const w = MAX_W, h = 230
+      const w = MAX_W, h = L_SHAPE_H
       const across = measure(labels.c) ? ratio(labels.a, labels.c) : null
-      const aFrac = clamp(across !== null ? across / (1 + across) : ratio(labels.a, labels.e) ?? 0.45, 0.35, 0.6)
+      const aFrac = clamp(across !== null ? across / (1 + across) : ratio(labels.a, labels.e) ?? 0.45, RANGE.lShapeAcross)
       const down = measure(labels.d) ? ratio(labels.b, labels.d) : null
-      const bFrac = clamp(down !== null ? down / (1 + down) : ratio(labels.b, labels.f) ?? 0.45, 0.4, 0.55)
+      const bFrac = clamp(down !== null ? down / (1 + down) : ratio(labels.b, labels.f) ?? 0.45, RANGE.lShapeDown)
       const l = L(w), B = T + h, R = l + w
       const w1 = aFrac * w, h1 = bFrac * h
       return {
@@ -356,11 +338,6 @@ function Solid({ solid, labels }: { solid: SolidKind; labels: SolidLabels }) {
   return <svg viewBox={svgBox(height)} aria-hidden="true">{parts}</svg>
 }
 
-/** A round solid's height over its diameter, from a radius or a diameter label. */
-function heightOverDiameter(labels: SolidLabels): number | null {
-  return labels.diameter !== undefined ? ratio(labels.height, labels.diameter) : ratio(labels.height, labels.radius, 2)
-}
-
 /**
  * The radius or diameter line of a round face centred at (cx, cy) with half-height ry, labelled above or below it: just
  * outside the face (ry beyond the line), so the label never crosses the face's outline.
@@ -394,8 +371,8 @@ function solidParts(solid: SolidKind, labels: SolidLabels): { height: number; pa
     labels[key] !== undefined ? [labelOff(key, labels[key]!, a, b, n)] : []
   switch (solid) {
     case 'box': {
-      const lh = clamp(ratio(labels.length, labels.height) ?? 1.6, 0.8, 2.4)
-      const dl = clamp(ratio(labels.width, labels.length) ?? 0.5, 0.35, 0.8)
+      const lh = clamp(ratio(labels.length, labels.height) ?? 1.6, RANGE.boxLength)
+      const dl = clamp(ratio(labels.width, labels.length) ?? 0.5, RANGE.boxDepth)
       const k = 0.45 * dl // the back offset, as a share of the front's width, both across and up
       const fw = Math.min(MAX_W / (1 + k), SOLID_MAX_H / (1 / lh + k))
       const fh = fw / lh, d = k * fw
@@ -417,7 +394,7 @@ function solidParts(solid: SolidKind, labels: SolidLabels): { height: number; pa
       }
     }
     case 'cylinder': {
-      const hd = clamp(heightOverDiameter(labels) ?? 1.1, 0.6, 1.8)
+      const hd = clamp(heightOverDiameter(labels) ?? 1.1, RANGE.cylinder)
       const rx = Math.min(110, SOLID_MAX_H / (2 * hd + 0.6))
       const ry = 0.3 * rx, hgt = 2 * rx * hd
       const cx = W / 2, top = T + ry, bot = top + hgt
@@ -434,7 +411,7 @@ function solidParts(solid: SolidKind, labels: SolidLabels): { height: number; pa
       }
     }
     case 'cone': {
-      const hd = clamp(heightOverDiameter(labels) ?? 1, 0.8, 1.3)
+      const hd = clamp(heightOverDiameter(labels) ?? 1, RANGE.cone)
       const rx = Math.min(135, SOLID_MAX_H / (2 * hd + 0.3))
       const ry = 0.3 * rx, hgt = 2 * rx * hd
       const cx = W / 2, apex: P = [cx, T], base = T + hgt
@@ -452,8 +429,8 @@ function solidParts(solid: SolidKind, labels: SolidLabels): { height: number; pa
       return { height: base + ry + 45, parts }
     }
     case 'pyramid': {
-      const hs = clamp(ratio(labels.height, labels.length) ?? 1, 0.7, 1.4)
-      const dl = clamp(ratio(labels.width, labels.length) ?? 1, 0.8, 1.25)
+      const hs = clamp(ratio(labels.height, labels.length) ?? 1, RANGE.pyramidHeight)
+      const dl = clamp(ratio(labels.width, labels.length) ?? 1, RANGE.pyramidDepth)
       const k = 0.3 * dl
       const s = Math.min(MAX_W / (1 + k), SOLID_MAX_H / (hs + k / 2))
       const d = k * s, hgt = hs * s

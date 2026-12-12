@@ -87,3 +87,57 @@ describe('classifyGeometry: a correct value left unrounded is unknown', () => {
     expect(classifyGeometry(odd, '50.27')).toBeNull()
   })
 })
+
+// Task G4 (spec §10): typed wrongs on perimeter, rectangle and triangle items are matched against the same tagged
+// builders that make the items' wrong choices (geoWrongs), before the generic rules.
+describe('classifyGeometry: perimeter, rectangle and triangle wrongs (Task G4)', () => {
+  const item = (figure: string, ask: string, dims: Record<string, number>, value: number): Item =>
+    ({ ...base, skillId: 'perimeter', answer: { kind: 'number', value }, geoOperands: { figure, ask, dims } })
+  const rectP = item('rectangle', 'perimeter', { l: 12, w: 5 }, 34)
+  const rectA = item('rectangle', 'area', { l: 12, w: 7 }, 84)
+  const square = item('square', 'area', { s: 9 }, 81)
+  const tri = item('triangle', 'area', { b: 12, h: 8, slant: 10 }, 48)
+  const par = item('parallelogram', 'area', { b: 18, h: 8, slant: 10 }, 144)
+  const grid = item('unitGrid', 'area', { cols: 7, rows: 4 }, 28)
+  const sides = item('triangle', 'perimeter', { a: 9, b: 12, c: 15 }, 36)
+  const missing = item('rectangle', 'missingSide', { P: 46, l: 15 }, 8)
+
+  test.each([
+    ['rectangle perimeter: the area', rectP, '60', 'formula'],
+    ['rectangle perimeter: two sides only', rectP, '17', 'concept'],
+    ['rectangle perimeter: a side missed', rectP, '29', 'lostTrack'],
+    ['rectangle area: the perimeter', rectA, '38', 'formula'],
+    ['rectangle area: added', rectA, '19', 'concept'],
+    ['rectangle area: a times-table slip', rectA, '86', 'fact'],
+    ['rectangle area: a carry dropped', rectA, '74', 'regrouping'],
+    ['square area: the perimeter', square, '36', 'formula'],
+    ['square area: side × 2', square, '18', 'concept'],
+    ['triangle area: the ½ dropped', tri, '96', 'formula'],
+    ['triangle area: the slanted side for the height', tri, '60', 'formula'],
+    ['triangle area: the slanted side for the base', tri, '40', 'misread'],
+    ['parallelogram area: the slanted side for the height', par, '180', 'formula'],
+    ['parallelogram area: halved as a triangle', par, '72', 'formula'],
+    ['parallelogram area: the perimeter', par, '56', 'formula'],
+    ['parallelogram area: the slanted side for the base', par, '80', 'misread'],
+    ['triangle area: added', tri, '20', 'concept'],
+    ['triangle area: a times-table slip', tri, '49', 'fact'],
+    ['square area: a times-table slip', square, '90', 'fact'],
+    ['missing side: the length not taken away', missing, '23', 'lostTrack'],
+    ['unit grid: the squares around the edge', grid, '22', 'formula'],
+    ['unit grid: a row miscounted', grid, '21', 'misread'],
+    ['unit grid: a column miscounted', grid, '32', 'misread'],
+    ['triangle perimeter: a side missed', sides, '21', 'lostTrack'],
+    ['missing side: the length taken once', missing, '31', 'concept'],
+    ['missing side: not halved', missing, '16', 'concept'],
+  ] as [string, Item, string, string][])('%s (%s → %s)', (_name, it, given, tag) => {
+    expect(classifyGeometry(it, given)).toBe(tag)
+    expect(classifyError(it, given)).toBe(tag)
+  })
+
+  test('the key, unreadable entries and values that are no builder’s are left to the generic rules', () => {
+    expect(classifyGeometry(rectA, '84')).toBeNull()
+    expect(classifyGeometry(rectA, 'twelve')).toBeNull()
+    expect(classifyGeometry(rectA, '500')).toBeNull()
+    expect(classifyGeometry(rectA, '84.5')).toBeNull()
+  })
+})
