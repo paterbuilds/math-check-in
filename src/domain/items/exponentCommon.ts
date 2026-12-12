@@ -140,14 +140,15 @@ export function exprWrongs(t: Tok[]): (Wrong | null)[] {
 
 /**
  * "a^e op b^e" (two powers, + or −) worked as (a op b)^e, the operation before the powers: 12² − 3² -> 9² = 81
- * (concept). Stories of two squares use it; the classifier checks it after exprWrongs.
+ * (concept). Stories of two squares use it; the classifier checks it after exprWrongs. The first power must open the
+ * expression or follow a "+": after a "−" (50 − 4² + 3²) the two powers are not added to each other.
  */
 export function sumFirstWrongs(t: Tok[]): Wrong[] {
   const out: Wrong[] = []
   for (let i = 0; i + 6 < t.length; i++) {
     if (typeof t[i] !== 'number' || t[i + 1] !== '^' || typeof t[i + 4] !== 'number' || t[i + 5] !== '^' || t[i + 2] !== t[i + 6]) continue
     const op = t[i + 3]
-    if ((op !== '+' && op !== '-') || (i > 0 && t[i - 1] !== '+' && t[i - 1] !== '-') || (t[i + 7] !== undefined && t[i + 7] !== '+' && t[i + 7] !== '-' && t[i + 7] !== ')')) continue
+    if ((op !== '+' && op !== '-') || (i > 0 && t[i - 1] !== '+') || (t[i + 7] !== undefined && t[i + 7] !== '+' && t[i + 7] !== '-' && t[i + 7] !== ')')) continue
     const inside = op === '+' ? (t[i] as number) + (t[i + 4] as number) : (t[i] as number) - (t[i + 4] as number)
     if (inside < 0) continue
     const w = firstStepWrong(t, i, i + 6, { value: inside ** (t[i + 2] as number), error: 'concept' })
@@ -155,6 +156,48 @@ export function sumFirstWrongs(t: Tok[]): Wrong[] {
   }
   return out
 }
+
+/**
+ * Story slips on an expression with powers (concept; order-of-operations stories only, where the expression is the
+ * student's own set-up of the story): a power dropped (5 × 6² + 40 worked as 5 × 6 + 40), a later term left out (the
+ * delivery fee, the island), and the number multiplying a power left out (the price, the count of rugs). Values that
+ * are not whole, not above 0 or equal to the answer are left out.
+ */
+export function storyExprWrongs(t: Tok[]): Wrong[] {
+  const right = reduce(t)
+  const out: Wrong[] = []
+  const push = (toks: Tok[]): void => { const v = reduce(toks); if (v !== null && v > 0 && v !== right) out.push({ value: v, error: 'concept' }) }
+  for (let i = 0; i < t.length; i++) if (t[i] === '^') push([...t.slice(0, i), ...t.slice(i + 2)])
+  // Top-level terms (outside brackets), each with the + or − before it.
+  const terms: Tok[][] = [[]]
+  let depth = 0
+  for (const x of t) {
+    if (x === '(') depth++
+    if (x === ')') depth--
+    if (depth === 0 && (x === '+' || x === '-')) terms.push([x])
+    else terms[terms.length - 1].push(x)
+  }
+  for (let j = 1; j < terms.length; j++) push(terms.filter((_, k) => k !== j).flat())
+  for (let i = 0; i + 3 < t.length; i++) {
+    if (typeof t[i] !== 'number' || t[i + 1] !== '×' || typeof t[i + 2] !== 'number' || t[i + 3] !== '^') continue
+    if (i > 0 && t[i - 1] !== '+' && t[i - 1] !== '-') continue
+    push([...t.slice(0, i), ...t.slice(i + 2)])
+  }
+  return out
+}
+
+/**
+ * Story slips on a power read from a shape (concept; exp-evaluate stories only): a square room's distance around (4s)
+ * for its area, and one face of a cube (b²) for its volume.
+ */
+export const storyPowerWrongs = (b: number, e: number): Wrong[] =>
+  e === 2 ? [{ value: 4 * b, error: 'concept' }] : e === 3 ? [{ value: b * b, error: 'concept' }] : []
+
+/**
+ * Story slip on a root read from a shape (concept; sqrt stories only): the area shared among the four sides (n ÷ 4),
+ * as if it were the distance around. Left out when not whole or equal to the root (√16).
+ */
+export const storyRootWrongs = (n: number, k: number): Wrong[] => (n % 4 === 0 && n / 4 !== k ? [{ value: n / 4, error: 'concept' }] : [])
 
 // ---------- choices and worked lines ----------
 

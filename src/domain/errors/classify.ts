@@ -4,7 +4,7 @@ import { addF, divF, fracValueEq, mulF, subF } from '../fractions'
 import { decOpWrongs } from '../items/decimalCommon'
 import { factSlip, noCarry, shiftedPartial } from '../items/distractors'
 import type { Wrong } from '../items/distractors'
-import { exprWrongs, powerWrongs, rootWrongList, sumFirstWrongs, tokensOf } from '../items/exponentCommon'
+import { exprWrongs, powerWrongs, rootWrongList, storyExprWrongs, storyPowerWrongs, storyRootWrongs, sumFirstWrongs, tokensOf } from '../items/exponentCommon'
 import { sciValue } from '../items/sciNotation'
 import { factSlip as signedFactSlip, signedOpWrongs, sizeWork } from '../items/negativeCommon'
 import { ratioPctFracWrongs, ratioPctWrongs } from '../items/percent'
@@ -396,29 +396,36 @@ function classifySigned(item: Item, given: string): ErrorType {
  * The tagged wrongs of an exponent item, in the order its choices list them (first tag wins), from the Task 8 builders:
  * a power (powerWrongs: 3⁴ -> 12 or 64 concept, 10⁴ -> 1,000 placeValue, 7² -> 56 fact), a root (rootWrongList: √49 ->
  * 24.5 or 49 concept, √900 -> 300 or 3 placeValue), or an expression with powers (exprWrongs, then sumFirstWrongs: 2 +
- * 3² -> 25, 12² − 3² -> 81 concept), read from a story's expOperands.expr or a symbolic prompt "2 + 3² = ?".
+ * 3² -> 25, 12² − 3² -> 81 concept), read from a story's expOperands.expr or a symbolic prompt "2 + 3² = ?". Stories
+ * add their own set-up slips (storyExprWrongs, storyPowerWrongs: 5 × 6 + 40 for 5 × 6² + 40, 4s for a room's area).
  */
 function expWrongs(item: Item, ops: { base: number; exp: number; expr?: string }): Wrong[] {
-  if (item.skillId === 'sqrt') return rootWrongList(ops.base * ops.base, ops.base)
+  if (item.skillId === 'sqrt') {
+    const n = ops.base * ops.base
+    return [...rootWrongList(n, ops.base), ...(item.format === 'word' ? storyRootWrongs(n, ops.base) : [])]
+  }
   if (item.skillId === 'exp-order-of-ops') {
     const text = ops.expr ?? /^(.+) = \?$/.exec(item.prompt)?.[1]
     if (!text) return []
     const t = tokensOf(text)
-    return [...exprWrongs(t), ...sumFirstWrongs(t)].filter((w): w is Wrong => w !== null)
+    // A story's own set-up slips (storyExprWrongs) apply only to stories, which keep their expression in expr.
+    return [...exprWrongs(t), ...sumFirstWrongs(t), ...(ops.expr ? storyExprWrongs(t) : [])].filter((w): w is Wrong => w !== null)
   }
-  return powerWrongs(ops.base, ops.exp)
+  return [...powerWrongs(ops.base, ops.exp), ...(item.format === 'word' ? storyPowerWrongs(ops.base, ops.exp) : [])]
 }
 
 /**
  * Scientific notation (expOperands { mantissa, exp }): the same digits with the point moved. The exponent's sign ignored
- * (3.2 × 10⁻⁴ -> 32,000), also with a place off (3.2 × 10³), is concept; the same sign with the wrong number of places
- * (4.5 × 10⁶ -> 450,000 or 45,000,000) is placeValue. Exact (Dec), never a float. Null: other digits.
+ * (3.2 × 10⁻⁴ -> 32,000), also with a place off (3.2 × 10³), or the power ignored (4.5 for 4.5 × 10⁶) is concept; the
+ * same sign with the point moved 1–3 places too few or too many (4.5 × 10⁶ -> 450,000 or 45,000,000) is placeValue.
+ * Exact (Dec), never a float. Null: other digits, or the point moved further.
  */
 function sciSlip(s: { mantissa: Dec; exp: number }, g: Dec): ErrorType | null {
   if (decEq(sciValue({ mantissa: s.mantissa, exp: -s.exp }), g)) return 'concept'
   for (let e = -14; e <= 14; e++) {
     if (e === s.exp || !decEq(sciValue({ mantissa: s.mantissa, exp: e }), g)) continue
-    return Math.sign(e) === -Math.sign(s.exp) ? 'concept' : 'placeValue'
+    if (e === 0 || Math.sign(e) === -Math.sign(s.exp)) return 'concept'
+    return Math.abs(e - s.exp) <= 3 ? 'placeValue' : null
   }
   return null
 }

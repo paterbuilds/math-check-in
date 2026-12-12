@@ -669,6 +669,32 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     expect(classifyError(ooo('12² − 3²', 135, true), '81')).toBe('concept')
     expect(classifyError(ooo('12² − 3²', 135, true), '18')).toBe('concept')
   })
+  test('fix round 1: story slips — a power dropped, a term or the multiplier left out — are concept; not on symbolic items', () => {
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '60')).toBe('concept') // 4 × 5 + 40: the square dropped
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '100')).toBe('concept') // delivery left out
+    expect(classifyError(ooo('4 × 5² + 40', 140, true), '65')).toBe('concept') // the price left out
+    expect(classifyError(ooo('12² − 3²', 135, true), '141')).toBe('concept') // 12² − 3: the island's side not squared
+    expect(classifyError(ooo('12² − 3²', 135, true), '144')).toBe('concept') // the island left out
+    expect(classifyError(ooo('3 × 5²', 75, true), '25')).toBe('concept') // one rug
+    expect(classifyError(ooo('3 × 5²', 75, true), '15')).toBe('concept') // 3 × 5: the square dropped
+    expect(classifyError(ooo('2 + 3²', 11), '5')).toBe('unknown') // symbolic: no story rules
+  })
+  test('fix round 1: sumFirstWrongs needs a "+" or the start before the first power', () => {
+    expect(classifyError(ooo('50 − 4² + 3²', 43, true), '1')).not.toBe('concept') // 50 − (4 + 3)² is not this slip
+    expect(classifyError(ooo('50 + 4² − 3²', 57, true), '51')).toBe('concept') // 50 + (4 − 3)²
+  })
+  test('fix round 1: a room story typed 4s (the distance around) and a crate typed b² (one face) are concept', () => {
+    const story = (b: number, e: number): Item => ({ ...power(b, e), format: 'word' })
+    expect(classifyError(story(12, 2), '48')).toBe('concept')
+    expect(classifyError(story(4, 3), '16')).toBe('concept')
+    expect(classifyError(power(12, 2), '48')).not.toBe('concept')
+  })
+  test('fix round 1: scientific notation — the power ignored is concept; placeValue only for 1–3 places', () => {
+    expect(classifyError(sci('4.5', 6), '4.5')).toBe('concept')
+    expect(classifyError(sci('3.2', -4), '3.2')).toBe('concept')
+    expect(classifyError(sci('4.5', 6), '4,500,000,000')).toBe('placeValue')
+    expect(classifyError(sci('4.5', 6), '450')).not.toBe('placeValue') // four places
+  })
   test('Task 8 notes: b(b + 1) on a square up to 12² (not 10²) is fact', () => {
     expect(classifyError(power(7, 2), '56')).toBe('fact')
     expect(classifyError(power(12, 2), '156')).toBe('fact')
