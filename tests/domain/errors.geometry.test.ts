@@ -1,0 +1,89 @@
+import { classifyGeometry } from '../../src/domain/errors/geometry'
+import { classifyError } from '../../src/domain/errors/classify'
+import { isCorrect } from '../../src/domain/answers'
+import type { Item } from '../../src/domain/types'
+
+// Rulings G1 and G5 (stage5-geometry-ledger): a rounded geometry item carries its rounding place in geoOperands.dims.roundPlaces.
+// A correct value typed without the rounding the item asked for is `unknown` (spec §8.4, §10), never `formula`.
+const base = { id: 'g', skillId: 'circle-area', format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'g' } as const
+
+/** A circle of radius 4, area to the nearest tenth: π gives 50.265… → 50.3, π = 3.14 gives 50.24 → 50.2. */
+const circleTenth: Item = {
+  ...base,
+  answer: { kind: 'decimal', units: 503, places: 1, alsoAccept: [{ units: 502, places: 1 }] },
+  geoOperands: { figure: 'circle', ask: 'area', dims: { r: 4, roundPlaces: 1 } },
+}
+/** A circle of radius 14, area to the nearest whole number: π gives 615.75… → 616, π = 3.14 gives 615.44 → 615. */
+const circleWhole: Item = {
+  ...base,
+  answer: { kind: 'decimal', units: 616, places: 0, alsoAccept: [{ units: 615, places: 0 }] },
+  geoOperands: { figure: 'circle', ask: 'area', dims: { r: 14, roundPlaces: 0 } },
+}
+/** A diagonal √52 ≈ 7.211, to the nearest tenth (no π, so no alsoAccept). */
+const diagonal: Item = {
+  ...base, skillId: 'pythagorean',
+  answer: { kind: 'decimal', units: 72, places: 1 },
+  geoOperands: { figure: 'rightTriangle', ask: 'hypotenuse', dims: { a: 4, b: 6, roundPlaces: 1 } },
+}
+/** Hundredths: 3.14 × 5² = 78.5 → 78.50; π → 78.54. */
+const circleHundredth: Item = {
+  ...base,
+  answer: { kind: 'decimal', units: 7854, places: 2, alsoAccept: [{ units: 785, places: 1 }] },
+  geoOperands: { figure: 'circle', ask: 'area', dims: { r: 5, roundPlaces: 2 } },
+}
+/** An exact (not rounded) geometry item: no roundPlaces. */
+const rectangle: Item = {
+  ...base, skillId: 'area-rectangle',
+  answer: { kind: 'decimal', units: 245, places: 1 },
+  geoOperands: { figure: 'rectangle', ask: 'area', dims: { l: 7, w: 3.5 } },
+}
+
+describe('classifyGeometry: a correct value left unrounded is unknown', () => {
+  test.each([
+    [circleTenth, '50.27'], [circleTenth, '50.265'], [circleTenth, '50.265482'], [circleTenth, '50.24'], [circleTenth, '50.25'],
+    [circleTenth, '50.2499'], [circleTenth, '50.32'],
+    [circleWhole, '615.75'], [circleWhole, '615.8'], [circleWhole, '615.44'], [circleWhole, '615.5'], [circleWhole, '615.75216'],
+    [diagonal, '7.21'], [diagonal, '7.2111'], [diagonal, '7.15'],
+    [circleHundredth, '78.539'], [circleHundredth, '78.5398'], [circleHundredth, '78.504'],
+  ].map(([item, given]) => [(item as Item).geoOperands!.dims.roundPlaces, given, item]) as [number, string, Item][])(
+    'rounding to %i places, %s is graded wrong and classified unknown', (_places, given, item) => {
+    expect(isCorrect(item, given)).toBe(false)
+    expect(classifyGeometry(item, given)).toBe('unknown')
+    expect(classifyError(item, given)).toBe('unknown')
+  })
+
+  test('a value rounded the wrong way, or to the wrong place with no more places than asked, is not this rule', () => {
+    expect(classifyGeometry(circleTenth, '50.1')).toBeNull()
+    expect(classifyGeometry(circleTenth, '50')).toBeNull()
+    expect(classifyGeometry(circleTenth, '50.35')).toBeNull()
+    expect(classifyGeometry(circleTenth, '50.14')).toBeNull()
+    expect(classifyGeometry(circleWhole, '617')).toBeNull()
+    expect(classifyGeometry(circleWhole, '614.4')).toBeNull()
+    expect(classifyGeometry(diagonal, '7.3')).toBeNull()
+    expect(classifyGeometry(diagonal, '7.25')).toBeNull()
+  })
+
+  test('a correct entry is never classified (and is graded correct)', () => {
+    for (const [item, given] of [[circleTenth, '50.3'], [circleTenth, '50.2'], [circleTenth, '50.20'], [circleWhole, '616'], [diagonal, '7.2'], [diagonal, '7.20'], [circleHundredth, '78.5']] as [Item, string][]) {
+      expect(isCorrect(item, given)).toBe(true)
+      expect(classifyGeometry(item, given)).toBeNull()
+    }
+  })
+
+  test('exact items (no roundPlaces) are not this rule: extra places on them are an ordinary wrong value', () => {
+    expect(classifyGeometry(rectangle, '24.54')).toBeNull()
+    expect(classifyGeometry(rectangle, '24.5')).toBeNull()
+  })
+
+  test('unreadable entries and non-decimal answers are not this rule', () => {
+    expect(classifyGeometry(circleTenth, '')).toBeNull()
+    expect(classifyGeometry(circleTenth, 'abc')).toBeNull()
+    const whole: Item = { ...base, answer: { kind: 'number', value: 50 }, geoOperands: { figure: 'circle', ask: 'area', dims: { r: 4, roundPlaces: 0 } } }
+    expect(classifyGeometry(whole, '50.2')).toBeNull()
+  })
+
+  test('a roundPlaces outside 0–2 is ignored', () => {
+    const odd: Item = { ...circleTenth, geoOperands: { figure: 'circle', ask: 'area', dims: { r: 4, roundPlaces: 3 } } }
+    expect(classifyGeometry(odd, '50.27')).toBeNull()
+  })
+})

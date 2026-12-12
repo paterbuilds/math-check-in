@@ -208,3 +208,28 @@ test.each([
 test.each(['−5', '3^4', '√49', '|8|', '3²', '10⁻⁴', '-5', '5 - 3', 'forty-', '8-3'])('expectSpeakClean rejects "%s"', s => {
   expect(() => expectSpeakClean(s)).toThrow()
 })
+
+// ---- Stage 5: square and cubic units, π (spec §8.5) ----
+test.each([
+  ['ft²', 'square feet'],
+  ['m²', 'square metres'],
+  ['in³', 'cubic inches'],
+  ['cm³', 'cubic centimetres'],
+  ['π', 'pi'],
+  ['3.14', 'three point one four'],
+  ['The room is 120 ft².', 'The room is one hundred twenty square feet.'],
+  ['The patio is 1 m².', 'The patio is one square metre.'],
+  ['A box holds 1,728 in³.', 'A box holds one thousand seven hundred twenty-eight cubic inches.'],
+  ['The tank holds 2.5 m³ of water.', 'The tank holds two point five cubic metres of water.'],
+  ['A tile is 0.25 ft².', 'A tile is zero point two five square feet.'],
+  ['How many yd² of carpet?', 'How many square yards of carpet?'],
+  ['A = πr²', 'A equals pi r squared'],
+  ['C = 2πr', 'C equals two pi r'],
+  ['Use 3.14 for π.', 'Use three point one four for pi.'],
+  ['π × 4²', 'pi times four squared'],
+  // a power that is not on a unit still reads as before
+  ['5²', 'five squared'],
+  ['x³', 'x cubed'],
+])('speakMath("%s") is "%s"', (text, words) => {
+  expect(speakMath(text)).toBe(words)
+})

@@ -1,9 +1,29 @@
 import type { ErrorType, Item } from '../types'
+import { isCorrect, parseDecimal } from '../answers'
+import { decEq, decNorm } from '../decimals'
+import { roundHalfUp } from '../items/geometry/round'
+
+/**
+ * A rounded item (spec §8.4) left unrounded: the entry has more places than the item's rounding place
+ * (geoOperands.dims.roundPlaces, Ruling G5) and rounds to the key or an alsoAccept value. The student found the value
+ * but did not round it as asked: `unknown`, never a formula or concept error.
+ */
+function leftUnrounded(item: Item, given: string): boolean {
+  const a = item.answer
+  const places = item.geoOperands?.dims.roundPlaces
+  if (a.kind !== 'decimal' || (places !== 0 && places !== 1 && places !== 2) || isCorrect(item, given)) return false
+  const d = parseDecimal(given)
+  if (d === null || decNorm(d).places <= places) return false
+  const r = roundHalfUp(d, places)
+  return [{ units: a.units, places: a.places }, ...(a.alsoAccept ?? [])].some(v => decEq(r, v))
+}
 
 /**
  * Typed wrong answers on geometry items (spec §10), matched against the item's geoOperands. null: not one this file
- * recognises, so classifyError goes on to the generic rules. A stub until the Geometry part fills it.
+ * recognises, so classifyError goes on to the generic rules. The unrounded check runs first, so a correct value left
+ * unrounded is never tagged with a formula wrong it happens to match (Review Focus #2).
  */
-export function classifyGeometry(_item: Item, _given: string): ErrorType | null {
+export function classifyGeometry(item: Item, given: string): ErrorType | null {
+  if (leftUnrounded(item, given)) return 'unknown'
   return null
 }
