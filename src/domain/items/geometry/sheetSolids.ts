@@ -3,7 +3,7 @@ import type { GeometryVisual, Item } from '../../types'
 import { decText } from '../../decimals'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, NAMES, cap, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, lenIn as measure, numIn, pickRoundPlaces, roundAsk, roundedKeys, shapeVisual, sideLabel, slip, solidVisual, tplFor, toDec } from './geoCommon'
+import { FEET, INCHES, pickName, cap, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, lenIn as measure, numIn, pickRoundPlaces, roundAsk, roundedKeys, shapeVisual, sideLabel, slip, solidVisual, tplFor, toDec } from './geoCommon'
 import type { GeoOperands, Span, Unit } from './geoCommon'
 import { sqrtRounded } from './round'
 import { TRAPEZOID_LEFT, drawnToScale } from './scale'
@@ -49,7 +49,7 @@ const ROUND: RoundThing[] = [
     asks: { volume: 'How many cubic inches of oil does it hold?', surfaceArea: 'How many square inches of paint cover the whole drum, top and bottom included?' },
   },
   { figure: 'cylinder', a: 'a round storage tin', u: INCHES, r: [3, 5], d: [6, 10], h: [4, 8], asks: { surfaceArea: 'How many square inches of metal make it, lid and bottom included?' } },
-  { figure: 'cone', a: 'a traffic cone', u: INCHES, r: [5, 7], d: [10, 14], h: [18, 28], asks: { volume: 'How many cubic inches of space are inside it?' } },
+  { figure: 'cone', a: 'a sand pile', u: FEET, r: [4, 8], d: [8, 16], h: [4, 8], asks: { volume: 'How many cubic feet of sand are in it?' } },
   { figure: 'cone', a: 'a paper water cup', u: INCHES, r: [2, 3], d: [3, 5], h: [3, 5], asks: { volume: 'How many cubic inches of water does it hold?' } },
   { figure: 'cone', a: 'a road salt pile', u: FEET, r: [6, 15], d: [12, 30], h: [5, 10], asks: { volume: 'How many cubic feet of salt are in it?' } },
   { figure: 'cone', a: 'a funnel', u: INCHES, r: [3, 5], d: [6, 10], h: [5, 8], asks: { volume: 'How many cubic inches does it hold when full?' } },
@@ -272,7 +272,7 @@ const boxStory = tpl('word', 'box', (rng, { choices }) => {
 
 /** Cones with a whole radius (3 or more, so r × 2 never equals r × r) and a height that is a multiple of 3. */
 const SPOT_CONES: { what: string; u: Unit; r: Span; h: Span }[] = [
-  { what: 'a traffic cone', u: INCHES, r: [5, 7], h: [18, 27] },
+  { what: 'a sand pile', u: FEET, r: [4, 8], h: [6, 9] },
   { what: 'a funnel', u: INCHES, r: [3, 5], h: [6, 9] },
   { what: 'a pile of road salt', u: FEET, r: [6, 12], h: [6, 9] },
 ]
@@ -286,7 +286,7 @@ const SPOT_CONES: { what: string; u: Unit; r: Span; h: Span }[] = [
 const spotCone: ItemTemplate = {
   id: `${SKILL}.spotMistake.cone`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
-    const name = rng.pick(NAMES)
+    const name = pickName(rng)
     const { what, u, r: rs, h: hs } = rng.pick(SPOT_CONES)
     const bad = rng.int(1, 3)
     const r = rng.int(rs[0], rs[1]), h = 3 * rng.int(hs[0] / 3, hs[1] / 3)
@@ -323,7 +323,7 @@ const SPOT_TRAPS: { what: string; u: Unit; a: Span }[] = [
 const spotTrapezoid: ItemTemplate = {
   id: `${SKILL}.spotMistake.trapezoid`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
-    const name = rng.pick(NAMES)
+    const name = pickName(rng)
     const { what, u, a: as } = rng.pick(SPOT_TRAPS)
     const bad = rng.int(1, 3)
     for (;;) {

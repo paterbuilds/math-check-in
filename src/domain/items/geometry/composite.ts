@@ -1,7 +1,7 @@
 import type { GeometryVisual, Item } from '../../types'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, METERS, NAMES, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, shapeVisual, sideLabel, slip, tplFor } from './geoCommon'
+import { FEET, METERS, pickName, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, lenIn, shapeVisual, sideLabel, slip, tplFor } from './geoCommon'
 import type { Span } from './geoCommon'
 import { LSHAPE_ASPECT, RANGE, drawnToScale } from './scale'
 
@@ -30,9 +30,18 @@ const inRange = (x: number, [lo, hi]: readonly [number, number]): boolean => x >
 
 // ---------- visual ----------
 
-const L_PLACES: { place: string; units: typeof FEET[] }[] = [
-  { place: 'room', units: [FEET, FEET, METERS] }, { place: 'deck', units: [FEET] }, { place: 'patio', units: [FEET, METERS] },
-  { place: 'office', units: [FEET, METERS] }, { place: 'garden bed', units: [FEET] }, { place: 'store floor', units: [FEET, METERS] },
+/**
+ * Each L-shaped place, how its picture is introduced (a floor plan indoors, seen from above outdoors), and its unit with
+ * the most its width or height e, f may be (Task G9 sample review: a room or patio was up to 40 m across, a garden bed
+ * 40 ft). Metres only for the large indoor spaces.
+ */
+const L_PLACES: { place: string; lead: string; sizes: [typeof FEET, number][] }[] = [
+  { place: 'room', lead: 'This is the floor plan of an L-shaped room.', sizes: [[FEET, 30]] },
+  { place: 'deck', lead: 'This drawing shows an L-shaped deck from above.', sizes: [[FEET, 30]] },
+  { place: 'patio', lead: 'This drawing shows an L-shaped patio from above.', sizes: [[FEET, 30]] },
+  { place: 'office', lead: 'This is the floor plan of an L-shaped office.', sizes: [[FEET, 40], [METERS, 20]] },
+  { place: 'garden bed', lead: 'This drawing shows an L-shaped garden bed from above.', sizes: [[FEET, 20]] },
+  { place: 'store floor', lead: 'This is the floor plan of an L-shaped store floor.', sizes: [[FEET, 40], [METERS, 20]] },
 ]
 
 /**
@@ -41,11 +50,11 @@ const L_PLACES: { place: string; units: typeof FEET[] }[] = [
  * shares and e / f within the renderer's ranges), the rest captioned.
  */
 const lShape = tpl('visual', 'lShape', (rng, { choices }) => {
-  const { place, units } = rng.pick(L_PLACES)
-  const u = rng.pick(units)
+  const { lead, sizes } = rng.pick(L_PLACES)
+  const [u, most] = rng.pick(sizes)
   const loose = rng.next() < 0.2
   for (;;) {
-    const e = len(rng, 12, 40, 0.3), f = len(rng, 10, 40, 0.3)
+    const e = lenIn(rng, [12, most], 0.3), f = lenIn(rng, [10, most], 0.3)
     const a = rng.int(4, Math.floor(e) - 3), b = rng.int(4, Math.floor(f) - 3)
     const c = sub(e, a)!, d = sub(f, b)!
     if (c < 3 || d < 3 || a === c || b === d) continue
@@ -56,7 +65,7 @@ const lShape = tpl('visual', 'lShape', (rng, { choices }) => {
     delete labels['abcd'[missing]]
     return made(rng, choices, {
       skillId: SKILL, format: 'visual', visual: shapeVisual('lShape', labels),
-      prompt: `This is the floor plan of an L-shaped ${place}. What is its area, in square ${u.many}?`,
+      prompt: `${lead} What is its area, in square ${u.many}?`,
     }, { figure: 'lShape', ask: 'area', dims: { a, b, c, d, missing } })
   }
 }, item => {
@@ -78,7 +87,7 @@ const house = tpl('visual', 'house', (rng, { choices }) => {
   const loose = rng.next() < 0.2
   for (;;) {
     const w = len(rng, 8, 30, 0.3)
-    const h = rng.int(4, 16), r = rng.int(2, 12)
+    const h = rng.int(6, 16), r = rng.int(2, 12)
     if (r === h) continue
     const v = shapeVisual('houseShape', { width: sideLabel(w, FEET), height: sideLabel(h, FEET), slant: sideLabel(r, FEET) })
     if (!loose && v.kind === 'shape2d' && v.notToScale) continue
@@ -211,7 +220,7 @@ const storyRooms = tpl('word', 'rooms', (rng, { choices }) => {
 const spot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
-    const name = rng.pick(NAMES)
+    const name = pickName(rng)
     const bad = rng.int(1, 3)
     if (rng.next() < 0.5) {
       for (;;) {

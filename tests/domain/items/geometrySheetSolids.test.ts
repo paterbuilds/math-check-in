@@ -421,9 +421,9 @@ describe('G7 wording and pictures', () => {
       for (const [k, v] of Object.entries(i.geoOperands!.dims)) if (k !== 'roundPlaces') expect(nums, `${where(i)} ${k}`).toContain(v)
     }
   }, 60_000)
-  test('adult contexts: a water heater, a paint can, a grain silo, a traffic cone, a tent, a ball, a gift box, a trough, a planter, a ramp', () => {
+  test('adult contexts: a water heater, a paint can, a grain silo, a sand pile, a tent, a ball, a gift box, a trough, a planter, a ramp', () => {
     const words = ALL.map(i => i.prompt).join(' ')
-    for (const thing of ['water heater', 'paint can', 'grain silo', 'traffic cone', 'tent', 'ball', 'gift box', 'trough', 'planter', 'ramp']) expect([thing, words.includes(thing)]).toEqual([thing, true])
+    for (const thing of ['water heater', 'paint can', 'grain silo', 'sand pile', 'tent', 'ball', 'gift box', 'trough', 'planter', 'ramp']) expect([thing, words.includes(thing)]).toEqual([thing, true])
     for (const i of ALL) expect(i.prompt, where(i)).not.toMatch(/\byou\b|candy|toy|game/i)
   }, 60_000)
 })

@@ -3,7 +3,7 @@ import type { Item } from '../../types'
 import { factSlip, noCarry } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, METERS, NAMES, YARDS, geoAnswer, geoMade, geoTpl as tpl, numIn, shapeVisual, sideLabel, wholeNums, wholeSlip } from './geoCommon'
+import { FEET, INCHES, METERS, pickName, YARDS, geoAnswer, geoMade, geoTpl as tpl, numIn, shapeVisual, sideLabel, wholeNums, wholeSlip } from './geoCommon'
 import type { Span, Unit } from './geoCommon'
 import { PARALLELOGRAM_SHIFT, TRIANGLE_APEX } from './scale'
 
@@ -25,13 +25,16 @@ const labelNum = (item: Item, key: string): number => {
   return parseInt((v.labels as Record<string, string>)[key], 10)
 }
 
-/** A length l in lSpan and a shorter width w in wSpan, with l × w at most maxArea. */
-function rectSides(rng: Rng, lSpan: Span, wSpan: Span, maxArea = Infinity): { l: number; w: number } {
+/** A length l in lSpan and a shorter width w in wSpan, with l × w at most maxArea and l at most maxRatio × w. */
+function rectSides(rng: Rng, lSpan: Span, wSpan: Span, maxArea = Infinity, maxRatio = Infinity): { l: number; w: number } {
   for (;;) {
     const l = rng.int(lSpan[0], lSpan[1]), w = rng.int(wSpan[0], wSpan[1])
-    if (w < l && l * w <= maxArea) return { l, w }
+    if (w < l && l * w <= maxArea && l <= maxRatio * w) return { l, w }
   }
 }
+
+/** A fenced space in words is at most this many times as long as it is wide (Task G9: no parking area 41 feet by 6). */
+const YARD_RATIO = 4
 
 /**
  * A picture's rectangle: four in five within the renderer's to-scale range (length at most 2.5 × the width, Ruling G4),
@@ -107,7 +110,7 @@ const perVisualMissing = tpl(PER, 'visual', 'missingSide', (rng, { choices }) =>
   return geoAnswer(item, numIn(item.prompt, /is (\d+) /) / 2 - known)
 })
 
-const YARD_THINGS = ['dog run', 'vegetable garden', 'backyard', 'storage lot', 'play area at a day care', 'parking area']
+const YARD_THINGS = ['dog run', 'vegetable garden', 'backyard', 'storage lot', 'equipment yard', 'parking area']
 
 /** Fencing all the way around a rectangular or square space. */
 const perFence = tpl(PER, 'word', 'fence', (rng, { choices }) => {
@@ -118,7 +121,7 @@ const perFence = tpl(PER, 'word', 'fence', (rng, { choices }) => {
     return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A square ${thing} is ${s} ${u.many} on each side. How many ${u.many} of fencing go all the way around it?` },
       { figure: 'square', ask: 'perimeter', dims: { s } })
   }
-  const { l, w } = rectSides(rng, [10, 80], [8, 60])
+  const { l, w } = rectSides(rng, [10, 80], [8, 60], Infinity, YARD_RATIO)
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${l} ${u.many} long and ${w} ${u.many} wide. How many ${u.many} of fencing go all the way around it?` },
     { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
 }, item => {
@@ -150,7 +153,7 @@ const perTrim = tpl(PER, 'word', 'trim', (rng, { choices }) => {
     return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A ${thing} is a triangle with sides of ${a}, ${b} and ${c} inches. How many inches of trim go around its edge?` },
       { figure: 'triangle', ask: 'perimeter', dims: { a, b, c } }, { typedOnly: true })
   }
-  const { l, w } = rectSides(rng, [24, 72], [18, 48])
+  const { l, w } = rectSides(rng, [24, 72], [18, 48], 999)
   const thing = rng.pick(['window', 'mirror', 'bulletin board'])
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${w} inches wide and ${l} inches tall. How many inches of trim go around it?` },
     { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
@@ -161,9 +164,9 @@ const perTrim = tpl(PER, 'word', 'trim', (rng, { choices }) => {
 
 /** The width of a rectangle from the fencing around it and its length. Always typed, as the missing side picture (Ruling G10). */
 const perMissing = tpl(PER, 'word', 'missingSide', (rng, { choices }) => {
-  const { l, w } = rectSides(rng, [10, 60], [6, 50])
+  const { l, w } = rectSides(rng, [10, 60], [6, 50], Infinity, YARD_RATIO)
   const P = 2 * (l + w)
-  const name = rng.pick(NAMES)
+  const name = pickName(rng)
   const thing = rng.pick(YARD_THINGS)
   return geoMade(rng, choices, {
     skillId: PER, format: 'word',
@@ -210,7 +213,7 @@ const perSpot: ItemTemplate = {
     const s3 = bad === 3 ? wholeSlip(rng, [s1, l * w], s2) : s2
     const [a, b] = ctx.job === 'trim' ? [w, l] : [l, w]
     const lines = [`1. Add two sides that meet: ${a} + ${b} = ${s1}`, `2. Double it to go all the way around: ${s1} × 2 = ${s2}`, `3. ${ctx.total}: ${s3} ${u.many}`]
-    const prompt = `${rng.pick(NAMES)} worked out the ${ctx.job} to go around ${ctx.around(l, w, u)}. Which line has the mistake?`
+    const prompt = `${pickName(rng)} worked out the ${ctx.job} to go around ${ctx.around(l, w, u)}. Which line has the mistake?`
     return workedMade(PER, prompt, lines, bad)
   },
   solve: item => {
@@ -426,7 +429,7 @@ const triSpot: ItemTemplate = {
       const area = bad === 3 ? p : q
       const [x, y] = bad === 1 && p === b * s ? [b, s] : [b, h]
       const lines = [`1. Base times height: ${x} × ${y} = ${p}`, `2. Divide by 2: ${p} ÷ 2 = ${q}`, `3. Area: ${area} square ${u.many}`]
-      const prompt = `${rng.pick(NAMES)} worked out the area of a triangular ${rng.pick(TRI_SPOT)}. Its base is ${b} ${u.many}, its height is ${h} ${u.many} and its slanted side is ${s} ${u.many}. Which line has the mistake?`
+      const prompt = `${pickName(rng)} worked out the area of a triangular ${rng.pick(TRI_SPOT)}. Its base is ${b} ${u.many}, its height is ${h} ${u.many} and its slanted side is ${s} ${u.many}. Which line has the mistake?`
       return workedMade(TRI, prompt, lines, bad)
     }
   },

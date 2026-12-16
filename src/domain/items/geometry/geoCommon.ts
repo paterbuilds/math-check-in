@@ -1,3 +1,4 @@
+import { createRng } from '../../rng'
 import type { Rng } from '../../rng'
 import type { Dec, GeometryVisual, Item, Shape2d, Shape2dLabel } from '../../types'
 import { decAdd, decEq, decMul, decNorm, decSub, decText } from '../../decimals'
@@ -663,8 +664,21 @@ export function geoMade(rng: Rng, n: ChoiceCount, base: Base, op: GeoOperands, o
     : { kind, units: k.units, places: k.places, ...(rounded?.alsoAccept ? { alsoAccept: [rounded.alsoAccept] } : {}) }
   const made: Made = { speak: speakPrompt(base.prompt), ...base, geoOperands: op, answer }
   if (typedOnly || rng.next() < 0.5) return made
-  const choices = honestChoices(rng, key, geoWrongs(op, base.visual !== undefined), n)
-  return choices && choices.length >= Math.min(minChoices, n) ? { ...made, answer: { kind: 'choice', choiceId: choiceIdFor(key) }, choices } : made
+  // Ruling G30: a whole-number-pad (calculator-off) item shows no wrong above 999 (design §7); the classifier keeps them.
+  const wrongs = geoWrongs(op, base.visual !== undefined).filter(w => kind === 'decimal' || w.value <= 999)
+  const choices = honestChoices(rng, key, wrongs, n)
+  if (!choices || choices.length < Math.min(minChoices, n)) return made
+  // Ruling G29: a rounded item's choices are written with the places the prompt asks ("44.0" for the nearest tenth).
+  const places = op.dims.roundPlaces
+  const shown = places === undefined ? choices : choices.map(c => ({ ...c, label: fmtAt(Number(c.label.replace(/,/g, '')), places) }))
+  return { ...made, answer: { kind: 'choice', choiceId: choiceIdFor(key) }, choices: shown }
+}
+
+/** A number written with exactly `places` decimal places and thousands commas ("1,234.0"); one with more places is left as it is. */
+export function fmtAt(n: number, places: number): string {
+  if (toDec(n).places > places) return formatNumber(n)
+  const [whole, frac] = n.toFixed(places).split('.')
+  return formatNumber(Number(whole)) + (frac !== undefined ? `.${frac}` : '')
 }
 
 /** solve() answer: the id of the choice worth v, or v as typed text. */
@@ -679,6 +693,12 @@ export function geoAnswer(item: Item, v: number): string {
 
 /** The people named in worked-line (spot the mistake) and story prompts. */
 export const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
+/**
+ * A name for a prompt (Task G9 sample review): one draw, reseeding a fresh generator with it, so that neighbouring seeds
+ * (the teacher preview's "New numbers" steps 1, 2, 3 …) do not share a name, as the first draws of small seeds bunch
+ * together (seeds 1–3 all drew Tom). Each name stays equally likely.
+ */
+export const pickName = (rng: Rng): string => NAMES[createRng(Math.floor(rng.next() * 2 ** 32)).int(0, NAMES.length - 1)]
 /** [lowest, highest] of a realistic length. */
 export type Span = [number, number]
 /** A number as a choice label or worked line prints it ("1,250", "12.5"). */

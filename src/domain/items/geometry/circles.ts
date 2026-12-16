@@ -3,7 +3,7 @@ import type { Dec, GeometryVisual, Item } from '../../types'
 import { decMul, decText } from '../../decimals'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { CENTIMETERS, FEET, INCHES, METERS, NAMES, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, geoTpl as tpl, lenIn, pickRoundPlaces, roundAsk, sideLabel, slip } from './geoCommon'
+import { CENTIMETERS, FEET, INCHES, METERS, pickName, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, geoTpl as tpl, lenIn, pickRoundPlaces, roundAsk, sideLabel, slip } from './geoCommon'
 import type { GeoOperands, Span, Unit } from './geoCommon'
 import { piKeys } from './round'
 
@@ -131,14 +131,18 @@ const storyArea = tpl('circle-area', 'word', 'area', (rng, { choices }) => {
 
 // ---------- circle-area: spot the mistake ----------
 
-/** Round things given by an even whole diameter (radius 3 or more, so r × 2 never equals r × r), in their unit. */
+/**
+ * Round things given by an even whole diameter (radius 3 or more, so r × 2 never equals r × r), in their unit. Task G9
+ * sample review: a round patio, not a 6–8 foot round table; the sprinkler's circle at most 30 feet across, so a doubled
+ * diameter's worked lines stay readable (3.14 × 3,600 at most, not 3.14 × 6,400).
+ */
 const SPOTS: { what: string; u: Unit; d: Span }[] = [
   { what: 'a pizza', u: INCHES, d: [8, 18] },
   { what: 'a round rug', u: FEET, d: [6, 12] },
   { what: 'a clock face', u: INCHES, d: [8, 18] },
   { what: 'a round lid', u: INCHES, d: [6, 12] },
-  { what: 'a round table', u: FEET, d: [6, 8] },
-  { what: 'the circle of lawn a sprinkler waters', u: FEET, d: [16, 40] },
+  { what: 'a round patio', u: FEET, d: [8, 16] },
+  { what: 'the circle of lawn a sprinkler waters', u: FEET, d: [16, 30] },
 ]
 
 /**
@@ -149,7 +153,7 @@ const SPOTS: { what: string; u: Unit; d: Span }[] = [
 const spot: ItemTemplate = {
   id: 'circle-area.spotMistake', skillId: 'circle-area', format: 'spotMistake',
   make(rng) {
-    const name = rng.pick(NAMES)
+    const name = pickName(rng)
     const { what, u, d: span } = rng.pick(SPOTS)
     const bad = rng.int(1, 3)
     const d = 2 * rng.int(span[0] / 2, span[1] / 2)
