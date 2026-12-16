@@ -1,7 +1,7 @@
 import type { Rng } from '../../rng'
 import type { Item, VisualSpec } from '../../types'
 import type { ItemTemplate } from '../generator'
-import { gridNeighbours, numericDataItem, solveNumeric } from './dataCommon'
+import { numericDataItem, solveNumeric } from './dataCommon'
 import type { DataBase } from './dataCommon'
 import { spotMade, spotSolve } from './dataSpot'
 
@@ -176,8 +176,10 @@ const barSpot: ItemTemplate = {
       const [ia, ib] = ask === 'difference' && values[0] < values[1] ? [1, 0] : [0, 1]
       const labels: [string, string] = [[ca, cb][ia], [ca, cb][ib]]
       const vals: [number, number] = [values[ia], values[ib]]
-      // A misread: a bar between gridlines read at the gridline below or above it (never a value the prompt prints).
-      const wrong = (v: number): number => rng.pick(gridNeighbours(v, step, max)).value
+      // A misread (Ruling D23): the bar read one gridline step off, at the next halfway mark below or above it (45 or 65
+      // for 55). Never a value the prompt prints, and every line's number has the same shape (a gridline value made
+      // "pick the round number, else line 3" find the key every time).
+      const wrong = (v: number): number => rng.pick([v - step, v + step].filter(w => w > 0 && w < max))
       const who = rng.pick(PEOPLE)
       const task = ask === 'difference' ? `${who} found how many more ${ctx.unit} ${labels[0]} had than ${labels[1]}.` : `${who} added the ${labels[0]} and ${labels[1]} bars.`
       const prompt = `A graph of ${ctx.noun} has gridlines every ${step}. ${labels[0]}'s bar ends ${position(vals[0], step)}. ${labels[1]}'s bar ends ${position(vals[1], step)}. ${task} Which line has a mistake?`

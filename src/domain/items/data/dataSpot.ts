@@ -22,8 +22,10 @@ const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
  * wrong line is the mistake. Every line is a choice (U-1209c). null when the draw must be repeated (a negative line).
  * `bad`: the wrong line, when the caller drew it first (Task D6: graphs make a misread line read a bar or point that is
  * halfway between gridlines, never one the prompt prints).
+ * `swapShare`: how often a wrong line 3 is the sum done for a difference (or the other way round) rather than a slip; 0.5
+ * unless the caller says (Ruling D23: a line graph's swapped line is always a sum, so always the largest number shown).
  */
-export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels: [string, string]; values: [number, number]; wrongs: [number, number]; ask: 'difference' | 'total'; money: boolean; bad?: 1 | 2 | 3 }): Made | null {
+export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels: [string, string]; values: [number, number]; wrongs: [number, number]; ask: 'difference' | 'total'; money: boolean; bad?: 1 | 2 | 3; swapShare?: number }): Made | null {
   const bad = r.bad ?? rng.int(1, 3)
   const a = bad === 1 ? r.wrongs[0] : r.values[0]
   const b = bad === 2 ? r.wrongs[1] : r.values[1]
@@ -31,7 +33,7 @@ export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels:
   let result = op === '−' ? a - b : a + b
   if (bad === 3) {
     const swapped = op === '−' ? a + b : a - b
-    if (rng.next() < 0.5 && swapped >= 0) { op = op === '−' ? '+' : '−'; result = swapped } else result = arithSlip(result)
+    if (rng.next() < (r.swapShare ?? 0.5) && swapped >= 0) { op = op === '−' ? '+' : '−'; result = swapped } else result = arithSlip(result)
   }
   if (result < 0 || (bad === 1 && a === r.values[0]) || (bad === 2 && b === r.values[1])) return null
   const t = (v: number): string => amountText(v, r.money)

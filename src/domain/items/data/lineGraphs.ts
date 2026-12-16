@@ -2,7 +2,7 @@ import type { Rng } from '../../rng'
 import { speakMath } from '../../speakMath'
 import type { Choice, Item, VisualSpec } from '../../types'
 import type { ItemTemplate } from '../generator'
-import { amountText, dataKey, gridNeighbours, numericDataItem, readingLabel, gridOf, solveNumeric } from './dataCommon'
+import { amountText, dataKey, numericDataItem, readingLabel, gridOf, solveNumeric } from './dataCommon'
 import type { DataBase } from './dataCommon'
 import { spotMade, spotSolve } from './dataSpot'
 
@@ -312,10 +312,12 @@ const lineSpot: ItemTemplate = {
       const labels: [string, string] = up ? [cb, ca] : [ca, cb]
       const vals: [number, number] = up ? [b, a] : [a, b]
       const where = (v: number): string => ((v - min) % step === 0 ? `at ${t(v)}` : `halfway between ${t(v - step / 2)} and ${t(v + step / 2)}`)
-      // A misread: a point between gridlines read at the gridline below or above it (never a value the prompt prints).
-      const wrong = (v: number): number => rng.pick(gridNeighbours(v, step, max, min)).value
+      // A misread (Ruling D23): the point read one gridline step off, at the next halfway mark below or above it (45 or
+      // 65 for 55), on the axis and not below the context's floor. Never a value the prompt prints, and every line's
+      // number has the same shape (a gridline value made "pick the round number, else line 3" find the key every time).
+      const wrong = (v: number): number => rng.pick([v - step, v + step].filter(w => w > min && w < max && w >= ctx.lo))
       const prompt = `A graph of ${ctx.noun} has gridlines every ${t(step)}. ${ca} is ${where(a)}; ${cb} is ${where(b)}. ${rng.pick(PEOPLE)} found how much ${ctx.what} went ${up ? 'up' : 'down'}. Which line has a mistake?`
-      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask: 'difference', money: ctx.money, bad })
+      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask: 'difference', money: ctx.money, bad, swapShare: 0.25 })
       if (made) return made
     }
   },

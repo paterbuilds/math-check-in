@@ -146,3 +146,52 @@ describe('probability: plain US words (before: "the rota", a word the students d
     }
   })
 })
+
+describe('spot-the-mistake on graphs: no feature of the lines\' numbers finds the wrong line (Ruling D23)', () => {
+  // Ruling D23 (fix round 2): with both readings halfway but the misread on a gridline, "pick the line whose number is
+  // round, else line 3" found the key every time. Each rule below picks a set of lines from what the lines show (never
+  // from the prompt); a guesser picks one of that set (one of all three when it is empty). Every rule stays within chance
+  // + 15 points at 3 lines, as the cue battery holds choices.
+  const num = (s: string): number => Number(s.replace(/[$,]/g, ''))
+  /** The number each line shows: lines 1 and 2 their reading, line 3 its result. */
+  const shown = (item: Item): number[] => lines(item).map(l => num(/(\$?[\d,.]+)$/.exec(l)![1]))
+  const stepOf = (item: Item): number => num(/gridlines every (\$?[\d,.]+)/.exec(item.prompt)![1])
+  /** A number's shape: its last digit and its decimal places. */
+  const shape = (v: number): string => { const s = String(v); const d = s.split('.')[1]?.length ?? 0; return `${s.replace('.', '').slice(-1)}/${d}` }
+  const oddOne = (vs: number[], key: (v: number) => string): number[] => {
+    const ks = vs.map(key)
+    return [0, 1, 2].filter(i => ks.filter(k => k === ks[i]).length === 1 && new Set(ks).size === 2)
+  }
+  const RULES: [string, (vs: number[], step: number) => number[]][] = [
+    ['the round number (a multiple of the step)', (vs, step) => [0, 1, 2].filter(i => vs[i] % step === 0)],
+    ['the number that is not round', (vs, step) => [0, 1, 2].filter(i => vs[i] % step !== 0)],
+    ['the odd one out by last digit and decimal places', vs => oddOne(vs, shape)],
+    ['the odd one out by last digit', vs => oddOne(vs, v => String(v).slice(-1))],
+    ['the largest number shown', vs => [0, 1, 2].filter(i => vs[i] === Math.max(...vs))],
+    ['the smallest number shown', vs => [0, 1, 2].filter(i => vs[i] === Math.min(...vs))],
+    ['the arithmetic line (line 3)', () => [2]],
+    ['a round reading (line 1 or 2), else line 3', (vs, step) => { const r = [0, 1].filter(i => vs[i] % step === 0); return r.length ? r : [2] }],
+    ['a halfway reading (line 1 or 2), else line 3', (vs, step) => { const r = [0, 1].filter(i => vs[i] % step !== 0); return r.length === 1 ? r : [2] }],
+  ]
+  /** Each rule's success rate over spot items of a skill (n does not change the lines). */
+  const rates = (skill: string, seeds = 3000): Record<string, number> => {
+    const its = Array.from({ length: seeds }, (_, i) => build(template(skill, 'spotMistake'), i + 1, 3))
+    return Object.fromEntries(RULES.map(([name, rule]) => {
+      let hit = 0
+      for (const item of its) {
+        const picked = rule(shown(item), stepOf(item))
+        const set = picked.length ? picked : [0, 1, 2]
+        const key = Number(keyOf(item).replace('line', '')) - 1
+        if (set.includes(key)) hit += 1 / set.length
+      }
+      return [name, hit / its.length]
+    }))
+  }
+  for (const skill of ['read-bar-graph', 'read-line-graph']) {
+    test(`${skill}: every line-feature rule finds the key at most chance + 15 points (before: round number, else line 3, 100%)`, () => {
+      const r = rates(skill)
+      console.log(skill, Object.entries(r).map(([k, v]) => `${k}: ${(100 * v).toFixed(1)}%`).join('; '))
+      for (const [name, rate] of Object.entries(r)) expect([name, rate <= 1 / 3 + 0.15], `${name}: ${rate}`).toEqual([name, true])
+    })
+  }
+})
