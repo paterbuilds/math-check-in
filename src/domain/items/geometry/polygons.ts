@@ -59,6 +59,12 @@ function triangleSides(rng: Rng, lo: number, hi: number): { a: number; b: number
 // ---------- perimeter ----------
 
 const PER = 'perimeter'
+/**
+ * User decision U5-3 (Ruling F11): a perimeter choice item asked at 3 or 4 choices shows at least 3 or is typed. Since
+ * Ruling G30 drops every wrong above 999, the rectangle, fence, baseboard and trim sets had shrunk to 2 (a 50% guess)
+ * whenever they were choices; at n = 2 they are asked as before.
+ */
+const PER_CHOICES = { minChoices: 3 }
 
 /** A rectangle with its length and width labelled, or a square with one side labelled. */
 const perVisualRect = tpl(PER, 'visual', 'rectangle', (rng, { choices }) => {
@@ -66,11 +72,11 @@ const perVisualRect = tpl(PER, 'visual', 'rectangle', (rng, { choices }) => {
   if (rng.next() < 0.25) {
     const s = rng.int(4, 60)
     return geoMade(rng, choices, { skillId: PER, format: 'visual', prompt: `What is the perimeter of this square, in ${u.many}?`, visual: shapeVisual('square', { width: sideLabel(s, u) }) },
-      { figure: 'square', ask: 'perimeter', dims: { s } })
+      { figure: 'square', ask: 'perimeter', dims: { s } }, PER_CHOICES)
   }
   const { l, w } = pictureSides(rng, [6, 60])
   return geoMade(rng, choices, { skillId: PER, format: 'visual', prompt: `What is the perimeter of this rectangle, in ${u.many}?`, visual: shapeVisual('rectangle', { width: sideLabel(l, u), height: sideLabel(w, u) }) },
-    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
+    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } }, PER_CHOICES)
 }, item => {
   const v = item.visual as { shape: string }
   return geoAnswer(item, v.shape === 'square' ? 4 * labelNum(item, 'width') : 2 * (labelNum(item, 'width') + labelNum(item, 'height')))
@@ -119,11 +125,11 @@ const perFence = tpl(PER, 'word', 'fence', (rng, { choices }) => {
   if (rng.next() < 0.25) {
     const s = rng.int(8, 60)
     return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A square ${thing} is ${s} ${u.many} on each side. How many ${u.many} of fencing go all the way around it?` },
-      { figure: 'square', ask: 'perimeter', dims: { s } })
+      { figure: 'square', ask: 'perimeter', dims: { s } }, PER_CHOICES)
   }
   const { l, w } = rectSides(rng, [10, 80], [8, 60], Infinity, YARD_RATIO)
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${l} ${u.many} long and ${w} ${u.many} wide. How many ${u.many} of fencing go all the way around it?` },
-    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
+    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } }, PER_CHOICES)
 }, item => {
   const [a, b] = wholeNums(item.prompt)
   return geoAnswer(item, /on each side/.test(item.prompt) ? 4 * a : 2 * (a + b))
@@ -139,7 +145,7 @@ const perBaseboard = tpl(PER, 'word', 'baseboard', (rng, { choices }) => {
   return geoMade(rng, choices, {
     skillId: PER, format: 'word',
     prompt: `A ${room} is ${l} feet long and ${w} feet wide. Baseboard goes along every wall except a doorway ${door} feet wide. How many feet of baseboard are needed?`,
-  }, { figure: 'rectangle', ask: 'perimeter', dims: { l, w, door } })
+  }, { figure: 'rectangle', ask: 'perimeter', dims: { l, w, door } }, PER_CHOICES)
 }, item => {
   const [l, w, door] = wholeNums(item.prompt)
   return geoAnswer(item, 2 * (l + w) - door)
@@ -156,7 +162,7 @@ const perTrim = tpl(PER, 'word', 'trim', (rng, { choices }) => {
   const { l, w } = rectSides(rng, [24, 72], [18, 48], 999)
   const thing = rng.pick(['window', 'mirror', 'bulletin board'])
   return geoMade(rng, choices, { skillId: PER, format: 'word', prompt: `A rectangular ${thing} is ${w} inches wide and ${l} inches tall. How many inches of trim go around it?` },
-    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } })
+    { figure: 'rectangle', ask: 'perimeter', dims: { l, w } }, PER_CHOICES)
 }, item => {
   const ns = wholeNums(item.prompt)
   return geoAnswer(item, /triangle/.test(item.prompt) ? ns[0] + ns[1] + ns[2] : 2 * (ns[0] + ns[1]))

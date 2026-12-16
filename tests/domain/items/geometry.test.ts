@@ -126,6 +126,29 @@ describe('G4 ranges (design §7.2: calculator off, whole numbers ≤ 3 digits, b
   })
 })
 
+describe('User decision U5-3 (Ruling F11): perimeter choice items never shrink to 2 choices at n = 3 or 4', () => {
+  const PERIMETER = templatesFor('perimeter').filter(t => t.format !== 'spotMistake')
+  test('asked at 3 or 4 choices, a perimeter item shows at least 3 choices or is typed (2000 seeds)', () => {
+    const bad: string[] = []
+    for (const t of PERIMETER) {
+      for (const n of [3, 4] as const) {
+        for (let s = 1; s <= 2000; s++) {
+          const i = build(t, s, n)
+          if (i.choices && i.choices.length < 3) bad.push(`n=${n} ${where(i)} → ${i.choices.length} choices`)
+        }
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([])
+  })
+  test('asked at 2 choices, the rectangle, fence, baseboard and trim items still come as choices (behaviour at n = 2 unchanged)', () => {
+    for (const id of ['perimeter.visual.rectangle', 'perimeter.story.fence', 'perimeter.story.baseboard', 'perimeter.story.trim']) {
+      const t = PERIMETER.find(x => x.id === id)!
+      const share = Array.from({ length: 2000 }, (_, k) => build(t, k + 1, 2)).filter(i => i.choices?.length === 2).length / 2000
+      expect([id, share >= 0.1], `${id}: ${share}`).toEqual([id, true])
+    }
+  })
+})
+
 describe('G4 pictures and wording', () => {
   const visual = ALL.filter(i => i.format === 'visual')
   test('visual items draw a geometry picture with the shape’s own label keys; notToScale exactly when !drawnToScale (Ruling G4)', () => {

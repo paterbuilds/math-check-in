@@ -82,14 +82,20 @@ describe('cue battery over every Geometry choice template', () => {
     'pythagorean.visual.longSide', 'pythagorean.visual.shortSide', 'pythagorean.symbolic.longSide', 'pythagorean.symbolic.shortSide',
     'pythagorean.story.longSide', 'pythagorean.story.shortSide',
   ]
+  /**
+   * User decision U5-3 (Ruling F11): since Ruling G30 these perimeter sets only ever had 2 fair choices, so asked at 3 or
+   * 4 they are typed; asked at 2 they keep their choice items, so their share is measured at n = 2.
+   */
+  const TYPED_AT_3_AND_4 = ['perimeter.visual.rectangle', 'perimeter.story.fence', 'perimeter.story.baseboard', 'perimeter.story.trim']
   test('always-typed templates are exactly the list; every other template keeps a share of choice items', () => {
     const seen: string[] = []
     for (const t of GEOMETRY) {
-      const share = Array.from({ length: 500 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, 4)).filter(i => i.choices).length / 500
-      if (ALWAYS_TYPED.includes(t.id)) expect([t.id, share]).toEqual([t.id, 0])
-      else expect([t.id, share >= 0.1], `${t.id}: ${share}`).toEqual([t.id, true])
+      const share = (n: 2 | 4): number => Array.from({ length: 500 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices).length / 500
+      if (ALWAYS_TYPED.includes(t.id)) expect([t.id, share(4)]).toEqual([t.id, 0])
+      else if (TYPED_AT_3_AND_4.includes(t.id)) expect([t.id, share(4), share(2) >= 0.1], `${t.id}: ${share(2)}`).toEqual([t.id, 0, true])
+      else expect([t.id, share(4) >= 0.1], `${t.id}: ${share(4)}`).toEqual([t.id, true])
       seen.push(t.id)
     }
-    expect(ALWAYS_TYPED.filter(id => !seen.includes(id))).toEqual([])
+    expect([...ALWAYS_TYPED, ...TYPED_AT_3_AND_4].filter(id => !seen.includes(id))).toEqual([])
   }, 60_000)
 })

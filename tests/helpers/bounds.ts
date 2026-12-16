@@ -6,6 +6,8 @@
  * not yet 16 of 1433 tested units (1.12%). Bound 292 + 20 = 312.
  * Task U5a (U5-1 calculator-key cut, U5-2 same-strand not-yet step-down): seed 17 278, mean 275.85, max 292, min 264;
  * not yet 17 of 1432 (1.19%). Max unchanged, so the bound stays 312.
+ * Task U5b (U5-3 perimeter rectangle, fence, baseboard and trim typed at n = 3, 4): unchanged, seed 17 278, mean 275.85,
+ * max 292, min 264; not yet 17 of 1432 (1.19%). The bound stays 312.
  *
  * Provisional: the integration re-measure (Task I1 Step 4, after the U5 decisions) sets the final figure.
  */
