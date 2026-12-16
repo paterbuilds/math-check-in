@@ -1,5 +1,5 @@
 import { GED_FORMULA_SHEET } from '../../domain/formulaSheet'
-import type { SheetSection } from '../../domain/formulaSheet'
+import type { SheetLine, SheetSection } from '../../domain/formulaSheet'
 import { MathText } from './MathText'
 
 const SECTIONS: SheetSection[] = ['Area', 'Perimeter', 'Surface area and volume', 'Pythagorean theorem']
@@ -18,6 +18,13 @@ const SpeakerIcon = () => (
     <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
   </svg>
 )
+
+/**
+ * What a line's speaker reads, for its name (Task G9: 25 buttons named only "Read aloud" could not be told apart in a
+ * screen reader's list of buttons): the words before "equals" ("area of a trapezoid"), or the note's or theorem's name.
+ */
+export const speakerName = (line: SheetLine): string =>
+  `Read aloud: ${line.section === 'Pythagorean theorem' ? 'Pythagorean theorem' : line.shape === '' ? 'what p and capital B mean' : line.speak.split(' equals')[0]}`
 
 /**
  * The geometry part of the GED formula sheet (design §8.1, Ruling F5), opened from the Formula sheet button the way the
@@ -42,7 +49,7 @@ export function FormulaSheet({ onSpeak }: Props) {
                     <span class="sheet-shape" aria-hidden="true">{sameShape ? '' : line.shape}</span>
                     <span class="sheet-formula" aria-hidden="true" data-sheet-formula><MathText text={line.text} /></span>
                     {onSpeak && (
-                      <button type="button" class="tool sheet-speak" aria-label="Read aloud" aria-describedby={`sheet-line-${i}`}
+                      <button type="button" class="tool sheet-speak" aria-label={speakerName(line)} aria-describedby={`sheet-line-${i}`}
                         onClick={() => onSpeak(line.speak)}><SpeakerIcon /></button>
                     )}
                   </li>

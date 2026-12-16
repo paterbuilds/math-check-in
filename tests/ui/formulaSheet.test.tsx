@@ -150,12 +150,25 @@ describe('the Formula sheet panel', () => {
       fireEvent.click(sheetButton())
       const rows = [...panel()!.querySelectorAll<HTMLElement>('[data-sheet-line]')]
       rows.forEach((row, i) => {
-        const speaker = within(row).getByRole('button', { name: 'Read aloud' })
+        const speaker = within(row).getByRole('button', { name: /^Read aloud: / })
         fireEvent.click(speaker)
         expect(onSpeak).toHaveBeenLastCalledWith(GED_FORMULA_SHEET[i].speak)
         expect(speaker.getAttribute('aria-describedby')).toBe(row.querySelector('.sr-only')!.id)
       })
       expect(onSpeak).toHaveBeenCalledTimes(GED_FORMULA_SHEET.length)
+    })
+  })
+
+  test('each speaker’s name says which line it reads, so no two share a name (Task G9: 25 buttons were all "Read aloud")', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(sheetButton())
+      const names = within(panel()!).getAllByRole('button').map(b => b.getAttribute('aria-label'))
+      expect(names).toHaveLength(GED_FORMULA_SHEET.length)
+      expect(new Set(names).size).toBe(names.length)
+      for (const name of ['Read aloud: area of a trapezoid', 'Read aloud: perimeter of a square', 'Read aloud: circumference of a circle',
+        'Read aloud: surface area of a rectangular prism', 'Read aloud: volume of a cone', 'Read aloud: what p and capital B mean',
+        'Read aloud: Pythagorean theorem']) expect(names).toContain(name)
     })
   })
 
@@ -172,7 +185,7 @@ describe('the Formula sheet panel', () => {
     withSheetSkill(() => {
       show(decimalItem)
       fireEvent.click(sheetButton())
-      const speaker = within(panel()!).getAllByRole('button', { name: 'Read aloud' })[3]
+      const speaker = within(panel()!).getAllByRole('button', { name: /^Read aloud: / })[3]
       speaker.focus()
       fireEvent.keyDown(speaker, { key: 'Escape' })
       expect(panel()).toBeNull()
@@ -231,7 +244,7 @@ describe('opening the sheet records nothing', () => {
     tap('5')
     if (useSheet) {
       tap('Formula sheet')
-      for (const b of within(panel()!).getAllByRole('button', { name: 'Read aloud' })) fireEvent.click(b)
+      for (const b of within(panel()!).getAllByRole('button', { name: /^Read aloud: / })) fireEvent.click(b)
       fireEvent.keyDown(document.body, { key: 'Escape' })
       tap('Formula sheet')
     }
@@ -312,7 +325,7 @@ describe('one Escape closes exactly one panel (Ruling G9)', () => {
       show(decimalItem)
       fireEvent.click(sheetButton())
       fireEvent.click(calcButton())
-      const speaker = within(panel()!).getAllByRole('button', { name: 'Read aloud' })[0]
+      const speaker = within(panel()!).getAllByRole('button', { name: /^Read aloud: / })[0]
       speaker.focus()
       escape(speaker)
       expect(panel()).toBeNull()
