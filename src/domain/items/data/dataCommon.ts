@@ -3,7 +3,8 @@ import { speakMath } from '../../speakMath'
 import type { Choice, ErrorType, Item, VisualSpec } from '../../types'
 import { formatNumber } from '../distractors'
 import { percentToFraction } from './drawable'
-import { fairTarget, keyScores, minimaxMix } from '../fairChoices'
+import { fairPick } from '../fairChoices'
+import type { Candidate } from '../fairChoices'
 import type { ChoiceCount } from '../generator'
 import type { Made } from '../wholeOpsCommon'
 
@@ -186,15 +187,15 @@ function printedOf(g: DataGrid): Set<number> {
 }
 
 /**
- * keyScores (the generic rules) plus the printed-value rule and its opposite, for the set [key, ...wrongs]. The opposite
- * (pick a value NOT printed: a bar between gridlines is often the one asked about) cannot be held down for a key between
- * gridlines that must show its gridlines (Review Focus #1: the key is then the only unprinted value but for the other
- * wrongs), so `unprintedFree` leaves it out for those items; they show 4 choices or are typed, and the keys on gridlines
- * balance them across items. The battery checks both rules over every template.
+ * The printed-value rule and its opposite, for the set [key, ...wrongs] (fairPick scores keyScores' generic rules beside
+ * them). The opposite (pick a value NOT printed: a bar between gridlines is often the one asked about) cannot be held
+ * down for a key between gridlines that must show its gridlines (Review Focus #1: the key is then the only unprinted
+ * value but for the other wrongs), so `unprintedFree` leaves it out for those items; they show 4 choices or are typed,
+ * and the keys on gridlines balance them across items. The battery checks both rules over every template.
  */
-function setScores(key: number, wrongs: number[], printed: Set<number>, unprintedFree: boolean, points: boolean, extra?: ExtraRules): Map<string, number> {
+function pictureScores(key: number, wrongs: number[], printed: Set<number>, unprintedFree: boolean, points: boolean, extra?: ExtraRules): Map<string, number> {
   const opts = [key, ...wrongs]
-  const out = keyScores(opts.map(v => ({ v })))
+  const out = new Map<string, number>()
   const add = (rule: string, set: number[]): void => { const s = set.length ? set : opts; out.set(rule, s.includes(key) ? 1 / s.length : 0) }
   add('printed', opts.filter(v => printed.has(v)))
   if (!unprintedFree) add('not printed', opts.filter(v => !printed.has(v)))
@@ -214,45 +215,24 @@ function setScores(key: number, wrongs: number[], printed: Set<number>, unprinte
  */
 export type ExtraRules = (opts: number[]) => [string, number[]][]
 
-const subsets = <T>(xs: T[], k: number): T[][] =>
-  (k === 0 ? [[]] : xs.flatMap((x, i) => subsets(xs.slice(i + 1), k - 1).map(rest => [x, ...rest])))
-
 /**
- * Ruling D6: a copy of the selection loop of `fairPick` in src/domain/items/fairChoices.ts (not this part's file to
- * edit). It differs in: the printed-value score and its opposite "not printed" added to keyScores (setScores); the pool
- * capped at 9, not 8; no filter keeping only sets that hold a tagged wrong (every data wrong is tagged); at least 4
- * choices when `required` is set. The controller may replace it with a hook in fairPick at integration.
- *
- * fairPick with the printed-value rules added: the mixture of wrong sets that keeps every rule's chance of
- * finding the key within chance + 6 points, with fewer choices when n cannot be fair; null when even 2 cannot. The pool
- * is used in order, capped at 9. With `required` (a key between gridlines), every set shown holds at least one of those
- * values, and it shows 4 choices or none (typed). With `points` (Task D4: measure items on a decimal or money pad), the
- * choices with a decimal point, and the whole ones, are scored as rules too. With `extra` (Task D5: a fraction's
- * denominators), the caller's own rules are scored too.
+ * fairPick (fairChoices.ts) with the printed-value rules added (Ruling D6: its rules hook, no copy of its loop): the
+ * mixture of wrong sets that keeps every rule's chance of finding the key within chance + 6 points, with fewer choices
+ * when n cannot be fair; null when even 2 cannot. The pool is used in order, capped at 9; every data wrong is tagged.
+ * With `required` (a key between gridlines), every set shown holds at least one of those values, and it shows 4 choices
+ * or none (typed). With `points` (Task D4: measure items on a decimal or money pad), the choices with a decimal point,
+ * and the whole ones, are scored as rules too. With `extra` (Task D5: a fraction's denominators), the caller's own rules
+ * are scored too.
  */
 export function fairDataPick(rng: Rng, key: number, pool: DataWrong[], n: number, g: DataGrid, required: number[] = [], points = false, extra?: ExtraRules): DataWrong[] | null {
-  const cands = pool.filter((w, i) => w.value !== key && !pool.slice(0, i).some(o => o.value === w.value)).slice(0, 9)
   const printed = printedOf(g)
-  for (let c = n; c >= (required.length ? 4 : 2); c--) {
-    const sets = subsets(cands, c - 1).filter(set => !required.length || set.some(w => required.includes(w.value)))
-    if (!sets.length) continue
-    const scores = sets.map(s => setScores(key, s.map(w => w.value), printed, required.length > 0, points, extra))
-    const rules = [...new Set(scores.flatMap(m => [...m.keys()]))]
-    const M = rules.map(r => scores.map(m => m.get(r) ?? 0))
-    const { value, p: best } = minimaxMix(M)
-    if (value > fairTarget(c) + 1e-6) continue
-    // As fairPick: blend the minimax mix with every set as evenly as the target allows, so every honest slip is shown.
-    let p = best
-    for (let w = 0; w <= 20; w++) {
-      const lam = w / 20
-      const mix = best.map(b => lam * b + (1 - lam) / sets.length)
-      if (M.every(row => row.reduce((a, x, j) => a + x * mix[j], 0) <= fairTarget(c) + 1e-6)) { p = mix; break }
-    }
-    let x = rng.next(), j = 0
-    while (j < p.length - 1 && x >= p[j]) { x -= p[j]; j++ }
-    return sets[j]
-  }
-  return null
+  const cands: Candidate<DataWrong>[] = pool.map(w => ({ opt: { v: w.value }, tagged: true, wrong: w }))
+  return fairPick(rng, { v: key }, cands, n, undefined, {
+    cap: 9,
+    min: required.length ? 4 : 2,
+    ...(required.length ? { accept: (set: DataWrong[]) => set.some(w => required.includes(w.value)) } : {}),
+    extra: (_, set) => pictureScores(key, set.map(w => w.value), printed, required.length > 0, points, extra),
+  })
 }
 
 /** The asks answered by a number (the rest are a choice of names or words). */
