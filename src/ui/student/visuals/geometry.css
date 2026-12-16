@@ -1,1 +1,9 @@
-/* Geometry pictures (Stage 5 §8.6): flat shapes, circles, solids, unit grids. Filled in by the Geometry part. */
+/* Geometry pictures (Stage 5 §8.6): flat shapes, circles, solids, unit grids. Every drawing is 480 units wide, so at 24rem
+   one unit is one pixel at normal text size and the labels grow with the text size. Drawings are at most 420 units tall:
+   with the caption, about 450 px at normal size (Stage 4 Task 7). The max-height backstop keeps a picture clear of the
+   pad on a short Chromebook screen at larger text sizes. */
+.geometry-visual { margin: 1rem 0; }
+.geometry-visual svg { display: block; width: 24rem; max-width: 100%; height: auto; max-height: min(21rem, 55vh); overflow: visible; }
+/* A halo in the page colour behind each label, so a label that crosses a line (inside a solid) stays readable. */
+.geometry-visual text { paint-order: stroke fill; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+.geo-caption { margin-top: 0.25rem; font-size: 0.85rem; color: var(--muted); }
