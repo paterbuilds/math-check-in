@@ -64,9 +64,9 @@ const CONTEXTS: BarContext[] = [
     story: 'The owner of a small parking lot graphs how many cars park each day.',
     cell: c => `How many cars were parked in the lot on ${c}?`, difference: (a, b) => `How many more cars parked on ${a} than on ${b}?`,
     total: (a, b) => `How many cars parked on ${a} and ${b} together?` },
-  { title: 'Help line calls', shows: 'calls to a help line each day', valueLabel: 'Calls', pool: DAYS, consecutive: true, steps: [10, 50, 100], money: false,
-    story: 'A help line graphs the calls it gets each day.',
-    cell: c => `How many calls did the help line get on ${c}?`, difference: (a, b) => `How many more calls came on ${a} than on ${b}?`,
+  { title: 'Hotline calls', shows: 'calls to a hotline each day', valueLabel: 'Calls', pool: DAYS, consecutive: true, steps: [10, 50, 100], money: false,
+    story: 'A hotline graphs the calls it gets each day.',
+    cell: c => `How many calls did the hotline get on ${c}?`, difference: (a, b) => `How many more calls came on ${a} than on ${b}?`,
     total: (a, b) => `How many calls came on ${a} and ${b} together?` },
 ]
 
@@ -148,7 +148,7 @@ const barWord: ItemTemplate = {
 const SPOT_CONTEXTS: { noun: string; unit: string; pool: string[]; steps: number[] }[] = [
   { noun: 'meals sold', unit: 'meals', pool: DAYS, steps: [10, 50] },
   { noun: 'online orders', unit: 'orders', pool: SECOND_HALF, steps: [50, 100] },
-  // "hotline", not "help line": one word, so the longest prompt keeps to 40 words.
+  // "hotline" across the strand (pictures too): one word, so the longest prompt keeps to 40 words.
   { noun: 'hotline calls', unit: 'calls', pool: DAYS, steps: [10, 50, 100] },
   { noun: 'cars parked', unit: 'cars', pool: DAYS, steps: [2, 10] },
 ]
@@ -161,25 +161,23 @@ const position = (v: number, step: number): string =>
 const barSpot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
-    // The wrong line is drawn once (redraws keep each line a third of the time), then the bars are drawn to suit it.
+    // The wrong line is drawn once, so redraws keep each line a third of the time.
     const bad = rng.int(1, 3) as 1 | 2 | 3
     for (;;) {
       const ctx = rng.pick(SPOT_CONTEXTS)
       const step = rng.pick(ctx.steps)
       const max = step * rng.int(6, 10)
       const [ca, cb] = rng.shuffle(ctx.pool).slice(0, 2)
-      const half = [rng.next() < 0.6, rng.next() < 0.6]
-      if (!half[0] && !half[1]) half[rng.int(0, 1)] = true
-      const values = half.map(h => barValue(rng, step, max - step, h)) as [number, number]
+      // Ruling D22: both bars end halfway between gridlines, so each line is as likely a slip as the other (with one bar
+      // on a gridline, "pick the halfway bar's line" found the key 49% at 3 choices).
+      const values = [barValue(rng, step, max - step, true), barValue(rng, step, max - step, true)] as [number, number]
       const ask = rng.pick(['difference', 'total'] as const)
       if (values[0] === values[1]) continue
       const [ia, ib] = ask === 'difference' && values[0] < values[1] ? [1, 0] : [0, 1]
       const labels: [string, string] = [[ca, cb][ia], [ca, cb][ib]]
       const vals: [number, number] = [values[ia], values[ib]]
-      // A misread is of a bar between gridlines, read at the gridline below or above it. A bar on a gridline has its value
-      // printed in the prompt ("ends at 60"), so copying it wrongly is no reading slip (Task D6): its line is never the wrong one.
-      if (bad !== 3 && vals[bad - 1] % step === 0) continue
-      const wrong = (v: number): number => (v % step === 0 ? v : rng.pick(gridNeighbours(v, step, max)).value)
+      // A misread: a bar between gridlines read at the gridline below or above it (never a value the prompt prints).
+      const wrong = (v: number): number => rng.pick(gridNeighbours(v, step, max)).value
       const who = rng.pick(PEOPLE)
       const task = ask === 'difference' ? `${who} found how many more ${ctx.unit} ${labels[0]} had than ${labels[1]}.` : `${who} added the ${labels[0]} and ${labels[1]} bars.`
       const prompt = `A graph of ${ctx.noun} has gridlines every ${step}. ${labels[0]}'s bar ends ${position(vals[0], step)}. ${labels[1]}'s bar ends ${position(vals[1], step)}. ${task} Which line has a mistake?`

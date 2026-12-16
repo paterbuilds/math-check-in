@@ -27,13 +27,14 @@ describe('spot-the-mistake on graphs: a misread line reads a value the student h
     ['read-line-graph', /([A-Z][a-z]+) is (at|halfway)/g],
   ]
   for (const [skill, where] of cases) {
-    test(`${skill}: the wrong reading is of a bar or point "halfway between" gridlines (before: "ends at 250" copied as 5)`, () => {
+    test(`${skill}: every bar or point is "halfway between" gridlines (Ruling D22; before: "ends at 250" copied as 5, then "pick the halfway line" 49%)`, () => {
       for (const item of all(skill, 'spotMistake')) {
+        const how = [...item.prompt.matchAll(where)]
+        expect(how.length, item.prompt).toBe(2)
+        for (const m of how) expect(m[2], item.prompt).toBe('halfway')
+        // So the misread line always reads a halfway value, and no line is marked out by how its bar is described.
         const bad = Number(keyOf(item).replace('line', ''))
-        if (bad === 3) continue
-        const label = lineLabel(lines(item)[bad - 1])
-        const how = [...item.prompt.matchAll(where)].find(m => m[1] === label)
-        expect(how?.[2], item.prompt).toBe('halfway')
+        if (bad < 3) expect(how.map(m => m[1]), item.prompt).toContain(lineLabel(lines(item)[bad - 1]))
       }
     })
     test(`${skill}: the wrong line is line 1, 2 or 3 about equally often`, () => {
@@ -49,6 +50,23 @@ describe('spot-the-mistake on graphs: a misread line reads a value the student h
       if (!/more/.test(item.prompt)) continue
       expect(item.prompt).toMatch(/how many more (meals|orders|calls|cars) /)
       expect(item.prompt).not.toMatch(/how many more [A-Z]/)
+    }
+  })
+  test('read-line-graph: a cafe spot item never describes fewer than 20 customers (before: "Friday is at 10")', () => {
+    let seen = 0
+    for (const item of all('read-line-graph', 'spotMistake')) {
+      if (!/cafe customers/.test(item.prompt)) continue
+      seen++
+      for (const m of item.prompt.matchAll(/halfway between (\d+) and/g)) expect(Number(m[1]), item.prompt).toBeGreaterThanOrEqual(20)
+    }
+    expect(seen).toBeGreaterThan(100)
+  })
+  test('one word for the hotline across the strand (before: pictures "Help line calls", spot items "hotline")', () => {
+    for (const f of ['visual', 'word', 'spotMistake']) {
+      for (const item of all('read-bar-graph', f, 300)) {
+        expect(item.prompt).not.toMatch(/help line/i)
+        expect(JSON.stringify(item.visual ?? {})).not.toMatch(/help line/i)
+      }
     }
   })
   test('read-line-graph: the change names what changed (before: "found how much it went up")', () => {

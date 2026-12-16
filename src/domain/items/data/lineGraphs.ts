@@ -279,17 +279,18 @@ const lineWord: ItemTemplate = {
 }
 
 /** Spot-the-mistake contexts: even scales only, so a point can sit halfway between gridlines. */
-const SPOT_CONTEXTS: { noun: string; what: string; cats: string[]; axes: { step: number; min: number }[]; money: boolean }[] = [
-  { noun: 'an electric bill', what: 'the bill', cats: MONTHS, axes: [{ step: 10, min: 0 }, { step: 10, min: 40 }, { step: 20, min: 0 }], money: true },
-  { noun: 'shoe sales', what: 'sales', cats: MONTHS, axes: [{ step: 500, min: 0 }, { step: 1000, min: 0 }], money: true },
-  { noun: 'cafe customers', what: 'the customer count', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], money: false },
+/** lo: no point below it (a cafe has at least 20 customers a day, as the pictures: Task D6). */
+const SPOT_CONTEXTS: { noun: string; what: string; cats: string[]; axes: { step: number; min: number }[]; money: boolean; lo: number }[] = [
+  { noun: 'an electric bill', what: 'the bill', cats: MONTHS, axes: [{ step: 10, min: 0 }, { step: 10, min: 40 }, { step: 20, min: 0 }], money: true, lo: 0 },
+  { noun: 'shoe sales', what: 'sales', cats: MONTHS, axes: [{ step: 500, min: 0 }, { step: 1000, min: 0 }], money: true, lo: 0 },
+  { noun: 'cafe customers', what: 'the customer count', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], money: false, lo: 20 },
 ]
 const PEOPLE = ['Kim', 'Raj', 'Dana', 'Luis', 'Keisha', 'Tom']
 
 const lineSpot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
-    // The wrong line is drawn once (redraws keep each line a third of the time), then the points are drawn to suit it.
+    // The wrong line is drawn once, so redraws keep each line a third of the time.
     const bad = rng.int(1, 3) as 1 | 2 | 3
     for (;;) {
       const ctx = rng.pick(SPOT_CONTEXTS)
@@ -297,24 +298,22 @@ const lineSpot: ItemTemplate = {
       const max = min + step * rng.int(6, 10)
       const t = (v: number): string => amountText(v, ctx.money)
       const [i, j] = rng.shuffle(ctx.cats.map((_, k) => k)).slice(0, 2).sort((a, b) => a - b)
-      const half = [rng.next() < 0.6, rng.next() < 0.6]
-      if (!half[0] && !half[1]) half[rng.int(0, 1)] = true
-      // Each point at least a step inside the axis, so a gridline either side is on it.
-      const point = (h: boolean): number => {
-        for (;;) { const k = rng.int(2, 2 * ((max - min) / step) - 2); if ((k % 2 === 1) === h) return min + (k * step) / 2 }
+      // Ruling D22: both points sit halfway between gridlines, so each line is as likely a slip as the other (with one point
+      // on a gridline, "pick the halfway point's line" found the key 49% at 3 choices). Each point at least a step inside
+      // the axis, so a gridline either side is on it, and not below the context's floor.
+      const kLo = Math.max(2, Math.ceil((2 * (ctx.lo - min)) / step))
+      const point = (): number => {
+        for (;;) { const k = rng.int(kLo, 2 * ((max - min) / step) - 2); if (k % 2 === 1) return min + (k * step) / 2 }
       }
-      const [a, b] = [point(half[0]), point(half[1])]
+      const [a, b] = [point(), point()]
       if (a === b) continue
       const up = b > a
       const [ca, cb] = [ctx.cats[i], ctx.cats[j]]
       const labels: [string, string] = up ? [cb, ca] : [ca, cb]
       const vals: [number, number] = up ? [b, a] : [a, b]
       const where = (v: number): string => ((v - min) % step === 0 ? `at ${t(v)}` : `halfway between ${t(v - step / 2)} and ${t(v + step / 2)}`)
-      // A misread is of a point between gridlines, read at the gridline below or above it. A point on a gridline has its
-      // value printed in the prompt ("is at $3,000"), so copying it wrongly is no reading slip (Task D6): never the wrong line.
-      const onGrid = (v: number): boolean => (v - min) % step === 0
-      if (bad !== 3 && onGrid(vals[bad - 1])) continue
-      const wrong = (v: number): number => (onGrid(v) ? v : rng.pick(gridNeighbours(v, step, max, min)).value)
+      // A misread: a point between gridlines read at the gridline below or above it (never a value the prompt prints).
+      const wrong = (v: number): number => rng.pick(gridNeighbours(v, step, max, min)).value
       const prompt = `A graph of ${ctx.noun} has gridlines every ${t(step)}. ${ca} is ${where(a)}; ${cb} is ${where(b)}. ${rng.pick(PEOPLE)} found how much ${ctx.what} went ${up ? 'up' : 'down'}. Which line has a mistake?`
       const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask: 'difference', money: ctx.money, bad })
       if (made) return made
