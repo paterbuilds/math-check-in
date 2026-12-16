@@ -2,7 +2,7 @@ import type { Rng } from '../../rng'
 import type { GeometryVisual, Item } from '../../types'
 import { decText } from '../../decimals'
 import type { ItemTemplate } from '../generator'
-import { CENTIMETERS, FEET, INCHES, METERS, YARDS, decimalMade as made, decimalNums, geoAnswer, roundAsk, shapeVisual, sideLabel, tplFor } from './geoCommon'
+import { CENTIMETERS, FEET, INCHES, METERS, YARDS, decimalNums, geoMade, geoAnswer, roundAsk, shapeVisual, sideLabel, tplFor } from './geoCommon'
 import type { GeoOperands, Span, Unit } from './geoCommon'
 import { sqrtRounded, wholeSqrt } from './round'
 
@@ -12,13 +12,25 @@ import { sqrtRounded, wholeSqrt } from './round'
  * side, take one from the other for a short side. Every given length is whole and both legs are at most 30. A whole triple
  * (3-4-5, 5-12-13, 8-15-17, 7-24-25 and their multiples) is exact and asks no rounding; any other answer is a non-whole
  * square root, asked "Round to the nearest tenth." (geoOperands.dims.roundPlaces 1, Ruling G5) and keyed by sqrtRounded
- * on BigInt (no π, so no alsoAccept). Every template types on the decimal pad, always. Prompts never print the formula.
+ * on BigInt (no π, so no alsoAccept). Every template types on the decimal pad, always, with no choices (Ruling G27 amended). Prompts never print the formula.
  * geoOperands: rightTriangle {a, b} hypotenuse, or {a, c} leg (a the leg given, c the hypotenuse); wrong answers come from
  * geoCommon rightTriangleWrongs.
  */
 
 const SKILL = 'pythagorean'
 const tpl = tplFor(SKILL)
+/**
+ * Always typed, on the decimal pad (Ruling G27 amended, G8 fix round 1). The honest wrongs differ from the key in form (a
+ * squared sum or a sum of sides is whole, a root wrong has a tenth), so a mixed choice set gives the key away by how it is
+ * written; written like the key, they fall on one side of it (the long side's roots are all shorter, as Ruling G10), so no
+ * fair set exists. A typed wrong still gets its tag (geoCommon rightTriangleWrongs).
+ */
+const made = (rng: Rng, n: Parameters<typeof geoMade>[1], base: Parameters<typeof geoMade>[2], op: GeoOperands) => geoMade(rng, n, base, op, { kind: 'decimal', typedOnly: true })
+/** "2 feet", "1 foot": a whole length with its unit, singular for one. */
+const qty = (n: number, u: Unit): string => `${n} ${n === 1 ? u.one : u.many}`
+const ft = (n: number): string => qty(n, FEET)
+const inch = (n: number): string => qty(n, INCHES)
+const yd = (n: number): string => qty(n, YARDS)
 const TENTH = roundAsk(1)
 
 type Ask = 'hypotenuse' | 'leg'
@@ -51,43 +63,50 @@ interface Setting {
 const SETTINGS: Setting[] = [
   {
     u: FEET, up: [8, 30], across: [3, 10], ratio: [0.2, 0.55], asks: 'up',
-    long: (up, across) => `A ladder reaches ${up} feet up a wall, and its foot is ${across} feet from the wall. How long is the ladder, in feet?`,
-    short: (across, long) => `A ladder ${long} feet long leans against a wall, with its foot ${across} feet from the wall. How high up the wall does it reach, in feet?`,
+    long: (up, across) => `A ladder reaches ${ft(up)} up a wall, and its foot is ${ft(across)} from the wall. How long is the ladder, in feet?`,
+    short: (across, long) => `A ladder ${ft(long)} long leans against a wall, with its foot ${ft(across)} from the wall. How high up the wall does it reach, in feet?`,
     picture: { long: 'This ladder leans against a wall. How long is the ladder, in feet?', short: 'This ladder leans against a wall. How high up the wall does it reach, in feet?' },
   },
   {
     u: INCHES, up: [9, 21], across: [16, 30], ratio: [1.3, 1.9], asks: 'up',
-    long: (up, across) => `A TV screen is ${across} inches wide and ${up} inches tall. How long is its diagonal, in inches?`,
-    short: (across, long) => `A TV screen is ${across} inches wide, and its diagonal is ${long} inches. How tall is the screen, in inches?`,
+    long: (up, across) => `A TV screen is ${inch(across)} wide and ${inch(up)} tall. How long is its diagonal, in inches?`,
+    short: (across, long) => `A TV screen is ${inch(across)} wide, and its diagonal is ${inch(long)}. How tall is the screen, in inches?`,
     picture: { long: 'This is a TV screen with its diagonal. How long is the diagonal, in inches?', short: 'This is a TV screen with its diagonal. How tall is the screen, in inches?' },
   },
   {
-    u: FEET, up: [1, 3], across: [12, 30], ratio: [4, 30], asks: 'across',
-    long: (up, across) => `A wheelchair ramp rises ${up} feet over ${across} feet along the ground. How long is the ramp, in feet?`,
-    short: (up, long) => `A wheelchair ramp is ${long} feet long and rises ${up} feet. How far does it reach along the ground, in feet?`,
+    u: FEET, up: [2, 3], across: [12, 30], ratio: [4, 30], asks: 'across',
+    long: (up, across) => `A wheelchair ramp rises ${ft(up)} over ${ft(across)} along the ground. How long is the ramp, in feet?`,
+    short: (up, long) => `A wheelchair ramp is ${ft(long)} long and rises ${ft(up)}. How far does it reach along the ground, in feet?`,
     picture: { long: 'This is the side view of a wheelchair ramp. How long is the ramp, in feet?', short: 'This is the side view of a wheelchair ramp. How far does it reach along the ground, in feet?' },
   },
   {
     u: YARDS, up: [10, 29], across: [11, 30], ratio: [1.05, 2.5], asks: 'up',
-    long: (up, across) => `A rectangular parking lot is ${across} yards long and ${up} yards wide. How many yards is the walk across it from one corner to the opposite corner?`,
-    short: (across, long) => `The walk across a rectangular lot from one corner to the opposite corner is ${long} yards. The lot is ${across} yards long. How wide is the lot, in yards?`,
+    long: (up, across) => `A rectangular parking lot is ${yd(across)} long and ${yd(up)} wide. How many yards is the walk across it from one corner to the opposite corner?`,
+    short: (across, long) => `The walk across a rectangular lot from one corner to the opposite corner is ${yd(long)}. The lot is ${yd(across)} long. How wide is the lot, in yards?`,
     picture: { long: 'The picture shows two sides of a rectangular lot and a path across it. How long is the path, in yards?', short: 'The picture shows two sides of a rectangular lot and a path across it. How wide is the lot, in yards?' },
   },
   {
     u: FEET, up: [4, 6], across: [3, 6], ratio: [0.5, 1.5], asks: 'up',
-    long: (up, across) => `A wooden gate is ${across} feet wide and ${up} feet tall. A brace runs across it from one corner to the opposite corner. How long is the brace, in feet?`,
-    short: (across, long) => `A brace ${long} feet long runs from corner to corner across a wooden gate ${across} feet wide. How tall is the gate, in feet?`,
+    long: (up, across) => `A wooden gate is ${ft(across)} wide and ${ft(up)} tall. A brace runs across it from one corner to the opposite corner. How long is the brace, in feet?`,
+    short: (across, long) => `A brace ${ft(long)} long runs from corner to corner across a wooden gate ${ft(across)} wide. How tall is the gate, in feet?`,
     picture: { long: 'The picture shows a brace across a wooden gate. How long is the brace, in feet?', short: 'The picture shows a brace across a wooden gate. How tall is the gate, in feet?' },
   },
   {
     u: FEET, up: [12, 30], across: [5, 16], ratio: [0.3, 0.8], asks: 'across',
-    long: (up, across) => `A wire runs from a point ${up} feet up a utility pole to a stake ${across} feet from the pole. How long is the wire, in feet?`,
-    short: (up, long) => `A wire ${long} feet long runs from a point ${up} feet up a utility pole to a stake in the ground. How far is the stake from the pole, in feet?`,
+    long: (up, across) => `A wire runs from a point ${ft(up)} up a utility pole to a stake ${ft(across)} from the pole. How long is the wire, in feet?`,
+    short: (up, long) => `A wire ${ft(long)} long runs from a point ${ft(up)} up a utility pole to a stake in the ground. How far is the stake from the pole, in feet?`,
     picture: { long: 'A wire runs from a utility pole to a stake in the ground. How long is the wire, in feet?', short: 'A wire runs from a utility pole to a stake in the ground. How far is the stake from the pole, in feet?' },
   },
 ]
 
 const inSpan = (x: number, [lo, hi]: Span): boolean => x >= lo && x <= hi
+const tenth = (n: number): string => decText(sqrtRounded(n, 1))
+/**
+ * A non-triple is fair when its key (√n to the tenth) is none of the given lengths (copying one is never right) and the
+ * squares added for subtracted, or the reverse (√swap), does not round to it too (G8 fix round 1: a ramp rising 1 foot).
+ */
+const fair = (n: number, swap: number, given: number[]): boolean =>
+  !given.some(g => tenth(n) === String(g)) && (swap <= 0 || tenth(swap) !== tenth(n))
 
 /**
  * A triangle for the setting: half the time a whole triple that fits it (when one does), else whole legs in its spans
@@ -106,13 +125,13 @@ function pickTri(rng: Rng, ask: Ask, up: Span, across: Span, ratio: Span, missin
     const a = rng.int(up[0], up[1]), b = rng.int(across[0], across[1])
     if (!fits(a, b)) continue
     if (ask === 'hypotenuse') {
-      if (wholeSqrt(a * a + b * b) !== null) continue
+      if (wholeSqrt(a * a + b * b) !== null || !fair(a * a + b * b, Math.abs(a * a - b * b), [a, b])) continue
       return { tri: { up: a, across: b, long: Math.sqrt(a * a + b * b) }, exact: false }
     }
     const given = missing === 'up' ? b : a
     const long = Math.round(Math.hypot(a, b))
     const n = long * long - given * given
-    if (long <= given || n > 900 || wholeSqrt(n) !== null) continue
+    if (long <= given || n > 900 || wholeSqrt(n) !== null || !fair(n, long * long + given * given, [given, long])) continue
     const other = Math.sqrt(n)
     const tri = missing === 'up' ? { up: other, across: b, long } : { up: a, across: other, long }
     if (!inSpan(tri.across / tri.up, ratio)) continue

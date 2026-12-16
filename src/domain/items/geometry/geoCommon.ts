@@ -218,9 +218,12 @@ function underRoot(op: GeoOperands): number | null {
  * exactly (round.ts, BigInt): whole when the number under it is a perfect square, else rounded half-up to the item's
  * rounding place (the tenth on an exact item too, as a student would give it).
  * - hypotenuse: a² + b² without the root, the legs added (formula); the squares subtracted, √(b² − a²), and the squares
- *   done as × 2, √(2a + 2b) (concept); on a picture only, the longer leg's label given for the long side (misread).
- * - leg: c² − a² without the root, c − a (formula); the squares added, √(c² + a²), and done as × 2, √(2c − 2a) (concept);
- *   on a picture only, the hypotenuse's or the given leg's label given for the asked leg (misread).
+ *   done as × 2, √(2a + 2b), √(2a + b²), √(a² + 2b) (concept); on a picture only, the longer leg's label given for the
+ *   long side (misread).
+ * - leg: c² − a² without the root, c − a (formula); the squares added, √(c² + a²), and done as × 2, √(2c − 2a),
+ *   √(c² − 2a), √(2c − a²) (concept); on a picture only, the hypotenuse's or the given leg's label given for the asked leg
+ *   (misread).
+ * The pythagorean templates are always typed (Ruling G27 amended): these tag a typed answer.
  */
 function rightTriangleWrongs(op: GeoOperands, pictured: boolean): (Wrong | null)[] {
   const n = underRoot(op)
@@ -231,9 +234,11 @@ function rightTriangleWrongs(op: GeoOperands, pictured: boolean): (Wrong | null)
   const seen = (v: number): Wrong | null => (pictured ? wrongX(v, 'misread') : null)
   if (op.ask === 'hypotenuse') {
     const lo = Math.min(a, b), hi = Math.max(a, b)
-    return [wrongX(n, 'formula'), wrongX(a + b, 'formula'), wrongX(root(hi * hi - lo * lo), 'concept'), wrongX(root(2 * (a + b)), 'concept'), seen(hi)]
+    return [wrongX(n, 'formula'), wrongX(a + b, 'formula'), wrongX(root(hi * hi - lo * lo), 'concept'), wrongX(root(2 * (a + b)), 'concept'),
+      wrongX(root(2 * a + b * b), 'concept'), wrongX(root(a * a + 2 * b), 'concept'), seen(hi)]
   }
-  return [wrongX(n, 'formula'), wrongX(c - a, 'formula'), wrongX(root(c * c + a * a), 'concept'), wrongX(root(2 * (c - a)), 'concept'), seen(c), seen(a)]
+  return [wrongX(n, 'formula'), wrongX(c - a, 'formula'), wrongX(root(c * c + a * a), 'concept'), wrongX(root(2 * (c - a)), 'concept'),
+    wrongX(root(c * c - 2 * a), 'concept'), wrongX(root(2 * c - a * a), 'concept'), seen(c), seen(a)]
 }
 
 /**

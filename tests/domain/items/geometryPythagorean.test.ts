@@ -173,23 +173,11 @@ describe('G8 answer keys (≥ 500 seeds × n = 2–4)', () => {
   test('the pad is the decimal pad on every typed item (it never says "this one is whole")', () => {
     for (const i of ALL.filter(x => x.answer.kind !== 'choice')) expect(i.answer.kind, where(i)).toBe('decimal')
   }, LOOP)
-  test('choice items: labels distinct; every wrong tagged, never the key; typed, it classifies to its own tag', () => {
-    let n = 0
-    for (const i of ALL.filter(x => x.choices)) {
-      const labels = i.choices!.map(c => c.label)
-      expect(new Set(labels.map(num)).size, where(i)).toBe(labels.length)
-      const typed = asTyped(i)
-      for (const c of i.choices!) {
-        if (c.id === (i.answer as { choiceId: string }).choiceId) { expect(c.error, where(i)).toBeUndefined(); continue }
-        expect(c.error, `${where(i)} ${c.label}`).toBeDefined()
-        expect(c.error, `${where(i)} ${c.label}`).not.toBe('unknown')
-        expect(num(c.label), `${where(i)} ${c.label}`).not.toBe(keyValue(i))
-        expect(isCorrect(typed, c.label), `${where(i)} ${c.label}`).toBe(false)
-        expect(classifyError(typed, c.label), `${where(i)} ${c.label}`).toBe(c.error)
-        n++
-      }
+  test('Ruling G27 amended: every item is typed on the decimal pad (no choices: a choice set would be guessed by its form)', () => {
+    for (const i of ALL) {
+      expect(i.choices, where(i)).toBeUndefined()
+      expect(i.answer.kind, where(i)).toBe('decimal')
     }
-    expect(n).toBeGreaterThan(5000)
   }, LOOP)
   test('every tagged wrong, typed, is graded wrong and classifies to its tag; one tag per value; at most one place', () => {
     let n = 0
@@ -209,9 +197,11 @@ describe('G8 answer keys (≥ 500 seeds × n = 2–4)', () => {
     expect(n).toBeGreaterThan(20000)
   }, LOOP)
   test('a wrong root typed unrounded keeps its tag (the √ of the legs subtracted, typed 10.909)', () => {
-    const op = { figure: 'rightTriangle', ask: 'hypotenuse', dims: { a: 5, b: 12, roundPlaces: 1 } }
-    // A non-triple can't have legs 5 and 12, so pin on a rounded item: legs 4 and 6 (√52 → 7.2); √(36 − 16) = √20 → 4.5.
-    const item: Item = { id: 'p', skillId: SKILL, format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'p', answer: { kind: 'decimal', units: 72, places: 1 }, geoOperands: { ...op, dims: { a: 4, b: 6, roundPlaces: 1 } } }
+    // A rounded item: legs 4 and 6 (√52 → 7.2); the squares subtracted, √(36 − 16) = √20 = 4.472… → 4.5.
+    const item: Item = {
+      id: 'p', skillId: SKILL, format: 'symbolic', prompt: '', speak: '', seed: 1, templateId: 'p',
+      answer: { kind: 'decimal', units: 72, places: 1 }, geoOperands: { figure: 'rightTriangle', ask: 'hypotenuse', dims: { a: 4, b: 6, roundPlaces: 1 } },
+    }
     expect(classifyError(item, '4.472')).toBe('concept')
     expect(classifyError(item, '4.5')).toBe('concept')
     // On an exact item (legs 5 and 12, key 13) a typed root with more places is read to the tenth: √119 = 10.908… → 10.9.
@@ -220,11 +210,26 @@ describe('G8 answer keys (≥ 500 seeds × n = 2–4)', () => {
     expect(classifyError(exact, '10.91')).toBe('concept')
     expect(classifyError(exact, '13.0')).not.toBe('concept')
   })
-  test('choice and typed items both occur in every template', () => {
-    for (const t of TEMPLATES) {
-      const its = ALL.filter(i => i.templateId === t.id)
-      expect([t.id, its.some(i => i.answer.kind === 'decimal'), its.some(i => i.answer.kind === 'choice')]).toEqual([t.id, true, true])
+  test('G8 fix round 1: the key is never a given length, and copying one or swapping + and − is never graded right', () => {
+    let n = 0
+    for (const i of ALL) {
+      const t = asTyped(i)
+      const { ask, dims: d } = i.geoOperands!
+      const given = ask === 'hypotenuse' ? [d.a, d.b] : [d.a, d.c]
+      for (const g of given) {
+        expect(keyValue(i), `${where(i)} given ${g}`).not.toBe(g)
+        expect(isCorrect(t, String(g)), `${where(i)} typed ${g}`).toBe(false)
+      }
+      const swap = ask === 'hypotenuse' ? Math.abs(d.a * d.a - d.b * d.b) : d.c * d.c + d.a * d.a
+      if (swap > 0) {
+        for (const e of [rootRef(swap, 1), rootRef(swap, 0), rootRef(swap, 3)]) expect(isCorrect(t, e), `${where(i)} swap typed ${e}`).toBe(false)
+        n++
+      }
     }
+    expect(n).toBeGreaterThan(8000)
+  }, LOOP)
+  test('a length of one takes the singular unit ("1 foot"), and no prompt says "1 feet"', () => {
+    for (const i of ALL) expect(i.prompt, where(i)).not.toMatch(/\b1 (feet|inches|yards|meters|centimeters)\b/)
   }, LOOP)
 })
 
@@ -250,6 +255,10 @@ describe('G8 tags (design §10, Ruling G12)', () => {
   test('a side squared as side × 2 is concept (2 × 5 + 2 × 12 = 34, √34 = 5.8; 2 × 13 − 2 × 5 = 16, √16 = 4)', () => {
     expect(tagOf(hyp, 5.8)).toBe('concept')
     expect(tagOf(leg, 4)).toBe('concept')
+    // One square done as × 2: √(2 × 5 + 144) = √154 → 12.4; √(25 + 24) = 7; √(169 − 10) = √159 → 12.6.
+    expect(tagOf(hyp, 12.4)).toBe('concept')
+    expect(tagOf(hyp, 7)).toBe('concept')
+    expect(tagOf(leg, 12.6)).toBe('concept')
   })
   test('a side label given for the asked side is misread on a picture, and not offered in words', () => {
     expect(tagOf(hyp, 12, true)).toBe('misread')
@@ -264,11 +273,10 @@ describe('G8 tags (design §10, Ruling G12)', () => {
     expect(tagOf(r, 10)).toBe('formula')
     expect(tagOf(r, 4.5)).toBe('concept')
   })
-  test('misread only on pictured items; no item without a picture carries it, typed or as a choice', () => {
+  test('misread only on pictured items; no item without a picture carries it when typed', () => {
     let typed = 0
     for (const i of ALL) {
       if (i.visual !== undefined) continue
-      for (const c of i.choices ?? []) expect(c.error, `${where(i)} ${c.label}`).not.toBe('misread')
       for (const w of geoTypedWrongs(i.geoOperands!, true)) {
         expect(classifyError(asTyped(i), String(w.value)), `${where(i)} typed ${w.value}`).not.toBe('misread')
         typed++
