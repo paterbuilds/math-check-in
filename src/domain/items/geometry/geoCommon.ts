@@ -1,4 +1,5 @@
 import { createRng } from '../../rng'
+import { GEOMETRY_SKILLS } from '../../skillmap/geometry'
 import type { Rng } from '../../rng'
 import type { Dec, GeometryVisual, Item, Shape2d, Shape2dLabel } from '../../types'
 import { decAdd, decEq, decMul, decNorm, decSub, decText } from '../../decimals'
@@ -664,8 +665,9 @@ export function geoMade(rng: Rng, n: ChoiceCount, base: Base, op: GeoOperands, o
     : { kind, units: k.units, places: k.places, ...(rounded?.alsoAccept ? { alsoAccept: [rounded.alsoAccept] } : {}) }
   const made: Made = { speak: speakPrompt(base.prompt), ...base, geoOperands: op, answer }
   if (typedOnly || rng.next() < 0.5) return made
-  // Ruling G30: a whole-number-pad (calculator-off) item shows no wrong above 999 (design §7); the classifier keeps them.
-  const wrongs = geoWrongs(op, base.visual !== undefined).filter(w => kind === 'decimal' || w.value <= 999)
+  // Ruling G30: an item of a calculator-off skill shows no wrong above 999 (design §7); the classifier keeps them.
+  const calculatorOff = GEOMETRY_SKILLS.find(s => s.id === base.skillId)?.calculator === false
+  const wrongs = geoWrongs(op, base.visual !== undefined).filter(w => !calculatorOff || w.value <= 999)
   const choices = honestChoices(rng, key, wrongs, n)
   if (!choices || choices.length < Math.min(minChoices, n)) return made
   // Ruling G29: a rounded item's choices are written with the places the prompt asks ("44.0" for the nearest tenth).

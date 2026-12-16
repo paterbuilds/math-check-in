@@ -29,8 +29,9 @@ const lastResponse = (page: Page): Promise<{ itemId: string; given: string; corr
   }
 }))
 
-/** Puts `item` in place of the saved question (and, if given, the text size), as if the engine had served it. */
-const setPending = (page: Page, item: unknown, textSize?: 'normal' | 'large' | 'xl'): Promise<void> => page.evaluate(([it, size]) => new Promise<void>((resolve, reject) => {
+type Settings = { textSize?: 'normal' | 'large' | 'xl'; readAloud?: 'off' | 'button' | 'auto'; contrast?: 'normal' | 'high' }
+/** Puts `item` in place of the saved question (and sets any settings given), as if the engine had served it. */
+const setPending = (page: Page, item: unknown, settings: Settings = {}): Promise<void> => page.evaluate(([it, set]) => new Promise<void>((resolve, reject) => {
   const open = indexedDB.open('ged-math-diagnostic')
   open.onerror = () => reject(open.error)
   open.onsuccess = () => {
@@ -39,12 +40,12 @@ const setPending = (page: Page, item: unknown, textSize?: 'normal' | 'large' | '
     const get = store.get('profile')
     get.onsuccess = () => {
       const p = get.result
-      store.put({ ...p, settings: size ? { ...p.settings, textSize: size } : p.settings, pending: { ...p.pending, item: it } }, 'profile')
+      store.put({ ...p, settings: { ...p.settings, ...set }, pending: { ...p.pending, item: it } }, 'profile')
     }
     tx.oncomplete = () => { open.result.close(); resolve() }
     tx.onerror = () => reject(tx.error)
   }
-}), [item, textSize] as const)
+}), [item, settings] as const)
 
 interface Made { id: string; templateId: string; skillId: string; prompt: string; choices?: unknown[]; visual?: { kind: string }; geoOperands?: { dims: Record<string, number> } }
 
@@ -107,8 +108,8 @@ async function start(page: Page): Promise<void> {
   await expect(question(page)).toBeVisible()
 }
 
-async function show(page: Page, item: Made, textSize?: 'normal' | 'large' | 'xl'): Promise<void> {
-  await setPending(page, item, textSize)
+async function show(page: Page, item: Made, textSize?: 'normal' | 'large' | 'xl', more: Settings = {}): Promise<void> {
+  await setPending(page, item, { ...(textSize ? { textSize } : {}), ...more })
   await page.reload()
   await expect(question(page)).toHaveAttribute('data-item-id', item.id)
 }
@@ -123,12 +124,17 @@ async function typeOnPad(page: Page, text: string): Promise<void> {
   for (const c of text) await page.getByRole('button', { name: c === '.' ? 'Decimal point' : c, exact: true }).click()
 }
 
-/** Scrolls `target` into view and says whether it is then wholly on screen. */
+/** Scrolls `target` into view and says whether it is then wholly on screen and not under the formula sheet. */
 async function reachable(target: Locator): Promise<boolean> {
   await target.scrollIntoViewIfNeeded()
   const box = await target.boundingBox()
   const vh = target.page().viewportSize()!.height
-  const ok = box !== null && box.y >= -1 && box.y + box.height <= vh + 1 // sub-pixel layout: half a pixel over is on screen
+  const onScreen = box !== null && box.y >= -1 && box.y + box.height <= vh + 1 // sub-pixel layout: half a pixel over is on screen
+  const ok = onScreen && await target.evaluate(e => {
+    const r = e.getBoundingClientRect()
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return top !== null && (e === top || e.contains(top))
+  })
   if (!ok) console.log(`not reachable: ${JSON.stringify(box)} of ${vh}; scroll ${await target.page().evaluate(() => `${scrollY} / ${document.documentElement.scrollHeight}`)}`)
   return ok
 }
@@ -256,6 +262,13 @@ test('Review Focus #4: calculator and formula sheet both open at 1366 × 650; an
   await expect(sheetPanel).toHaveCount(0)
   await expect(sheetButton).toBeFocused()
 
+  // The sheet's own Close formula sheet button closes it and gives focus back to the Formula sheet button (Ruling G31).
+  await sheetButton.click()
+  await expect(sheetPanel.locator('[data-sheet-body]')).toBeFocused()
+  await sheetPanel.getByRole('button', { name: 'Close formula sheet', exact: true }).click()
+  await expect(sheetPanel).toHaveCount(0)
+  await expect(sheetButton).toBeFocused()
+
   // Each panel also closes with its own button.
   await calcButton.click()
   await sheetButton.click()
@@ -271,6 +284,66 @@ test('Review Focus #4: calculator and formula sheet both open at 1366 × 650; an
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(question(page)).not.toHaveAttribute('data-item-id', item.id)
   expect(await countResponses(page)).toBe(1)
+})
+
+test('Ruling G31: opening the formula sheet moves nothing; the prompt and the sheet are read together (1366 × 650, normal and xl)', async ({ page }, testInfo) => {
+  await start(page)
+  const [item] = await makeItems(page, ['formula-sheet.visual.cylinder'], { typed: true })
+  const where = (): Promise<Record<string, number[]>> => page.evaluate(() => {
+    const pos = (e: Element | null): number[] => { const r = e!.getBoundingClientRect(); return [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)] }
+    return {
+      prompt: pos(document.querySelector('[data-prompt]')), picture: pos(document.querySelector('figure.geometry-visual')),
+      entry: pos(document.querySelector('[data-number-entry]')), done: pos([...document.querySelectorAll('button')].find(b => b.textContent === 'Done')!),
+      scroll: [Math.round(scrollY)],
+    }
+  })
+  for (const size of ['normal', 'xl'] as const) {
+    await show(page, item, size)
+    const sheetButton = page.getByRole('button', { name: 'Formula sheet', exact: true })
+    const sheet = page.getByRole('region', { name: 'Formula sheet' })
+    const before = await where()
+    await sheetButton.click()
+    await expect(sheet).toBeVisible()
+    await expect(sheet.locator('[data-sheet-body]')).toBeFocused()
+    expect(await where(), `${size}: positions with the sheet open`).toEqual(before)
+
+    // The prompt is on screen and not under the sheet, and a formula line is on screen with it.
+    const promptClear = await page.locator('[data-prompt]').evaluate(e => {
+      const r = e.getBoundingClientRect()
+      const top = document.elementFromPoint(r.left + 10, r.top + 10)
+      return r.top >= 0 && r.top < innerHeight && top !== null && e.contains(top)
+    })
+    expect(promptClear, `${size}: prompt readable with the sheet open`).toBe(true)
+    const line = (await sheet.locator('[data-sheet-line]').first().boundingBox())!
+    expect(line.y >= 0 && line.y + line.height <= CHROMEBOOK.height, `${size}: a formula line on screen`).toBe(true)
+    const panel = (await sheet.boundingBox())!
+    console.log(`${size}: sheet ${panel.width.toFixed(0)} × ${panel.height.toFixed(0)} px from y ${panel.y.toFixed(0)}; prompt at y ${before.prompt[1]}`)
+    if (size === 'xl') await page.screenshot({ path: testInfo.outputPath(`sheet-open-${size}.png`) })
+
+    // Escape closes it; focus goes back to the button; still nothing moved.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expect(sheetButton).toBeFocused()
+    expect(await where(), `${size}: positions after closing`).toEqual(before)
+  }
+})
+
+test('Ruling G31: with read aloud off and high contrast, the sheet has no speakers and its lines scroll from the keyboard', async ({ page }, testInfo) => {
+  await start(page)
+  const [item] = await makeItems(page, ['formula-sheet.visual.cone'], { typed: true })
+  await show(page, item, 'xl', { readAloud: 'off', contrast: 'high' })
+  await page.getByRole('button', { name: 'Formula sheet', exact: true }).click()
+  const sheet = page.getByRole('region', { name: 'Formula sheet' })
+  const body = sheet.locator('[data-sheet-body]')
+  await expect(body).toBeFocused()
+  await expect(sheet.getByRole('button')).toHaveCount(1)
+  expect(await body.evaluate(e => e.scrollTop)).toBe(0)
+  await page.keyboard.press('PageDown')
+  await expect.poll(() => body.evaluate(e => e.scrollTop)).toBeGreaterThan(0)
+  await page.keyboard.press('End')
+  await expect.poll(() => body.evaluate(e => Math.abs(e.scrollTop + e.clientHeight - e.scrollHeight) <= 2)).toBe(true)
+  await expect(sheet.getByText('a² + b² = c²').or(sheet.locator('[data-sheet-formula]').last())).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('sheet-xl-high-contrast.png') })
 })
 
 test('the calculator’s "Can’t take the root of a negative" message wraps without pushing Done out of reach', async ({ page }) => {
@@ -336,7 +409,7 @@ test('the formula sheet draws its subscripts (b₁, b₂, s₁) and fractions; s
   const formulas = sheet.locator('[data-sheet-formula]')
   await expect(formulas.filter({ hasText: 'b₁' })).toHaveCount(1)
   await expect(formulas.filter({ hasText: 's₁' })).toHaveCount(1)
-  // The subscript characters are drawn by the font (not tofu boxes): each is narrower than the letter it follows and has width.
+  // The subscripts have width here; whether they are drawn as subscripts (not tofu boxes) is checked by eye on the screenshot.
   const widths = await sheet.evaluate(() => {
     const measure = (t: string): number => {
       const s = document.createElement('span')
@@ -346,7 +419,7 @@ test('the formula sheet draws its subscripts (b₁, b₂, s₁) and fractions; s
       s.remove()
       return w
     }
-    return { b: measure('b'), sub1: measure('₁'), sub2: measure('₂'), tofu: measure('\u{10FFFF}') }
+    return { b: measure('b'), sub1: measure('₁'), sub2: measure('₂') }
   })
   console.log(`subscript widths: b ${widths.b.toFixed(1)}, ₁ ${widths.sub1.toFixed(1)}, ₂ ${widths.sub2.toFixed(1)} px`)
   expect(widths.sub1).toBeGreaterThan(0)

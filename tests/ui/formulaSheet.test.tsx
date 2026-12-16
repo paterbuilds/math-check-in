@@ -58,7 +58,9 @@ function show(item: Item, settings: StudentSettings = DEFAULT_SETTINGS): Spies &
   const { rerender } = render(el(item))
   return { ...spies, rerender: (i: Item) => rerender(el(i)) }
 }
-const sheetButton = () => screen.getByRole('button', { name: 'Formula sheet' })
+const sheetButton = () => screen.getByRole('button', { name: /^Formula sheet$/ })
+const closeButton = () => within(panel()!).getByRole('button', { name: 'Close formula sheet' })
+const sheetBody = () => panel()!.querySelector<HTMLElement>('[data-sheet-body]')!
 const panel = () => screen.queryByRole('region', { name: 'Formula sheet' })
 
 describe('GED_FORMULA_SHEET (Ruling F5)', () => {
@@ -163,7 +165,7 @@ describe('the Formula sheet panel', () => {
     withSheetSkill(() => {
       show(decimalItem)
       fireEvent.click(sheetButton())
-      const names = within(panel()!).getAllByRole('button').map(b => b.getAttribute('aria-label'))
+      const names = within(panel()!).getAllByRole('button', { name: /^Read aloud: / }).map(b => b.getAttribute('aria-label'))
       expect(names).toHaveLength(GED_FORMULA_SHEET.length)
       expect(new Set(names).size).toBe(names.length)
       for (const name of ['Read aloud: area of a trapezoid', 'Read aloud: perimeter of a square', 'Read aloud: circumference of a circle',
@@ -176,8 +178,11 @@ describe('the Formula sheet panel', () => {
     withSheetSkill(() => {
       show(decimalItem, { ...DEFAULT_SETTINGS, readAloud: 'off' })
       fireEvent.click(sheetButton())
-      expect(within(panel()!).queryAllByRole('button')).toHaveLength(0)
+      // Only the Close button; the lines scroll from the keyboard on the focusable body (Ruling G31).
+      expect(within(panel()!).queryAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close formula sheet'])
       expect(panel()!.querySelectorAll('[data-sheet-line]')).toHaveLength(GED_FORMULA_SHEET.length)
+      expect(sheetBody().getAttribute('tabindex')).toBe('0')
+      expect(document.activeElement).toBe(sheetBody())
     })
   })
 
@@ -194,7 +199,7 @@ describe('the Formula sheet panel', () => {
     })
   })
 
-  test('Escape from outside the panel closes it without moving focus; other keys do nothing', () => {
+  test('Escape from outside the panel closes it and puts focus on its button (Ruling G31); other keys do nothing', () => {
     withSheetSkill(() => {
       show(decimalItem)
       fireEvent.click(sheetButton())
@@ -204,7 +209,33 @@ describe('the Formula sheet panel', () => {
       expect(panel()).not.toBeNull()
       fireEvent.keyDown(seven, { key: 'Escape' })
       expect(panel()).toBeNull()
-      expect(document.activeElement).toBe(seven)
+      expect(document.activeElement).toBe(sheetButton())
+    })
+  })
+
+  test('opening moves focus into the sheet’s scrolling body; its Close button closes it and puts focus back (Ruling G31)', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(sheetButton())
+      expect(document.activeElement).toBe(sheetBody())
+      expect(sheetBody().getAttribute('tabindex')).toBe('0')
+      expect(sheetBody().querySelectorAll('[data-sheet-line]')).toHaveLength(GED_FORMULA_SHEET.length)
+      fireEvent.click(closeButton())
+      expect(panel()).toBeNull()
+      expect(sheetButton().getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(sheetButton())
+    })
+  })
+
+  test('the sheet comes after the question in the page (an overlay, so the question never moves: Ruling G31)', () => {
+    withSheetSkill(() => {
+      show(decimalItem)
+      fireEvent.click(sheetButton())
+      const prompt = document.querySelector('[data-prompt]')!
+      const done = screen.getByRole('button', { name: 'Done' })
+      expect(prompt.compareDocumentPosition(panel()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(done.compareDocumentPosition(panel()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(document.querySelector('main.question')!.classList.contains('sheet-open')).toBe(true)
     })
   })
 
@@ -299,8 +330,9 @@ describe('one Escape closes exactly one panel (Ruling G9)', () => {
       expect(panel()).not.toBeNull()
       expect(document.activeElement).toBe(padKey)
       escape(padKey)
+      // Ruling G31: the sheet, closing, always gives focus back to its button.
       expect(panel()).toBeNull()
-      expect(document.activeElement).toBe(padKey)
+      expect(document.activeElement).toBe(sheetButton())
     })
   })
 
@@ -341,6 +373,8 @@ describe('one Escape closes exactly one panel (Ruling G9)', () => {
       fireEvent.click(sheetButton())
       fireEvent.click(calcButton())
       fireEvent.click(calcButton())
+      // Opening the sheet put focus in it (Ruling G31); with focus outside both, the newest (the calculator) closes.
+      screen.getByRole('button', { name: '7' }).focus()
       escape()
       expect(calcPanel()).toBeNull()
       expect(panel()).not.toBeNull()

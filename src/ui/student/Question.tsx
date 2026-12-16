@@ -44,6 +44,11 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
   const sheetOpen = open.includes('sheet')
   const toggle = (p: Panel): void => setOpen(o => (o.includes(p) ? o.filter(x => x !== p) : [...o, p]))
   const buttons = { calc: useRef<HTMLButtonElement>(null), sheet: useRef<HTMLButtonElement>(null) }
+  /** Ruling G31: the sheet, closing, always gives focus back to its button (without scrolling the question). */
+  const closeSheet = (): void => {
+    setOpen(o => o.filter(x => x !== 'sheet'))
+    buttons.sheet.current?.focus({ preventScroll: true })
+  }
 
   useEffect(() => {
     if (settings.readAloud === 'auto' && !preview) onSpeak(spokenText(item))
@@ -52,15 +57,22 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
 
   /**
    * Ruling G9: one Escape closes exactly one panel. Focus inside a panel closes that panel and goes back to its button;
-   * otherwise the most recently opened panel closes and focus stays where it is.
+   * otherwise the most recently opened panel closes and focus stays where it is — except the sheet, whose closing always
+   * gives focus back to its button (Ruling G31).
    */
+  // The listener reads the panels open now (a ref set on every render), not the list from when it was added: a second
+  // Escape pressed before effects re-run must not act on a panel that already closed (Task G9 fix round 1).
+  const openNow = useRef(open)
+  openNow.current = open
   useEffect(() => {
     if (open.length === 0) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      const open = openNow.current
+      if (e.key !== 'Escape' || open.length === 0) return
       const focused = document.activeElement
       const inside = (Object.keys(PANEL_CLASS) as Panel[]).find(p => open.includes(p) && focused?.closest(PANEL_CLASS[p]))
       const target = inside ?? open[open.length - 1]
+      if (target === 'sheet') return closeSheet()
       setOpen(o => o.filter(x => x !== target))
       if (inside) buttons[inside].current?.focus()
     }
@@ -69,7 +81,7 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
   }, [open])
 
   return (
-    <main class="question" data-item-id={item.id} data-busy={busy ? 'true' : 'false'}>
+    <main class={`question${sheetOpen ? ' sheet-open' : ''}`} data-item-id={item.id} data-busy={busy ? 'true' : 'false'}>
       <header class="q-top">
         <Block strand={strand.id} label={strand.name} small />
         <div class="q-tools">
@@ -85,11 +97,12 @@ export function Question({ item, settings, busy, tower, speechUnavailable, saveE
       </header>
       {speechUnavailable && <p class="quiet" role="status">Read aloud isn’t available on this device.</p>}
       {calcOpen && <Calculator />}
-      {sheetOpen && <FormulaSheet onSpeak={showSpeaker ? onSpeak : undefined} />}
       <h1 class="prompt" data-prompt><MathText text={item.prompt} /></h1>
       {item.visual && !picksLines(item) && <Visual v={item.visual} />}
       <AnswerInputs item={item} disabled={busy} onAnswer={onAnswer} />
       {saveError && <p class="quiet" role="alert">That answer didn’t save. Please answer again.</p>}
+      {/* Ruling G31: after the question in the page, drawn fixed over the bottom of the screen, so nothing above moves. */}
+      {sheetOpen && <FormulaSheet onSpeak={showSpeaker ? onSpeak : undefined} onClose={closeSheet} />}
       {!preview && (
         <footer class="q-bottom">
           <button type="button" class="secondary" disabled={busy} onClick={() => onAnswer(null)}>I don’t know this yet</button>
