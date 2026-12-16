@@ -5,7 +5,7 @@ import type { Answer, Choice, ErrorType, Item, VisualSpec } from '../../types'
 import type { ChoiceCount } from '../generator'
 import type { Made } from '../wholeOpsCommon'
 import { fairDataPick } from './dataCommon'
-import type { DataBase, DataGrid, DataWrong } from './dataCommon'
+import type { DataBase, DataGrid, DataWrong, ExtraRules } from './dataCommon'
 
 /**
  * Task D4: the measures (mode, range, median, mean). The one source of a measure item's tagged wrong answers, for its
@@ -202,6 +202,19 @@ function measureGrid(base: DataBase): DataGrid {
 }
 
 /**
+ * Task D6: on a dot plot (every ask but the mode, whose key is the stack), picking a value on the tallest stack and never
+ * picking one are judged as rules: a median is never drawn on the tallest stack, so a mode wrong there could be ruled out
+ * unread (measured 67% at 2 choices before this rule, bound 65%; the battery's "not tallest stack").
+ */
+function stackRules(base: DataBase): ExtraRules | undefined {
+  const v = base.visual
+  if (v?.kind !== 'dotPlot' || base.dataOperands.ask === 'mode') return undefined
+  const dots = (x: number): number => v.values.filter(y => y === x).length
+  const most = Math.max(...v.values.map(dots))
+  return opts => [['tallest stack', opts.filter(x => dots(x) === most)], ['not tallest stack', opts.filter(x => dots(x) !== most)]]
+}
+
+/**
  * A measure item: typed `typedShare` of the time on the template's pad, otherwise a choice of the key and its tagged
  * wrongs (measureWrongs) drawn by fairDataPick, scored also on the values the student sees (a dot plot's axis, the
  * list) and, on decimal and money pads, on which choices have a decimal point (so a median of 7.5 among whole wrongs is
@@ -212,7 +225,7 @@ export function measureItem(rng: Rng, base: DataBase, n: ChoiceCount, pad: Measu
   const key = measureKey(ask, base.dataOperands.values)
   const made = { ...base, speak: speakMath(base.prompt) }
   if (rng.next() >= typedShare) {
-    const picked = fairDataPick(rng, key, measureWrongs(base), n, measureGrid(base), [], pad !== 'number')
+    const picked = fairDataPick(rng, key, measureWrongs(base), n, measureGrid(base), [], pad !== 'number', stackRules(base))
     if (picked) {
       const choices: Choice[] = rng.shuffle([
         { id: `v${key}`, label: label(key) },

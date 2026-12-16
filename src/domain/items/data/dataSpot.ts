@@ -20,9 +20,11 @@ const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
  * reading copied wrongly (`wrongs`: a neighbouring row, a gridline either side, gridlines counted), or the sum done for a
  * difference (or the other way round), or a slip in the sum. Later lines carry the wrong reading forward, so the first
  * wrong line is the mistake. Every line is a choice (U-1209c). null when the draw must be repeated (a negative line).
+ * `bad`: the wrong line, when the caller drew it first (Task D6: graphs make a misread line read a bar or point that is
+ * halfway between gridlines, never one the prompt prints).
  */
-export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels: [string, string]; values: [number, number]; wrongs: [number, number]; ask: 'difference' | 'total'; money: boolean }): Made | null {
-  const bad = rng.int(1, 3)
+export function spotMade(rng: Rng, skillId: string, prompt: string, r: { labels: [string, string]; values: [number, number]; wrongs: [number, number]; ask: 'difference' | 'total'; money: boolean; bad?: 1 | 2 | 3 }): Made | null {
+  const bad = r.bad ?? rng.int(1, 3)
   const a = bad === 1 ? r.wrongs[0] : r.values[0]
   const b = bad === 2 ? r.wrongs[1] : r.values[1]
   let op: '+' | '−' = r.ask === 'difference' ? '−' : '+'

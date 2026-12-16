@@ -31,6 +31,12 @@ interface PieContext {
   amount: (s: string) => string
   largest: string
   together: (a: string, b: string) => string
+  /**
+   * Task D6: the share (in percent) each slice can take when its name sets one (a budget's rent is 25–50%, its gas
+   * 5–15%); pies are redrawn until every slice fits. A context with fits is never used for "which part is the largest":
+   * rent would be the answer without reading the pie.
+   */
+  fits?: Record<string, [number, number]>
 }
 
 const lower = (s: string): string => s.toLowerCase()
@@ -39,11 +45,13 @@ const CONTEXTS: PieContext[] = [
   { title: 'Monthly budget', pool: ['Rent', 'Food', 'Gas', 'Utilities', 'Savings', 'Clothes'], unit: '$', totals: [1600, 2000, 2400, 3000, 3200, 4000],
     shows: "how Jordan's monthly budget is split", story: 'Jordan made a pie chart of his monthly budget.',
     amount: s => `How many dollars of the budget go to ${lower(s)}?`, largest: 'Which part of the budget is the largest?',
-    together: (a, b) => `What percent of the budget goes to ${lower(a)} and ${lower(b)} together?` },
+    together: (a, b) => `What percent of the budget goes to ${lower(a)} and ${lower(b)} together?`,
+    fits: { Rent: [25, 50], Food: [10, 30], Gas: [5, 15], Utilities: [5, 20], Savings: [5, 20], Clothes: [5, 15] } },
   { title: 'Where the paycheck goes', pool: ['Rent', 'Car payment', 'Groceries', 'Bills', 'Savings', 'Fun money'], unit: '$', totals: [1200, 1600, 2000, 2400],
     shows: 'how Tasha spends her paycheck', story: 'Tasha made a pie chart of how she spends each paycheck.',
     amount: s => `How many dollars of the paycheck go to ${lower(s)}?`, largest: 'Which part of the paycheck is the largest?',
-    together: (a, b) => `What percent of the paycheck goes to ${lower(a)} and ${lower(b)} together?` },
+    together: (a, b) => `What percent of the paycheck goes to ${lower(a)} and ${lower(b)} together?`,
+    fits: { Rent: [25, 50], 'Car payment': [10, 25], Groceries: [10, 30], Bills: [10, 30], Savings: [5, 20], 'Fun money': [5, 15] } },
   { title: 'Sales by department', pool: ['Shoes', 'Shirts', 'Coats', 'Jeans', 'Hats', 'Socks'], unit: '$', totals: [4000, 6000, 8000, 10000, 12000],
     shows: "a clothing store's sales last month", story: "A clothing store manager charts last month's sales by department.",
     amount: s => `How many dollars of sales came from ${lower(s)}?`, largest: 'Which department had the largest share of sales?',
@@ -82,6 +90,7 @@ function pieOf(rng: Rng, ctx: PieContext, fraction: boolean, oneLargest: boolean
     const ps = rng.shuffle(fraction ? rng.pick(FRACTION_PIES) : percentSlices(rng, ctx.pool.length))
     if (oneLargest && !hasOneLargest(ps)) continue
     const labels = rng.shuffle(ctx.pool).slice(0, ps.length)
+    if (ctx.fits && labels.some((l, i) => ps[i] < ctx.fits![l][0] || ps[i] > ctx.fits![l][1])) continue
     const totals = fraction ? ctx.totals.filter(t => t % 40 === 0) : ctx.totals
     return {
       kind: 'pieChart', title: ctx.title, slices: labels.map((label, i) => ({ label, percent: ps[i] })),
@@ -110,7 +119,7 @@ function amountItem(rng: Rng, format: 'visual' | 'word', n: 2 | 3 | 4): Made {
 
 /** "Which part is the largest": a choice of slice labels (the tallest picture rule is the skill: Ruling D9, by ask). */
 function largestItem(rng: Rng, n: 2 | 3 | 4): Made {
-  const ctx = rng.pick(CONTEXTS)
+  const ctx = rng.pick(CONTEXTS.filter(c => !c.fits))
   const pie = pieOf(rng, ctx, rng.next() < 0.25, true)
   const base: DataBase = {
     skillId: SKILL, format: 'visual', prompt: promptOf(ctx, 'visual', ctx.largest), visual: pie,

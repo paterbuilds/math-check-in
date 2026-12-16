@@ -68,10 +68,10 @@ const CONTEXTS: LineContext[] = [
     trend: (a, b) => `How did the cost to fill the tank change from ${a} to ${b}?` },
   { title: 'Hours worked', valueLabel: 'Hours', name: 'Dee', cats: WEEKS, axes: [{ step: 2, min: 20 }, { step: 2, min: 24 }, { step: 5, min: 10 }, { step: 5, min: 0 }], lo: 11, money: false, pair: ['Ana', 'Ben'],
     shows: p => (p ? 'the hours Ana and Ben worked each week' : 'the hours Dee worked each week'),
-    story: p => (p ? 'A manager tracks the hours Ana and Ben work each week.' : 'Dee works part time and tracks her hours each week.'),
+    story: p => (p ? 'A manager tracks the hours Ana and Ben work each week.' : 'Dee tracks the hours she works each week.'),
     cell: (c, s) => `How many hours did ${s ?? 'Dee'} work in ${c}?`,
     change: (a, b, up, s) => `How many ${up ? 'more' : 'fewer'} hours did ${s ?? 'Dee'} work in ${b} than in ${a}?`,
-    biggest: d => `How many hours was the biggest ${d} in Dee's hours from one week to the next?`,
+    biggest: d => `What was the biggest ${d} in Dee's hours from one week to the next?`,
     trend: (a, b) => `How did Dee's hours change from ${a} to ${b}?` },
   { title: 'Shoe store sales', valueLabel: 'Dollars', name: 'Sales', cats: MONTHS, axes: [{ step: 500, min: 0 }, { step: 500, min: 1000 }, { step: 1000, min: 0 }], lo: 0, money: true,
     shows: () => 'sales at a shoe store each month', story: () => 'The owner of a shoe store graphs sales each month.',
@@ -79,12 +79,12 @@ const CONTEXTS: LineContext[] = [
     change: (a, b, up) => `How many dollars did sales go ${up ? 'up' : 'down'} from ${a} to ${b}?`,
     biggest: d => `How many dollars was the biggest ${d} in sales from one month to the next?`,
     trend: (a, b) => `How did the store's sales change from ${a} to ${b}?` },
-  { title: 'Customers each day', valueLabel: 'Customers', name: 'Customers', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], lo: 0, money: false, pair: ['Downtown', 'Uptown'],
+  { title: 'Customers each day', valueLabel: 'Customers', name: 'Customers', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], lo: 20, money: false, pair: ['Downtown', 'Uptown'],
     shows: p => (p ? 'customers at two cafes each day' : 'customers at a cafe each day'),
     story: p => (p ? 'Two cafes count their customers each day.' : 'A cafe owner counts customers each day.'),
     cell: (c, s) => `How many customers did the ${s ? `${s} ` : ''}cafe have on ${c}?`,
     change: (a, b, up, s) => `How many ${up ? 'more' : 'fewer'} customers did the ${s ? `${s} ` : ''}cafe have on ${b} than on ${a}?`,
-    biggest: d => `How many customers was the biggest ${d} from one day to the next?`,
+    biggest: d => `What was the biggest ${d} in customers from one day to the next?`,
     trend: (a, b) => `How did the number of customers change from ${a} to ${b}?` },
 ]
 
@@ -279,16 +279,18 @@ const lineWord: ItemTemplate = {
 }
 
 /** Spot-the-mistake contexts: even scales only, so a point can sit halfway between gridlines. */
-const SPOT_CONTEXTS: { noun: string; cats: string[]; axes: { step: number; min: number }[]; money: boolean }[] = [
-  { noun: 'an electric bill', cats: MONTHS, axes: [{ step: 10, min: 0 }, { step: 10, min: 40 }, { step: 20, min: 0 }], money: true },
-  { noun: 'shoe sales', cats: MONTHS, axes: [{ step: 500, min: 0 }, { step: 1000, min: 0 }], money: true },
-  { noun: 'cafe customers', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], money: false },
+const SPOT_CONTEXTS: { noun: string; what: string; cats: string[]; axes: { step: number; min: number }[]; money: boolean }[] = [
+  { noun: 'an electric bill', what: 'the bill', cats: MONTHS, axes: [{ step: 10, min: 0 }, { step: 10, min: 40 }, { step: 20, min: 0 }], money: true },
+  { noun: 'shoe sales', what: 'sales', cats: MONTHS, axes: [{ step: 500, min: 0 }, { step: 1000, min: 0 }], money: true },
+  { noun: 'cafe customers', what: 'the customer count', cats: DAYS, axes: [{ step: 10, min: 0 }, { step: 20, min: 0 }, { step: 10, min: 40 }], money: false },
 ]
 const PEOPLE = ['Kim', 'Raj', 'Dana', 'Luis', 'Keisha', 'Tom']
 
 const lineSpot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
+    // The wrong line is drawn once (redraws keep each line a third of the time), then the points are drawn to suit it.
+    const bad = rng.int(1, 3) as 1 | 2 | 3
     for (;;) {
       const ctx = rng.pick(SPOT_CONTEXTS)
       const { step, min } = rng.pick(ctx.axes)
@@ -308,9 +310,13 @@ const lineSpot: ItemTemplate = {
       const labels: [string, string] = up ? [cb, ca] : [ca, cb]
       const vals: [number, number] = up ? [b, a] : [a, b]
       const where = (v: number): string => ((v - min) % step === 0 ? `at ${t(v)}` : `halfway between ${t(v - step / 2)} and ${t(v + step / 2)}`)
-      const wrong = (v: number): number => rng.pick(gridNeighbours(v, step, max, min)).value
-      const prompt = `A graph of ${ctx.noun} has gridlines every ${t(step)}. ${ca} is ${where(a)}; ${cb} is ${where(b)}. ${rng.pick(PEOPLE)} found how much it went ${up ? 'up' : 'down'} from ${ca} to ${cb}. Which line has a mistake?`
-      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask: 'difference', money: ctx.money })
+      // A misread is of a point between gridlines, read at the gridline below or above it. A point on a gridline has its
+      // value printed in the prompt ("is at $3,000"), so copying it wrongly is no reading slip (Task D6): never the wrong line.
+      const onGrid = (v: number): boolean => (v - min) % step === 0
+      if (bad !== 3 && onGrid(vals[bad - 1])) continue
+      const wrong = (v: number): number => (onGrid(v) ? v : rng.pick(gridNeighbours(v, step, max, min)).value)
+      const prompt = `A graph of ${ctx.noun} has gridlines every ${t(step)}. ${ca} is ${where(a)}; ${cb} is ${where(b)}. ${rng.pick(PEOPLE)} found how much ${ctx.what} went ${up ? 'up' : 'down'}. Which line has a mistake?`
+      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask: 'difference', money: ctx.money, bad })
       if (made) return made
     }
   },

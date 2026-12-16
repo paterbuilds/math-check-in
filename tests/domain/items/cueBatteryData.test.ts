@@ -161,6 +161,21 @@ function pictureRates(raw: Item[]): CueRates {
     sum['not printed'] = (sum['not printed'] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
     count['not printed'] = (count['not printed'] ?? 0) + 1
   }
+  // Task D6 (this file's own addition): the opposite of tallestStack on a dot plot — never pick a value on the tallest
+  // stack. A median is never drawn on the tallest stack (it would be found by that rule), so a mode wrong there could be
+  // ruled out unread (measured before the fix: 67% at 2 choices, bound 65%). Mode asks are left out (their key is the stack).
+  for (const it of group) {
+    const v = it.visual
+    if (v?.kind !== 'dotPlot' || it.dataOperands?.ask === 'mode') continue
+    const opts = it.choices!.map(c => ({ v: readNumber(c.label), key: c.id === (it.answer as { choiceId: string }).choiceId }))
+    if (opts.some(o => o.v === null)) continue
+    const dots = (x: number): number => v.values.filter(y => y === x).length
+    const most = Math.max(...v.values.map(dots))
+    const set = opts.filter(o => dots(o.v!) !== most)
+    const s = set.length ? set : opts
+    sum['not tallest stack'] = (sum['not tallest stack'] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
+    count['not tallest stack'] = (count['not tallest stack'] ?? 0) + 1
+  }
   const out: CueRates = {}
   for (const k of Object.keys(sum)) out[k] = sum[k] / count[k]
   return out

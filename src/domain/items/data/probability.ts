@@ -187,7 +187,7 @@ const PICTURES: PictureContext[] = [
     draw: 'One bolt is taken out without looking.', ask: c => `it is ${aOrAn(c)} ${c.toLowerCase()} bolt` },
   { title: 'Socks in a drawer', pie: 'Socks in a drawer by color', corner: 'Color', header: 'Socks', cats: ['Black', 'White', 'Gray', 'Navy', 'Brown'],
     draw: 'One sock is pulled out without looking.', ask: c => `it is ${c.toLowerCase()}` },
-  { title: 'Shifts on the rota', pie: 'Shifts on the rota', corner: 'Shift', header: 'Shifts', cats: ['Morning', 'Day', 'Evening', 'Night', 'Weekend'],
+  { title: 'Shifts on the schedule', pie: 'Shifts on the schedule', corner: 'Shift', header: 'Shifts', cats: ['Morning', 'Day', 'Evening', 'Night', 'Weekend'],
     draw: 'A new worker is given one shift at random.', ask: c => `it is ${aOrAn(c)} ${c.toLowerCase()} shift` },
 ]
 
@@ -275,7 +275,7 @@ const STORIES: ((rng: Rng) => Story)[] = [
   },
   rng => {
     const t = rng.pick([10, 20, 25, 30, 40, 50]), f = favOf(rng, t, Math.min(t - 1, 15))
-    return { prompt: `This month's rota has ${t} shifts, and ${f} of them are night shifts. A new worker is given one shift at random. What is the probability it is a night shift?`, values: [f, t] }
+    return { prompt: `This month's schedule has ${t} shifts, and ${f} of them are night shifts. A new worker is given one shift at random. What is the probability it is a night shift?`, values: [f, t] }
   },
   rng => {
     const kinds = rng.shuffle(['hex', 'carriage', 'lag', 'machine']).slice(0, rng.int(2, 3))

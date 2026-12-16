@@ -20,8 +20,6 @@ interface GridContext {
   rows: string[]
   cols: string[]
   money: boolean
-  /** Rows whose value is the same every column (rent). */
-  fixed?: string[]
   value: (rng: Rng, row: string) => number
   /** Word-format lead-in sentence. */
   story: (rng: Rng) => string
@@ -36,14 +34,17 @@ interface GridContext {
 const PEOPLE = ['Rosa', 'Marcus', 'Dana', 'Luis', 'Keisha', 'Tom']
 const step = (rng: Rng, lo: number, hi: number, by: number): number => by * rng.int(Math.ceil(lo / by), Math.floor(hi / by))
 
-const billPhrase = (row: string): string => (row === 'Rent' ? 'the rent' : `the ${row.toLowerCase()} bill`)
-const billPair = (r1: string, r2: string): string => (r1 === 'Rent' || r2 === 'Rent'
-  ? `${billPhrase(r1)} and ${billPhrase(r2)}` : `the ${r1.toLowerCase()} and ${r2.toLowerCase()} bills`)
+const billPhrase = (row: string): string => `the ${row.toLowerCase()} bill`
+const billPair = (r1: string, r2: string): string => `the ${r1.toLowerCase()} and ${r2.toLowerCase()} bills`
 
+/**
+ * Task D6: utility bills only, all of one size. Rent ($600–$1,400) beside $20–$180 bills made its row a wrong choice a
+ * student could rule out unread ("$975" for an internet bill), and its cells the key a student could find by size.
+ */
 const BILLS: GridContext = {
-  title: 'Monthly bills', corner: 'Bill', rows: ['Rent', 'Electric', 'Phone', 'Internet', 'Water'],
-  cols: ['January', 'February', 'March', 'April', 'May', 'June'], money: true, fixed: ['Rent'],
-  value: (rng, row) => (row === 'Rent' ? step(rng, 600, 1400, 25) : row === 'Electric' ? rng.int(40, 180) : step(rng, 20, 95, 5)),
+  title: 'Monthly bills', corner: 'Bill', rows: ['Electric', 'Gas', 'Phone', 'Internet', 'Water'],
+  cols: ['January', 'February', 'March', 'April', 'May', 'June'], money: true,
+  value: (rng, row) => (row === 'Electric' || row === 'Gas' ? rng.int(40, 180) : step(rng, 20, 95, 5)),
   story: rng => `${rng.pick(PEOPLE)} keeps a table of monthly bills.`,
   cell: (row, col) => `How many dollars was ${billPhrase(row)} in ${col}?`,
   rowDiff: (row, c1, c2) => `How many dollars more was ${billPhrase(row)} in ${c1} than in ${c2}?`,
@@ -81,7 +82,7 @@ const GRIDS = [BILLS, HOURS, STOCK]
 /** 3–5 rows (in the context's order) × 2–4 consecutive columns. */
 function gridTable(rng: Rng, ctx: GridContext): Extract<VisualSpec, { kind: 'dataTable' }> {
   const rowCount = rng.int(3, 5)
-  const rows = ctx.rows.filter(r => rng.next() < 0.5 || r === 'Rent').slice(0, rowCount)
+  const rows = ctx.rows.filter(() => rng.next() < 0.5).slice(0, rowCount)
   while (rows.length < 3) { const r = rng.pick(ctx.rows.filter(x => !rows.includes(x))); rows.push(r) }
   rows.sort((a, b) => ctx.rows.indexOf(a) - ctx.rows.indexOf(b))
   const colCount = rng.int(2, Math.min(4, ctx.cols.length))
@@ -89,10 +90,7 @@ function gridTable(rng: Rng, ctx: GridContext): Extract<VisualSpec, { kind: 'dat
   const cols = ctx.cols.slice(start, start + colCount)
   return {
     kind: 'dataTable', title: ctx.title, columns: [ctx.corner, ...cols],
-    rows: rows.map(r => {
-      const same = ctx.fixed?.includes(r) ? ctx.value(rng, r) : null
-      return [r, ...cols.map(() => amountText(same ?? ctx.value(rng, r), ctx.money))]
-    }),
+    rows: rows.map(r => [r, ...cols.map(() => amountText(ctx.value(rng, r), ctx.money))]),
   }
 }
 
@@ -132,7 +130,9 @@ function gridItem(rng: Rng, format: 'visual' | 'word', ask: 'cell' | 'difference
     skillId: SKILL, format, prompt, visual: t,
     dataOperands: { ask, values: at.map(([r, c]) => g.cells[r][c]), labels: at.map(([r, c]) => readingLabel(g, r, c)) },
   }
-  return numericDataItem(rng, base, n, ctx.money, 0.4)
+  // Task D6 (D14/D15 pattern): a cell's fair 4-choice set exists for about 1 item in 1000 (7 in 8000 seeds measured once the
+  // bills became one size), too few for the battery to judge apart from noise, so cell items show at most 3 choices.
+  return numericDataItem(rng, base, ask === 'cell' ? (Math.min(n, 3) as 2 | 3) : n, ctx.money, 0.4)
 }
 
 /** A two-column table of distinct values for "which is largest/smallest". */

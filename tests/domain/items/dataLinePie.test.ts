@@ -211,7 +211,8 @@ describe('read-pie-chart items', () => {
   })
   test('the slice percent read as the amount is a misread choice when shown (percent pies; fairness allows it in few sets)', () => {
     let n = 0
-    for (const item of pieItems().filter(i => i.choices && i.dataOperands!.ask === 'amount')) {
+    // Task D6: budget and paycheck slices now fit their names, which leaves fewer fair sets holding this slip: more seeds.
+    for (const item of [...items('read-pie-chart', 'visual', 1200), ...items('read-pie-chart', 'word', 1200)].filter(i => i.choices && i.dataOperands!.ask === 'amount')) {
       const p = item.dataOperands!.values[0]
       const c = item.choices!.find(x => labelValue(x.label) === p)
       if (!c) continue

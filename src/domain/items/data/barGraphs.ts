@@ -1,7 +1,7 @@
 import type { Rng } from '../../rng'
 import type { Item, VisualSpec } from '../../types'
 import type { ItemTemplate } from '../generator'
-import { gridNeighbours, gridlineSlip, numericDataItem, solveNumeric } from './dataCommon'
+import { gridNeighbours, numericDataItem, solveNumeric } from './dataCommon'
 import type { DataBase } from './dataCommon'
 import { spotMade, spotSolve } from './dataSpot'
 
@@ -145,11 +145,12 @@ const barWord: ItemTemplate = {
 }
 
 /** Spot-the-mistake contexts: even scales only, so one bar can end halfway between gridlines. */
-const SPOT_CONTEXTS: { noun: string; pool: string[]; steps: number[] }[] = [
-  { noun: 'meals sold', pool: DAYS, steps: [10, 50] },
-  { noun: 'online orders', pool: SECOND_HALF, steps: [50, 100] },
-  { noun: 'help line calls', pool: DAYS, steps: [10, 50, 100] },
-  { noun: 'cars parked', pool: DAYS, steps: [2, 10] },
+const SPOT_CONTEXTS: { noun: string; unit: string; pool: string[]; steps: number[] }[] = [
+  { noun: 'meals sold', unit: 'meals', pool: DAYS, steps: [10, 50] },
+  { noun: 'online orders', unit: 'orders', pool: SECOND_HALF, steps: [50, 100] },
+  // "hotline", not "help line": one word, so the longest prompt keeps to 40 words.
+  { noun: 'hotline calls', unit: 'calls', pool: DAYS, steps: [10, 50, 100] },
+  { noun: 'cars parked', unit: 'cars', pool: DAYS, steps: [2, 10] },
 ]
 const PEOPLE = ['Kim', 'Raj', 'Dana', 'Luis', 'Keisha', 'Tom']
 
@@ -160,6 +161,8 @@ const position = (v: number, step: number): string =>
 const barSpot: ItemTemplate = {
   id: `${SKILL}.spotMistake`, skillId: SKILL, format: 'spotMistake',
   make(rng) {
+    // The wrong line is drawn once (redraws keep each line a third of the time), then the bars are drawn to suit it.
+    const bad = rng.int(1, 3) as 1 | 2 | 3
     for (;;) {
       const ctx = rng.pick(SPOT_CONTEXTS)
       const step = rng.pick(ctx.steps)
@@ -173,12 +176,14 @@ const barSpot: ItemTemplate = {
       const [ia, ib] = ask === 'difference' && values[0] < values[1] ? [1, 0] : [0, 1]
       const labels: [string, string] = [[ca, cb][ia], [ca, cb][ib]]
       const vals: [number, number] = [values[ia], values[ib]]
-      // A misread: a bar on a gridline read in gridlines (60 -> 6); a bar between gridlines read at one of them.
-      const wrong = (v: number): number => (v % step === 0 ? gridlineSlip(v, step).value : rng.pick(gridNeighbours(v, step, max)).value)
+      // A misread is of a bar between gridlines, read at the gridline below or above it. A bar on a gridline has its value
+      // printed in the prompt ("ends at 60"), so copying it wrongly is no reading slip (Task D6): its line is never the wrong one.
+      if (bad !== 3 && vals[bad - 1] % step === 0) continue
+      const wrong = (v: number): number => (v % step === 0 ? v : rng.pick(gridNeighbours(v, step, max)).value)
       const who = rng.pick(PEOPLE)
-      const task = ask === 'difference' ? `${who} found how many more ${labels[0]} had than ${labels[1]}.` : `${who} added the ${labels[0]} and ${labels[1]} bars.`
+      const task = ask === 'difference' ? `${who} found how many more ${ctx.unit} ${labels[0]} had than ${labels[1]}.` : `${who} added the ${labels[0]} and ${labels[1]} bars.`
       const prompt = `A graph of ${ctx.noun} has gridlines every ${step}. ${labels[0]}'s bar ends ${position(vals[0], step)}. ${labels[1]}'s bar ends ${position(vals[1], step)}. ${task} Which line has a mistake?`
-      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask, money: false })
+      const made = spotMade(rng, SKILL, prompt, { labels, values: vals, wrongs: [wrong(vals[0]), wrong(vals[1])], ask, money: false, bad })
       if (made) return made
     }
   },
