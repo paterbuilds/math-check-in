@@ -73,3 +73,10 @@ User decisions 2026-12-16 (the product questions; carry them out at integration,
 - U5-2: formula-sheet waits on circle-area (not asked while circle-area is not yet), the same as the other strands' step-down rule (fix the walk, G25).
 - U5-3: perimeter rectangle and fence items become typed answers instead of 2 choices.
 - U5-4: screen fit: the calculator opens as a bottom panel like the formula sheet; each new question (and a reload) scrolls to the top; the header progress tower is capped so pictures fit 1366×650.
+
+## Integration (session started 2026-12-16 by the controller; this session runs I1–I3)
+Merged head e8ba492 (Data aec2f54, Geometry e8ba492; no conflicts). Check at e8ba492: typecheck clean; vitest 3564 passed / 6 skipped / 1 failed — engine.geometry.test "GEOMETRY_ALLOWANCE ≥ max − BASE_BOUND + 20": combined max 290 (needs 65, has 38). Expected: a part's allowance only covers its own strand.
+Ruling F7: the per-part allowance self-checks retire in I1, not at Step 4: I1 folds the three bound files into one KNOWS_EVERYTHING_BOUND set provisionally from the merged measurement (max + 20), and Step 4 re-measures after U5-1..U5-4 and sets the final figure — why: the suite must be green before each task's commit, and the allowance checks cannot hold with both parts in — cost: none (the final figure still comes from the last measurement).
+Ruling F8: D21 — data.spec.ts also runs in the `built` Playwright project (it makes its items in Node, so it works against the PWA build); geometry.spec.ts stays dev-only because it imports /src modules in the page, which exist only on the dev server — cost if wrong: Data e2e time doubles; Geometry's pictures are not exercised on the build (the knows-everything engine and unit tests still cover them).
+Ruling F9: integration tasks are composed by the controller (the plan's I-steps plus the ledger's to-dos and U5 decisions); briefs live in the SDD workspace as task-I1-brief.md etc. — cost: none.
+Task I1: BASE e8ba492 (+ ledger commit); implementer dispatched (Opus)
