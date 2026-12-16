@@ -47,11 +47,34 @@ export function piKeys(exactWith: (pi: Dec) => Dec, places: 0 | 1 | 2): { key: D
  * no π (k = 0, the two equal), as a student would work it with either value of π. c ≥ 0.
  */
 export function piMultipleRounded(c: Dec, k: 0 | 1 | 2, places: number): { pi: Dec; p314: Dec } {
-  const pi = BigInt(PI_15.units) ** BigInt(k), p314 = BigInt(PI_314.units) ** BigInt(k)
-  return {
-    pi: roundScaled(BigInt(c.units) * pi, c.places + k * PI_15.places, places),
-    p314: roundScaled(BigInt(c.units) * p314, c.places + k * PI_314.places, places),
-  }
+  return piRationalRounded(c, k, 1, places)
+}
+
+/** num / den (both ≥ 0, den > 0) rounded half-up to `to` places, normalized: floor((2 · num · 10^to + den) / (2 · den)). */
+function roundFraction(num: bigint, den: bigint, to: number): Dec {
+  const scaled = num * pow10(to)
+  return decNorm({ units: Number((2n * scaled + den) / (2n * den)), places: to })
+}
+
+/**
+ * c × π^k ÷ den rounded half-up to `places`, with the π key (PI_15) and with π = 3.14, on BigInt (Ruling G24, Task G7):
+ * a cone's ⅓πr²h and a sphere's (4/3)πr³ are c × π ÷ 3, which is not a finite decimal, so piKeys (c × π only, Ruling G7)
+ * cannot take them. den 1 gives piMultipleRounded's values. c ≥ 0; den a whole number ≥ 1.
+ */
+export function piRationalRounded(c: Dec, k: 0 | 1 | 2, den: number, places: number): { pi: Dec; p314: Dec } {
+  if (!Number.isInteger(den) || den < 1) throw new RangeError(`piRationalRounded: den must be a whole number ≥ 1, got ${den}`)
+  const at = (piUnits: number, piPlaces: number): Dec =>
+    roundFraction(BigInt(c.units) * BigInt(piUnits) ** BigInt(k), pow10(c.places + k * piPlaces) * BigInt(den), places)
+  return { pi: at(PI_15.units, PI_15.places), p314: at(PI_314.units, PI_314.places) }
+}
+
+/**
+ * The answer key of an item whose exact value is c × π ÷ den (a cone: c = r²h, den 3; a sphere: c = 4r³, den 3), as piKeys:
+ * `key` with the π key, `alsoAccept` with π = 3.14 when the two roundings differ (Rulings G7, G24).
+ */
+export function piRationalKeys(c: Dec, den: number, places: 0 | 1 | 2): { key: Dec; alsoAccept?: Dec } {
+  const r = piRationalRounded(c, 1, den, places)
+  return decEq(r.pi, r.p314) ? { key: r.pi } : { key: r.pi, alsoAccept: r.p314 }
 }
 
 /** ⌊√n⌋ for n ≥ 0, by the digit-by-digit (integer-digit) method: two decimal digits of n per digit of the root. */

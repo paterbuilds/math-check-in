@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { PI_15, piKeys, piMultipleRounded, roundHalfUp, sqrtRounded } from '../../../src/domain/items/geometry/round'
+import { PI_15, piKeys, piMultipleRounded, piRationalKeys, piRationalRounded, roundHalfUp, sqrtRounded } from '../../../src/domain/items/geometry/round'
 import { decEq, decMul, decText } from '../../../src/domain/decimals'
 import type { Dec } from '../../../src/domain/types'
 
@@ -145,5 +145,83 @@ describe('piMultipleRounded (Task G6: a wrong answer’s two roundings)', () => 
       expect(decEq(w.pi, k.key)).toBe(true)
       expect(decEq(w.p314, k.alsoAccept ?? k.key)).toBe(true)
     }
+  })
+})
+
+/**
+ * Ruling G7 / G24 (Task G7): a cone's ⅓πr²h and a sphere's (4/3)πr³ are c × π ÷ 3 with c a finite decimal, which is not a
+ * finite decimal itself. Reference: worked out here on BigInt by long division, digit by digit, then rounded half-up on
+ * the remainder (an independent route from round.ts's (2N + D) / 2D).
+ */
+function refRational(c: Dec, piUnits: bigint, piPlaces: number, k: number, den: bigint, to: number): string {
+  const num = BigInt(c.units) * piUnits ** BigInt(k)
+  const D = 10n ** BigInt(c.places + k * piPlaces) * den
+  let n = num / D, rem = num % D
+  for (let i = 0; i < to; i++) { rem *= 10n; n = n * 10n + rem / D; rem %= D }
+  if (2n * rem >= D) n += 1n
+  const s = n.toString().padStart(to + 1, '0')
+  const text = to === 0 ? s : `${s.slice(0, -to)}.${s.slice(-to)}`
+  // Normalised: "16.80" -> "16.8", "101.0" -> "101".
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text
+}
+
+describe('piRationalRounded and piRationalKeys (Ruling G24: c × π ÷ den, exactly on BigInt)', () => {
+  test('pinned (found by search over cones r = 1…8, h = 3…12): a cone r = 2, h = 4 to the tenth — π gives 16.8, 3.14 gives 16.7', () => {
+    // ⅓ × π × 4 × 4 = 16π/3 = 16.755…; 16 × 3.14 ÷ 3 = 16.7466…
+    const k = piRationalKeys(d(16, 0), 3, 1)
+    expect(decText(k.key)).toBe('16.8')
+    expect(decText(k.alsoAccept!)).toBe('16.7')
+  })
+  test('pinned: a cone r = 4, h = 6 to the whole number — π gives 101 (100.53…), 3.14 gives 100 (100.48)', () => {
+    const k = piRationalKeys(d(96, 0), 3, 0)
+    expect(decText(k.key)).toBe('101')
+    expect(decText(k.alsoAccept!)).toBe('100')
+  })
+  test('pinned: a sphere r = 3 ((4/3)π × 27 = 36π = 113.097…) to the tenth: π gives 113.1, 3.14 gives 113 (113.04)', () => {
+    const k = piRationalKeys(d(108, 0), 3, 1)
+    expect(decText(k.key)).toBe('113.1')
+    expect(decText(k.alsoAccept!)).toBe('113')
+    // A cone r = 3, h = 4 (12π = 37.699…; 37.68) is 37.7 either way: no alsoAccept.
+    expect(piRationalKeys(d(36, 0), 3, 1).alsoAccept).toBeUndefined()
+  })
+  test('den 1 agrees with piKeys (r = 1…20, area and circumference, 0 and 1 places)', () => {
+    for (let r = 1; r <= 20; r++) for (const c of [r * r, 2 * r]) for (const p of [0, 1] as const) {
+      const a = piKeys(pi => decMul(pi, d(c, 0)), p), b = piRationalKeys(d(c, 0), 1, p)
+      expect(decEq(a.key, b.key)).toBe(true)
+      expect(a.alsoAccept === undefined ? b.alsoAccept === undefined : decEq(a.alsoAccept, b.alsoAccept!)).toBe(true)
+    }
+  })
+  test('den 1 agrees with piMultipleRounded at k = 0, 1, 2', () => {
+    for (const c of [d(16, 0), d(625, 2), d(7220, 0), d(3025, 3)]) for (const k of [0, 1, 2] as const) for (const p of [0, 1, 2, 3]) {
+      const a = piMultipleRounded(c, k, p), b = piRationalRounded(c, k, 1, p)
+      expect(decEq(a.pi, b.pi) && decEq(a.p314, b.p314)).toBe(true)
+    }
+  })
+  test('matches the long-division reference over 1000 random c (up to 4 places), k = 0–2, den 1–4, 0–3 places', () => {
+    fc.assert(fc.property(
+      fc.record({ units: fc.integer({ min: 1, max: 40_000_000 }), places: fc.integer({ min: 0, max: 4 }) }),
+      fc.constantFrom<0 | 1 | 2>(0, 1, 2), fc.integer({ min: 1, max: 4 }), fc.integer({ min: 0, max: 3 }),
+      (c, k, den, to) => {
+        const r = piRationalRounded(c, k, den, to)
+        expect(decText(r.pi)).toBe(refRational(c, 314159265358979n, 14, k, BigInt(den), to))
+        expect(decText(r.p314)).toBe(refRational(c, 314n, 2, k, BigInt(den), to))
+      }), { numRuns: 1000 })
+  })
+  test('piRationalKeys: key with the π key, alsoAccept with 3.14 exactly when they differ (cones r = 1…8, h = 3…12; spheres r = 1…20)', () => {
+    let differ = 0
+    const cs = [...Array.from({ length: 8 }, (_, i) => i + 1).flatMap(r => Array.from({ length: 10 }, (_, j) => r * r * (j + 3))),
+      ...Array.from({ length: 20 }, (_, i) => 4 * (i + 1) ** 3)]
+    for (const c of cs) for (const p of [0, 1] as const) {
+      const k = piRationalKeys(d(c, 0), 3, p)
+      const pi = refRational(d(c, 0), 314159265358979n, 14, 1, 3n, p), p314 = refRational(d(c, 0), 314n, 2, 1, 3n, p)
+      expect(decText(k.key)).toBe(pi)
+      if (pi === p314) expect(k.alsoAccept).toBeUndefined()
+      else { expect(decText(k.alsoAccept!)).toBe(p314); differ++ }
+    }
+    expect(differ).toBeGreaterThan(20)
+  })
+  test('refuses a den that is not a whole number ≥ 1', () => {
+    expect(() => piRationalKeys(d(16, 0), 0, 1)).toThrow(RangeError)
+    expect(() => piRationalKeys(d(16, 0), 1.5, 1)).toThrow(RangeError)
   })
 })

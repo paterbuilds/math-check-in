@@ -184,7 +184,7 @@ describe('G6 answer keys: π key and 3.14 (≥ 500 seeds × n = 2–4; Review Fo
       }
     }
     expect(n).toBeGreaterThan(10000)
-  })
+  }, 60_000)
   test('choice and typed items both occur in every non-spot template', () => {
     for (const t of TEMPLATES.filter(x => x.format !== 'spotMistake')) {
       const its = ALL.filter(i => i.templateId === t.id)

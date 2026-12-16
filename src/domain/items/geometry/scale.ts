@@ -119,6 +119,23 @@ function sideFits(label: string | undefined, base: string | undefined, height: s
 }
 
 /**
+ * A labelled length the drawing does not follow (a cone's or a pyramid's slant height, a trapezoid's leg; Task G7, the
+ * Ruling G11 follow-up): to scale when the label is within SIDE_TOLERANCE of the true length, worked out from the labels
+ * the drawing does follow (all readable, in one unit) by `length`. A missing label always fits.
+ */
+function lengthFits(label: string | undefined, from: (string | undefined)[], length: (ns: number[]) => number): boolean {
+  if (label === undefined) return true
+  const s = measure(label)
+  const ms = from.map(measure)
+  if (!s || ms.some(m => !m || m.unit !== s.unit)) return false
+  const want = length(ms.map(m => m!.n))
+  return want > 0 && Math.abs(s.n - want) <= SIDE_TOLERANCE * want
+}
+
+/** How far along (bottom − top) a trapezoid's top-left corner sits: its left leg runs this share across, the right leg the rest. */
+export const TRAPEZOID_LEFT = 0.4
+
+/**
  * True when the renderer draws this picture from its own numbers, inside its readable ranges: the picture is roughly to
  * scale. Circles, spheres and unit grids always are. A template sets `notToScale` exactly when this is false.
  */
@@ -149,7 +166,9 @@ export function drawnToScale(v: GeometryVisual): boolean {
         case 'parallelogram':
           return inRange(ratio(l.base, l.height), RANGE.parallelogram) && sideFits(l.slant, l.base, l.height, PARALLELOGRAM_SHIFT)
         case 'trapezoid':
-          return inRange(ratio(l.bottom, l.height), RANGE.trapezoid) && inRange(ratio(l.top, l.bottom), RANGE.trapezoidTop)
+          return inRange(ratio(l.bottom, l.height), RANGE.trapezoid) && inRange(ratio(l.top, l.bottom), RANGE.trapezoidTop) &&
+            lengthFits(l.side, [l.top, l.bottom, l.height], ([t, b, h]) => Math.hypot(TRAPEZOID_LEFT * (b - t), h)) &&
+            lengthFits(l.slant, [l.top, l.bottom, l.height], ([t, b, h]) => Math.hypot((1 - TRAPEZOID_LEFT) * (b - t), h))
         case 'houseShape': {
           const r = ratio(l.width, l.height)
           if (r === null) return false
@@ -171,9 +190,12 @@ export function drawnToScale(v: GeometryVisual): boolean {
         case 'cylinder':
           return inRange(heightOverDiameter(l), RANGE.cylinder)
         case 'cone':
-          return inRange(heightOverDiameter(l), RANGE.cone)
+          return inRange(heightOverDiameter(l), RANGE.cone) && (l.diameter !== undefined
+            ? lengthFits(l.slant, [l.diameter, l.height], ([d, h]) => Math.hypot(d / 2, h))
+            : lengthFits(l.slant, [l.radius, l.height], ([r, h]) => Math.hypot(r, h)))
         case 'pyramid':
-          return inRange(ratio(l.height, l.length), RANGE.pyramidHeight) && inRange(ratio(l.width, l.length), RANGE.pyramidDepth)
+          return inRange(ratio(l.height, l.length), RANGE.pyramidHeight) && inRange(ratio(l.width, l.length), RANGE.pyramidDepth) &&
+            lengthFits(l.slant, [l.length, l.height], ([s, h]) => Math.hypot(s / 2, h))
         case 'sphere':
           return true
       }

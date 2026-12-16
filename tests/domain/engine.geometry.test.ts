@@ -26,9 +26,12 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
       expect(nextItem(r.state, 99)).toBeNull()
       counts.push(r.asked.length)
       const st = statuses(r.state)
-      // Every geometry skill is reached, unless a skill it builds on ended not yet after slips (Task G5: area-composite and
-      // volume-box sit above the entry, and the engine never tests a skill above a not-yet one).
-      const blocked = (id: string): boolean => SKILLS.find(s => s.id === id)!.prereqs.some(p => geometry.includes(p) && (st.get(skillUnit(p))?.status === 'notYet' || blocked(p)))
+      // Every geometry skill is reached, unless every geometry skill it builds on ended not yet after slips, or is itself
+      // blocked (Task G5: area-composite and volume-box sit above the entry, and the engine never tests a skill above a
+      // not-yet one). Ruling G25 (Task G7): the walk moves up from any mastered prerequisite (navigate.ts), so formula-sheet,
+      // above volume-box and circle-area, is reached from a mastered volume-box even when circle-area ended not yet.
+      const geoPrereqs = (id: string): string[] => SKILLS.find(s => s.id === id)!.prereqs.filter(p => geometry.includes(p))
+      const blocked = (id: string): boolean => geoPrereqs(id).length > 0 && geoPrereqs(id).every(p => st.get(skillUnit(p))?.status === 'notYet' || blocked(p))
       for (const id of geometry) {
         if (blocked(id)) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, 'untested'])
         else expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed|notYet)$/)])

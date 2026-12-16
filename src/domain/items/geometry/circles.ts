@@ -4,7 +4,7 @@ import { decMul, decText } from '../../decimals'
 import { formatNumber } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { CENTIMETERS, FEET, INCHES, METERS, decimalNums, exact, geoAnswer, geoMade, len, sideLabel, slip } from './geoCommon'
+import { CENTIMETERS, FEET, INCHES, METERS, decimalNums, exact, geoAnswer, geoMade, len, pickRoundPlaces, roundAsk, sideLabel, slip } from './geoCommon'
 import type { GeoOperands, Unit } from './geoCommon'
 import { piKeys } from './round'
 
@@ -26,9 +26,6 @@ type Shown = 'radius' | 'diameter'
 const tpl = (skillId: string, format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
   ({ id: `${skillId}.${format === 'word' ? 'story' : format}.${name}`, skillId, format, make, solve })
 
-/** The rounding place, as the prompt asks it. */
-const roundAsk = (places: 0 | 1): string => (places === 1 ? 'Round to the nearest tenth.' : 'Round to the nearest whole number.')
-const roundPlaces = (rng: Rng): 0 | 1 => (rng.next() < 0.5 ? 1 : 0)
 /** A measure in its span, whole or (one time in three) with one place. */
 const measure = (rng: Rng, [lo, hi]: Span): number => {
   for (;;) {
@@ -81,7 +78,7 @@ function pictureItem(skillId: 'circumference' | 'circle-area') {
     const p = rng.pick(settings)
     const shown: Shown = rng.next() < 0.5 ? 'radius' : 'diameter'
     const x = measure(rng, shown === 'radius' ? p.r : p.d)
-    const places = roundPlaces(rng)
+    const places = pickRoundPlaces(rng)
     return made(rng, choices, {
       skillId, format: 'visual', visual: { kind: 'circle', show: shown, label: sideLabel(x, p.u) },
       prompt: `${p.thing} ${ask === 'area' ? p.area : p.around} ${roundAsk(places)}`,
@@ -96,7 +93,7 @@ const symbolic = tpl('circumference', 'symbolic', 'circle', (rng, { choices }) =
   const u = rng.pick([CENTIMETERS, INCHES, FEET, METERS])
   const shown: Shown = rng.next() < 0.5 ? 'radius' : 'diameter'
   const x = measure(rng, shown === 'radius' ? [1, 20] : [2, 40])
-  const places = roundPlaces(rng)
+  const places = pickRoundPlaces(rng)
   return made(rng, choices, {
     skillId: 'circumference', format: 'symbolic',
     prompt: `A circle has a ${shown} of ${x} ${u.many}. What is its circumference, in ${u.many}? ${roundAsk(places)}`,
@@ -118,7 +115,7 @@ const AROUND: { shown: Shown; u: Unit; span: Span; say: (x: number) => string }[
 const storyAround = tpl('circumference', 'word', 'around', (rng, { choices }) => {
   const s = rng.pick(AROUND)
   const x = measure(rng, s.span)
-  const places = roundPlaces(rng)
+  const places = pickRoundPlaces(rng)
   return made(rng, choices, { skillId: 'circumference', format: 'word', prompt: `${s.say(x)} ${roundAsk(places)}` }, circleOp('circumference', s.shown, x, places))
 }, solveWords)
 
@@ -141,7 +138,7 @@ const AREAS: { shown: Shown; span: Span; part?: 2 | 4; say: (x: number) => strin
 const storyArea = tpl('circle-area', 'word', 'area', (rng, { choices }) => {
   const s = rng.pick(AREAS)
   const x = measure(rng, s.span)
-  const places = roundPlaces(rng)
+  const places = pickRoundPlaces(rng)
   return made(rng, choices, { skillId: 'circle-area', format: 'word', prompt: `${s.say(x)} ${roundAsk(places)}` }, circleOp('area', s.shown, x, places, s.part))
 }, solveWords)
 

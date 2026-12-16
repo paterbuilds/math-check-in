@@ -16,6 +16,7 @@ export const GEOMETRY_SKILLS: Skill[] = [
   geo('circumference', 'Circumference', ['dec-multiply'], VSW, true),
   geo('circle-area', 'Area of a circle', ['circumference', 'exp-evaluate'], VWS, true),
   geo('volume-box', 'Volume of a box', ['area-rect'], VSW, true),
+  geo('formula-sheet', 'Use the formula sheet', ['volume-box', 'circle-area'], VWS, true),
 ]
 
 /**

@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import type { GeometryVisual, Shape2d, Shape2dLabel } from '../../../domain/types'
-import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRIANGLE_APEX, clamp, fit, heightOverDiameter, lShapeArms, ratio } from '../../../domain/items/geometry/scale'
+import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRAPEZOID_LEFT, TRIANGLE_APEX, clamp, fit, heightOverDiameter, lShapeArms, ratio } from '../../../domain/items/geometry/scale'
 import './geometry.css'
 
 /**
@@ -240,7 +240,7 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
     case 'trapezoid': {
       const { w, h } = fit(clamp(ratio(labels.bottom, labels.height) ?? 1.7, RANGE.trapezoid))
       const tw = clamp(ratio(labels.top, labels.bottom) ?? 0.6, RANGE.trapezoidTop) * w
-      const o1 = (w - tw) * 0.4
+      const o1 = (w - tw) * TRAPEZOID_LEFT
       const l = L(w), B = T + h
       const tl: P = [l + o1, T]
       const parts = outline([tl, [l + o1 + tw, T], [l + w, B], [l, B]], ['top', 'slant', 'bottom', 'side'], labels)
