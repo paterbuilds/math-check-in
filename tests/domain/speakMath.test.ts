@@ -180,21 +180,23 @@ test('(−2)² and −2² read differently: the parenthesis stays when a power f
   expect(speakMath('(−2)²')).not.toBe(speakMath('−2²'))
 })
 
+// Explicit timeout: every template × 200 seeds (about 0.5–1 s alone, over 5 s under full-suite load).
 test('every Stage 4 template reads aloud exactly as before Stage 5 (200 seeds each)', () => {
   const now = speakHashes(STAGE4_STRANDS)
   const before = speakStage4 as Record<string, string>
   expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
   const changed = Object.keys(before).filter(k => now[k] !== before[k])
   expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
-})
+}, 30_000)
 
+// Explicit timeout: every template × 200 seeds (about 0.5–1 s alone, over 5 s under full-suite load).
 test('every Stage 1–3 template reads aloud exactly as before Stage 4 (200 seeds each)', () => {
   const now = speakHashes()
   const before = speakStage3 as Record<string, string>
   expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
   const changed = Object.keys(before).filter(k => now[k] !== before[k])
   expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
-})
+}, 30_000)
 
 test.each([
   'forty-two',
