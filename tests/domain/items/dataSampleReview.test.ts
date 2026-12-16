@@ -190,7 +190,8 @@ describe('spot-the-mistake on graphs: no feature of the lines\' numbers finds th
   for (const skill of ['read-bar-graph', 'read-line-graph']) {
     test(`${skill}: every line-feature rule finds the key at most chance + 15 points (before: round number, else line 3, 100%)`, () => {
       const r = rates(skill)
-      console.log(skill, Object.entries(r).map(([k, v]) => `${k}: ${(100 * v).toFixed(1)}%`).join('; '))
+      // Set DATA_FIGURES=1 to print the rates (as engine.data.test.ts does), so normal runs stay quiet.
+      if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.DATA_FIGURES) console.log(skill, Object.entries(r).map(([k, v]) => `${k}: ${(100 * v).toFixed(1)}%`).join('; '))
       for (const [name, rate] of Object.entries(r)) expect([name, rate <= 1 / 3 + 0.15], `${name}: ${rate}`).toEqual([name, true])
     })
   }
