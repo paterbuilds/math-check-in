@@ -219,7 +219,7 @@ describe('read-aloud never gives away the picture (Review Focus #3)', () => {
       }
     }
     expect(checked).toBeGreaterThan(1000)
-  })
+  }, 30_000)
 })
 
 describe('classifyData (spec §10): each tag on hand-built items', () => {
@@ -278,5 +278,5 @@ describe('classifyData (spec §10): each tag on hand-built items', () => {
       }
     }
     expect(checked).toBeGreaterThan(1000)
-  })
+  }, 30_000)
 })

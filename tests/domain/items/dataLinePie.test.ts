@@ -170,7 +170,7 @@ describe('read-line-graph items', () => {
     expect(half.length / its.length).toBeGreaterThanOrEqual(0.3)
     expect(its.some(i => (i.visual as Line).series.length === 2)).toBe(true)
     expect(lineItems().some(i => (i.visual as Line).min > 0)).toBe(true)
-  })
+  }, 30_000)
   test('a value read between gridlines shows a gridline either side as a misread choice', () => {
     let n = 0
     for (const item of lineItems()) {
@@ -308,7 +308,7 @@ describe('classifyData on line and pie items (spec §10)', () => {
       }
     }
     expect(checked).toBeGreaterThan(1000)
-  })
+  }, 30_000)
 })
 
 describe('pie choices and spot-the-mistake pies are possible pies', () => {

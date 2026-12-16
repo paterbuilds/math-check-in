@@ -285,7 +285,8 @@ test('every Data picture, at its largest, fits a Chromebook screen with its pad,
     const prompt = (await page.locator('[data-prompt]').boundingBox())!
     const done = key(page, 'Done')
     const before = (await done.boundingBox())!
-    console.log(`${name} [${item.id}]: prompt ${prompt.height.toFixed(0)} px; picture ${box.width.toFixed(0)} × ${box.height.toFixed(0)} px, top ${box.y.toFixed(0)}, bottom ${(box.y + box.height).toFixed(0)} of 650; Done bottom at ${(before.y + before.height).toFixed(0)}`)
+    // Set DATA_FIGURES=1 to print the measurements (as the Data unit tests do), so normal runs stay quiet.
+    if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.DATA_FIGURES) console.log(`${name} [${item.id}]: prompt ${prompt.height.toFixed(0)} px; picture ${box.width.toFixed(0)} × ${box.height.toFixed(0)} px, top ${box.y.toFixed(0)}, bottom ${(box.y + box.height).toFixed(0)} of 650; Done bottom at ${(before.y + before.height).toFixed(0)}`)
     // The spec's Chromebook limit (Stage 5 §8.6, Stage 4 Task 7): at most 450 px tall at the normal text size.
     expect(box.height).toBeLessThanOrEqual(450)
     expect(box.y).toBeGreaterThanOrEqual(0)

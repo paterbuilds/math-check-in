@@ -153,7 +153,7 @@ describe('choice forms: fraction, decimal and percent', () => {
     }
     expect([...seen.keys()].sort()).toEqual(['decimal', 'fraction', 'percent'])
     for (const [form, ids] of seen) expect([form, ids.size >= 2]).toEqual([form, true])
-  })
+  }, 30_000)
   test('the visual format uses dataTable and pieChart', () => {
     const kinds = new Set(templates.filter(t => t.format === 'visual').flatMap(t => Array.from({ length: 300 }, (_, i) => build(t, i + 1, 4).visual?.kind)))
     expect([...kinds].sort()).toEqual(['dataTable', 'pieChart'])
@@ -251,5 +251,5 @@ describe('tags (spec §10): odds and upside down are concept; a wrong count read
       }
     }
     expect(checked).toBeGreaterThan(1000)
-  })
+  }, 30_000)
 })

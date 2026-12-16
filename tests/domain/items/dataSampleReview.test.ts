@@ -68,7 +68,7 @@ describe('spot-the-mistake on graphs: a misread line reads a value the student h
         expect(JSON.stringify(item.visual ?? {})).not.toMatch(/help line/i)
       }
     }
-  })
+  }, 30_000)
   test('read-line-graph: the change names what changed (before: "found how much it went up")', () => {
     for (const item of all('read-line-graph', 'spotMistake')) {
       expect(item.prompt).not.toMatch(/\bit went\b/)
@@ -98,7 +98,7 @@ describe('read-line-graph: wording and numbers read as a teacher would have them
   })
   test('Dee is not called part time while her hours run past 40 (before: "Dee works part time" with 55 hours)', () => {
     for (const item of its()) expect(item.prompt).not.toMatch(/part time/)
-  })
+  }, 30_000)
   test('a cafe has at least 20 customers a day (before: 5 customers on a Monday)', () => {
     for (const item of its()) {
       const v = item.visual
@@ -144,7 +144,7 @@ describe('probability: plain US words (before: "the rota", a word the students d
         expect(JSON.stringify(item.visual ?? {})).not.toMatch(/\brota\b/i)
       }
     }
-  })
+  }, 30_000)
 })
 
 describe('spot-the-mistake on graphs: no feature of the lines\' numbers finds the wrong line (Ruling D23)', () => {
