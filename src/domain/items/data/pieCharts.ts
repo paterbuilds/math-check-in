@@ -69,7 +69,7 @@ type PieChart = Extract<VisualSpec, { kind: 'pieChart' }>
 const hasOneLargest = (ps: number[]): boolean => ps.filter(p => p === Math.max(...ps)).length === 1
 
 /** 3–6 slices of whole multiples of 5%, at least 5% each. */
-function percentSlices(rng: Rng, max: number): number[] {
+export function percentSlices(rng: Rng, max: number): number[] {
   const k = rng.int(3, Math.min(6, max))
   const parts = Array.from({ length: k }, () => 1)
   for (let r = 20 - k; r > 0; r--) parts[rng.int(0, k - 1)]++

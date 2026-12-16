@@ -196,7 +196,10 @@ describe('read-aloud never gives away the picture (Review Focus #3)', () => {
     // Task D4: the dot plot items of mode-range and median too (their symbolic and word items print their list).
     const dotPlots = ['mode-range', 'median'].flatMap(id => templatesFor(id)).filter(t => t.format === 'visual')
     expect(dotPlots.length).toBe(2)
-    for (const t of [...templates.filter(x => x.format !== 'spotMistake'), ...dotPlots]) {
+    // Task D5: probability's tables and pies (its word and symbolic items have no picture).
+    const probability = templatesFor('probability').filter(t => t.format === 'visual')
+    expect(probability.length).toBe(1)
+    for (const t of [...templates.filter(x => x.format !== 'spotMistake'), ...dotPlots, ...probability]) {
       for (const n of [2, 3, 4] as const) {
         for (let seed = 1; seed <= 300; seed++) {
           const item = build(t, seed, n)

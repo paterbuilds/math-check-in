@@ -14,7 +14,13 @@ export const DATA_SKILLS: Skill[] = [
   dt('mode-range', 'Mode and range', ['compare-order', 'sub-multidigit'], ['visual', 'symbolic', 'word']),
   dt('median', 'Median', ['mode-range', 'dec-add-sub'], ['visual', 'symbolic', 'word', 'spotMistake']),
   dt('mean', 'Mean (average)', ['median', 'add-multidigit', 'dec-divide'], ['symbolic', 'word', 'spotMistake'], true),
+  dt('probability', 'Probability of one event', ['read-table', 'frac-simplify', 'pct-convert'], ['visual', 'symbolic', 'word']),
 ]
 
-/** The strand's entry skills, read by strands.ts (spec §13.1 item 12): the graphs and the measures (spec §7.1). */
+/**
+ * The strand's entry skills, read by strands.ts (spec §13.1 item 12): the graphs and the measures (spec §7.1). Task D5:
+ * probability is not an entry. As the second or the third entry it was first asked no earlier in knows-everything runs
+ * (Q202–Q221 either way): it waits on its cross-strand prerequisite pct-convert, settled only once pct-of-number is
+ * mastered (asked from Q212 in seed 17); read-pie-chart waits on pct-of-number the same way.
+ */
 export const DATA_ENTRIES: string[] = ['read-bar-graph', 'median']

@@ -149,7 +149,7 @@ export function findReading(g: DataGrid, label: string): [number, number] | null
 }
 
 /** Every other entry of a row or column, nearest to keyIndex first (a wrong row or column farther off). */
-const fartherCells = (values: number[], keyIndex: number): Misread[] =>
+export const fartherCells = (values: number[], keyIndex: number): Misread[] =>
   values.map((v, i) => ({ v, d: Math.abs(i - keyIndex) })).filter(x => x.d > 1).sort((x, y) => x.d - y.d).map(x => misread(x.v))
 
 /**

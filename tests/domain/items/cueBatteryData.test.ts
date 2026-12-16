@@ -61,9 +61,44 @@ function measureRates(group: Item[]): CueRates {
 
 /**
  * The generic battery reads "45%" as no number (cueBattery.ts is shared), so percent choices (what percent two pie slices
- * make together) are read as their numbers for it; the picture rules read "%" themselves.
+ * make together) are read as their numbers for it; the picture rules read "%" themselves. Task D5: a probability's
+ * percent ("37.5%", "1,000%") likewise, and a fraction choice ("3/8") as its value ("0.375"), as readNumber reads it.
  */
-const percentAsNumber = (it: Item): Item => ({ ...it, choices: it.choices?.map(c => ({ ...c, label: c.label.replace(/^(\d+)%$/, '$1') })) })
+const asNumber = (label: string): string => {
+  const frac = /^(\d+)\/(\d+)$/.exec(label)
+  return frac ? String(Number(frac[1]) / Number(frac[2])) : label.replace(/^(\d[\d,]*(?:\.\d+)?)%$/, '$1')
+}
+const percentAsNumber = (it: Item): Item => ({ ...it, choices: it.choices?.map(c => ({ ...c, label: asNumber(c.label) })) })
+
+/**
+ * Task D5 (this file's own rules, for fraction choices: a probability's set in fraction form): a student who never works
+ * the problem may pick by the denominators alone — the choices sharing a denominator with another choice, the odd
+ * denominator out, or the smallest denominator (a whole number counts as a denominator of 1). The largest denominator is
+ * not judged: it is the skill, by ask (as Ruling D9) — probability is the count over the total, and the total is the
+ * largest count, so the odds (over the unfavourable count) and the fraction upside down (over the favourable count), the
+ * two concept wrongs of spec §10, always have a smaller denominator before simplifying (measured 72–78% at 2 choices).
+ */
+function fractionRates(group: Item[]): CueRates {
+  const sum: Record<string, number> = {}, count: Record<string, number> = {}
+  for (const it of group) {
+    const keyId = (it.answer as { choiceId: string }).choiceId
+    const dens = it.choices!.map(c => { const m = /^(\d+)\/(\d+)$/.exec(c.label); return m ? Number(m[2]) : /^\d[\d,]*$/.test(c.label) ? 1 : null })
+    if (dens.some(d => d === null) || !dens.some(d => d !== 1)) continue
+    const opts = it.choices!.map((c, i) => ({ den: dens[i]!, key: c.id === keyId }))
+    const add = (rule: string, set: typeof opts): void => {
+      const s = set.length ? set : opts
+      sum[rule] = (sum[rule] ?? 0) + (s.some(o => o.key) ? 1 / s.length : 0)
+      count[rule] = (count[rule] ?? 0) + 1
+    }
+    const shared = opts.filter(o => opts.filter(p => p.den === o.den).length > 1)
+    add('shared denominator', shared)
+    add('odd denominator out', shared.length ? opts.filter(o => !shared.includes(o)) : [])
+    add('smallest denominator', opts.filter(o => o.den === Math.min(...dens as number[])))
+  }
+  const out: CueRates = {}
+  for (const k of Object.keys(sum)) out[k] = sum[k] / count[k]
+  return out
+}
 
 /** A trend choice item (read-line-graph): every choice is a trend word. */
 const TRENDS: string[] = Object.values(TREND_LABELS)
@@ -147,7 +182,9 @@ describe('Data cue battery (generic rules and picture rules)', () => {
           const group = its.filter(i => i.choices!.length === size)
           if (!group.length) continue
           if (group.length < MIN_GROUP) small.push(`${t.id} n=${n} (${size} choices): ${group.length} items in ${seeds} seeds`)
-          const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group), ...measureRates(group) }
+          const rates = { ...cueRates(group.map(percentAsNumber)), ...Object.fromEntries(Object.entries(pictureRates(group)).map(([k, v]) => [`picture: ${k}`, v])), ...trendRates(group), ...measureRates(group), ...fractionRates(group) }
+          const worst = Object.entries(rates).sort((x, y) => y[1] - x[1])[0]
+          if (worst) sizes.push(`  ${size} choices: worst ${worst[0]} ${(100 * worst[1]).toFixed(0)}% (bound ${(100 * cueBound(size)).toFixed(0)}%)`)
           for (const [rule, v] of Object.entries(rates)) {
             if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
           }
