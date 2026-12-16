@@ -1,11 +1,10 @@
 import type { Rng } from '../../rng'
 import type { GeometryVisual, Item } from '../../types'
 import { decText } from '../../decimals'
-import { formatNumber } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, decimalNums, exact, geoAnswer, geoMade, len, numIn, pickRoundPlaces, roundAsk, roundedKeys, shapeVisual, sideLabel, slip, solidVisual, toDec } from './geoCommon'
-import type { GeoOperands, Unit } from './geoCommon'
+import { FEET, INCHES, NAMES, cap, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, lenIn as measure, numIn, pickRoundPlaces, roundAsk, roundedKeys, shapeVisual, sideLabel, slip, solidVisual, tplFor, toDec } from './geoCommon'
+import type { GeoOperands, Span, Unit } from './geoCommon'
 import { sqrtRounded } from './round'
 import { TRAPEZOID_LEFT, drawnToScale } from './scale'
 
@@ -20,27 +19,13 @@ import { TRAPEZOID_LEFT, drawnToScale } from './scale'
  */
 
 const SKILL = 'formula-sheet'
-const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
 const { mul, add, half } = exact
-const fmt = formatNumber
+const tpl = tplFor(SKILL)
 
-type Span = [number, number]
 type Shown = 'radius' | 'diameter'
 type Ask = 'volume' | 'surfaceArea'
 type Round = 'cylinder' | 'cone' | 'sphere'
 
-const tpl = (format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
-  ({ id: `${SKILL}.${format === 'word' ? 'story' : format}.${name}`, skillId: SKILL, format, make, solve })
-const made = (rng: Rng, n: Parameters<typeof geoMade>[1], base: Parameters<typeof geoMade>[2], op: GeoOperands) =>
-  geoMade(rng, n, base, op, { kind: 'decimal' })
-/** A length in its span, whole or (chance p) with one place, never past hi. */
-const measure = (rng: Rng, [lo, hi]: Span, p: number): number => {
-  for (;;) {
-    const x = len(rng, lo, hi, p)
-    if (x <= hi) return x
-  }
-}
-const cap = (s: string): string => s[0].toUpperCase() + s.slice(1)
 /** A measurement rounded to the tenth, as a label prints it (a slanted length the keys never depend on). */
 const tenth = (x: number): number => Number((Math.round(x * 10) / 10).toFixed(1))
 /** The number after a phrase, decimals allowed. */
@@ -284,14 +269,6 @@ const boxStory = tpl('word', 'box', (rng, { choices }) => {
 })
 
 // ---------- spot the mistake ----------
-
-/** Every line's numbers (after its "1. "), as a list per line. */
-const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => decimalNums(l.replace(/^\d+\. /, '')))
-function firstBad(item: Item, expected: number[][]): string {
-  const i = lineNums(item).findIndex((g, k) => g.join(',') !== expected[k].join(','))
-  if (i < 0) throw new Error(`${item.templateId}: no mistake`)
-  return `line${i + 1}`
-}
 
 /** Cones with a whole radius (3 or more, so r × 2 never equals r × r) and a height that is a multiple of 3. */
 const SPOT_CONES: { what: string; u: Unit; r: Span; h: Span }[] = [

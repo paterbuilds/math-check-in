@@ -96,13 +96,13 @@ describe('G7 skill row (design §7.2)', () => {
       formats: ['visual', 'word', 'spotMistake'], calculator: true, formulaSheet: true,
     })
     expect(SKILLS).toContain(row)
-  }, 60_000)
-  test('GEOMETRY_ENTRIES stays area-triangle and circle-area (formula-sheet is reached by moving up)', () => {
-    expect(GEOMETRY_ENTRIES).toEqual(['area-triangle', 'circle-area'])
-  }, 60_000)
+  })
+  test('formula-sheet is not an entry (it is reached by moving up)', () => {
+    expect(GEOMETRY_ENTRIES).not.toContain('formula-sheet')
+  })
   test('every format has a template, and every template is in one of the skill’s formats', () => {
     expect([...new Set(TEMPLATES.map(t => t.format))].sort()).toEqual(['spotMistake', 'visual', 'word'])
-  }, 60_000)
+  })
 })
 
 describe('G7 shapes (design §3, §7.2)', () => {
@@ -195,7 +195,7 @@ describe('G7 answer keys (≥ 500 seeds × n = 2–4)', () => {
     const cone = { figure: 'cone', ask: 'volume', dims: { r: 2, h: 4, roundPlaces: 1 } }
     // 16π/3 = 16.755…; 16 × 3.14 ÷ 3 = 16.7466…
     expect(exactRoundedAt(cone, 2).map(decText)).toEqual(['16.76', '16.75'])
-  }, 60_000)
+  })
   test('the pad is the decimal pad on every typed item (it never says "this one is whole")', () => {
     for (const i of NOT_SPOT.filter(x => x.answer.kind !== 'choice')) expect(i.answer.kind, where(i)).toBe('decimal')
   }, 60_000)
@@ -256,7 +256,7 @@ describe('G7 tags (design §10, Rulings G12, G21)', () => {
     expect(geoKey(pyramid)).toBe(48)
     expect(tagOf(pyramid, 144)).toBe('formula')
     expect(tagOf(pyramid, 72)).toBe('formula')
-  }, 60_000)
+  })
   test('the area given for the volume is formula: the base (cone 9π = 28.3; pyramid 36; cylinder 9π); a sphere’s surface area', () => {
     expect(tagOf(cone, 28.3)).toBe('formula')
     expect(tagOf(pyramid, 36)).toBe('formula')
@@ -271,20 +271,20 @@ describe('G7 tags (design §10, Rulings G12, G21)', () => {
     expect(tagOf(sphere, 2714.3)).toBe('formula')
     // r³ as r × 3: (4/3)π × 18 = 75.4 (concept).
     expect(tagOf(sphere, 75.4)).toBe('concept')
-  }, 60_000)
+  })
   test('the slanted height used for the height is formula, pictured or not (cone 15π = 47.1; pyramid 60)', () => {
     expect(tagOf(cone, 47.1)).toBe('formula')
     expect(tagOf(cone, 47.1, true)).toBe('formula')
     expect(tagOf(pyramid, 60)).toBe('formula')
     expect(tagOf(pyramid, 60, true)).toBe('formula')
-  }, 60_000)
+  })
   test('radiusDiameterSwap covers the solids (formula), the shown measure’s swap first', () => {
     expect(radiusDiameterSwap(cone)).toEqual([{ value: 9.4, error: 'formula' }, { value: 150.8, error: 'formula' }])
     expect(radiusDiameterSwap({ figure: 'cone', ask: 'volume', dims: { d: 6, h: 4, roundPlaces: 1 } })).toEqual([{ value: 150.8, error: 'formula' }, { value: 9.4, error: 'formula' }])
     const cyl = { figure: 'cylinder', ask: 'volume', dims: { r: 3, h: 5, roundPlaces: 1 } }
     expect(radiusDiameterSwap(cyl)).toEqual([{ value: 35.3, error: 'formula' }, { value: 565.5, error: 'formula' }])
     for (const w of radiusDiameterSwap(cyl)) expect(tagOf(cyl, w.value)).toBe('formula')
-  }, 60_000)
+  })
   test('surface area given for the volume and the reverse are formula (cylinder r = 3, h = 5: 48π = 150.8 and 45π = 141.4)', () => {
     const v = { figure: 'cylinder', ask: 'volume', dims: { r: 3, h: 5, roundPlaces: 1 } }
     const sa = { figure: 'cylinder', ask: 'surfaceArea', dims: { r: 3, h: 5, roundPlaces: 1 } }
@@ -297,11 +297,11 @@ describe('G7 tags (design §10, Rulings G12, G21)', () => {
     const box = { figure: 'box', ask: 'surfaceArea', dims: { l: 4, w: 3, h: 2 } }
     expect(geoKey(box)).toBe(52)
     expect(tagOf(box, 24)).toBe('formula')
-  }, 60_000)
+  })
   test('sides added where the formula multiplies are formula (Ruling G12): box l + w + h, trapezoid a + b + h', () => {
     expect(tagOf({ figure: 'box', ask: 'surfaceArea', dims: { l: 4, w: 3, h: 2 } }, 9)).toBe('formula')
     expect(tagOf({ figure: 'trapezoid', ask: 'area', dims: { a: 6, b: 10, h: 3 } }, 19)).toBe('formula')
-  }, 60_000)
+  })
   test('trapezoid: the ½ dropped and the slant for the height are formula; the slant read for a base is misread only on a picture', () => {
     const trap = { figure: 'trapezoid', ask: 'area', dims: { a: 6, b: 10, h: 4, slant: 5 } }
     expect(geoKey(trap)).toBe(32)
@@ -309,7 +309,7 @@ describe('G7 tags (design §10, Rulings G12, G21)', () => {
     expect(tagOf(trap, 40)).toBe('formula')
     expect(tagOf(trap, 30, true)).toBe('misread')
     expect(tagOf(trap, 30, false)).toBe('formula')
-  }, 60_000)
+  })
   test('misread only on pictured items; no item without a picture carries it, typed or as a choice', () => {
     let typed = 0
     for (const i of NOT_SPOT) {
@@ -438,17 +438,17 @@ describe('drawnToScale: cone and pyramid slants, trapezoid legs (Ruling G11 foll
     expect(drawnToScale(cone({ diameter: '10 in', height: '12 in', slant: '13 in' }))).toBe(true)
     expect(drawnToScale(cone({ radius: '5 in', height: '12 in', slant: '20 in' }))).toBe(false)
     expect(drawnToScale(cone({ radius: '5 in', height: '12 in', slant: '13 ft' }))).toBe(false)
-  }, 60_000)
+  })
   test('a pyramid’s slant is to scale within 15% of √(h² + (side ÷ 2)²)', () => {
     expect(drawnToScale(pyr({ length: '8 ft', width: '8 ft', height: '8 ft', slant: '8.9 ft' }))).toBe(true)
     expect(drawnToScale(pyr({ length: '8 ft', width: '8 ft', height: '8 ft', slant: '12 ft' }))).toBe(false)
-  }, 60_000)
+  })
   test('a trapezoid’s legs are to scale within 15% of the legs drawn (0.4 and 0.6 of bottom − top across)', () => {
     // bottom 10, top 6, height 4: right leg √(2.4² + 4²) = 4.66, left leg √(1.6² + 4²) = 4.31.
     expect(drawnToScale(trap({ top: '6 ft', bottom: '10 ft', height: '4 ft', slant: '4.7 ft' }))).toBe(true)
     expect(drawnToScale(trap({ top: '6 ft', bottom: '10 ft', height: '4 ft', side: '4.3 ft' }))).toBe(true)
     expect(drawnToScale(trap({ top: '6 ft', bottom: '10 ft', height: '4 ft', slant: '6 ft' }))).toBe(false)
-  }, 60_000)
+  })
 })
 
 describe('G7 spot-the-mistake', () => {

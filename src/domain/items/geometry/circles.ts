@@ -1,11 +1,10 @@
 import type { Rng } from '../../rng'
 import type { Dec, GeometryVisual, Item } from '../../types'
 import { decMul, decText } from '../../decimals'
-import { formatNumber } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { CENTIMETERS, FEET, INCHES, METERS, decimalNums, exact, geoAnswer, geoMade, len, pickRoundPlaces, roundAsk, sideLabel, slip } from './geoCommon'
-import type { GeoOperands, Unit } from './geoCommon'
+import { CENTIMETERS, FEET, INCHES, METERS, NAMES, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, geoTpl as tpl, lenIn, pickRoundPlaces, roundAsk, sideLabel, slip } from './geoCommon'
+import type { GeoOperands, Span, Unit } from './geoCommon'
 import { piKeys } from './round'
 
 /**
@@ -19,24 +18,12 @@ import { piKeys } from './round'
  * (formula), r × 2 for r² and (π × r)² (concept); each is worked out exactly and rounded as the item asks.
  */
 
-const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
-type Span = [number, number]
 type Shown = 'radius' | 'diameter'
 
-const tpl = (skillId: string, format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
-  ({ id: `${skillId}.${format === 'word' ? 'story' : format}.${name}`, skillId, format, make, solve })
-
 /** A measure in its span, whole or (one time in three) with one place. */
-const measure = (rng: Rng, [lo, hi]: Span): number => {
-  for (;;) {
-    const x = len(rng, lo, hi, 1 / 3)
-    if (x <= hi) return x
-  }
-}
+const measure = (rng: Rng, span: Span): number => lenIn(rng, span, 1 / 3)
 const circleOp = (ask: 'circumference' | 'area', shown: Shown, x: number, places: 0 | 1, part?: 2 | 4): GeoOperands =>
   ({ figure: 'circle', ask, dims: { [shown === 'radius' ? 'r' : 'd']: x, roundPlaces: places, ...(part ? { part } : {}) } })
-const made = (rng: Rng, n: Parameters<typeof geoMade>[1], base: Parameters<typeof geoMade>[2], op: GeoOperands) =>
-  geoMade(rng, n, base, op, { kind: 'decimal' })
 
 /**
  * The answer worked out again from what the student sees (the prompt's or the picture's measure, the words radius or
@@ -153,9 +140,6 @@ const SPOTS: { what: string; u: Unit; d: Span }[] = [
   { what: 'a round table', u: FEET, d: [6, 8] },
   { what: 'the circle of lawn a sprinkler waters', u: FEET, d: [16, 40] },
 ]
-const fmt = formatNumber
-/** Every line's numbers (after its "1. "), as a list per line. */
-const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => decimalNums(l.replace(/^\d+\. /, '')))
 
 /**
  * A circle's area from its diameter with π = 3.14 (as the formula sheet prints it), in three lines: the radius (bad: the
@@ -181,13 +165,9 @@ const spot: ItemTemplate = {
     return workedMade('circle-area', prompt, lines, bad)
   },
   solve: item => {
-    const got = lineNums(item)
     const d = decimalNums(item.prompt.replace(/using 3\.14/, ''))[0]
     const r = d / 2
-    const expected = [[d, 2, r], [r, r, r * r], [3.14, r * r, exact.mul(3.14, r * r)]]
-    const i = got.findIndex((g, k) => g.join(',') !== expected[k].join(','))
-    if (i < 0) throw new Error(`${item.templateId}: no mistake`)
-    return `line${i + 1}`
+    return firstBad(item, [[d, 2, r], [r, r, r * r], [3.14, r * r, exact.mul(3.14, r * r)]])
   },
 }
 

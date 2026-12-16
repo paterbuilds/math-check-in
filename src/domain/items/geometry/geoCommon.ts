@@ -1,13 +1,13 @@
 import type { Rng } from '../../rng'
 import type { Dec, GeometryVisual, Item, Shape2d, Shape2dLabel } from '../../types'
 import { decAdd, decEq, decMul, decNorm, decSub, decText } from '../../decimals'
-import { choiceIdFor, factSlip, noCarry, shiftedPartial } from '../distractors'
+import { choiceIdFor, factSlip, formatNumber, noCarry, shiftedPartial } from '../distractors'
 import type { Wrong } from '../distractors'
 import { speakPrompt } from '../exponentCommon'
 import { honestChoices } from '../exponents'
-import type { ChoiceCount } from '../generator'
+import type { ChoiceCount, ItemTemplate } from '../generator'
 import type { Made } from '../wholeOpsCommon'
-import { piRationalKeys, piRationalRounded } from './round'
+import { piRationalKeys, piRationalRounded, sqrtRounded, wholeSqrt } from './round'
 import { drawnToScale } from './scale'
 
 /**
@@ -38,6 +38,9 @@ import { drawnToScale } from './scale'
  *   slant?, roundPlaces} volume, sphere {r | d, roundPlaces} volume (π items, rounded: c × π ÷ den, see piMeasure); pyramid
  *   {s, h, slant?} volume (square base s), trapezoid {a, b, h, slant?} area (top a, bottom b, slant the right leg), box
  *   {l, w, h} surfaceArea (exact, no rounding; see sheetExactKey).
+ * Task G8 (the Pythagorean theorem; calculator on; whole lengths): rightTriangle {a, b} hypotenuse (a and b the legs), or
+ *   {a, c} leg (a the leg given, c the hypotenuse; the other leg asked); a whole triple is exact, any other answer is a
+ *   non-whole square root with roundPlaces 1 (see underRoot, roundedKeys and rightTriangleWrongs).
  */
 export type GeoOperands = NonNullable<Item['geoOperands']>
 type Dims = Record<string, number>
@@ -195,12 +198,56 @@ function circleParts(op: GeoOperands): { R: Dec; share: Dec; places: 0 | 1 | 2; 
   return p && { R: p.R, share: PART[op.dims.part ?? 1], places: p.places, c: p.c }
 }
 
+// ---------- right triangles (Task G8: the Pythagorean theorem) ----------
+
 /**
- * A rounded π item's keys (spec §8.4, Rulings G7, G24), figure-agnostic: `key` with the π key, `alsoAccept` with
- * π = 3.14 when the two roundings differ, worked out exactly on BigInt (round.ts piRationalKeys, which takes a cone's and
- * a sphere's ÷ 3). null for anything that is not a rounded item. Task G8 adds the non-whole square roots here.
+ * The number under a right triangle's root, whole lengths only: a² + b² for the hypotenuse {a, b}, c² − a² for a leg
+ * {a, c} (c the hypotenuse, longer than a). null for any other figure or dims.
+ */
+function underRoot(op: GeoOperands): number | null {
+  if (op.figure !== 'rightTriangle') return null
+  const { a, b, c } = op.dims
+  const whole = (...ns: number[]): boolean => ns.every(n => Number.isSafeInteger(n) && n > 0)
+  if (op.ask === 'hypotenuse') return whole(a, b) ? a * a + b * b : null
+  if (op.ask === 'leg') return whole(a, c) && c > a ? c * c - a * a : null
+  return null
+}
+
+/**
+ * A right triangle's tagged wrongs (spec §10, Ruling G12, Ruling G27), most diagnostic first. A wrong with a root is worked
+ * exactly (round.ts, BigInt): whole when the number under it is a perfect square, else rounded half-up to the item's
+ * rounding place (the tenth on an exact item too, as a student would give it).
+ * - hypotenuse: a² + b² without the root, the legs added (formula); the squares subtracted, √(b² − a²), and the squares
+ *   done as × 2, √(2a + 2b) (concept); on a picture only, the longer leg's label given for the long side (misread).
+ * - leg: c² − a² without the root, c − a (formula); the squares added, √(c² + a²), and done as × 2, √(2c − 2a) (concept);
+ *   on a picture only, the hypotenuse's or the given leg's label given for the asked leg (misread).
+ */
+function rightTriangleWrongs(op: GeoOperands, pictured: boolean): (Wrong | null)[] {
+  const n = underRoot(op)
+  if (n === null) return []
+  const { a, b, c } = op.dims
+  const places = roundPlacesOf(op.dims) ?? 1
+  const root = (m: number): number | null => (m <= 0 ? null : wholeSqrt(m) ?? fromDec(sqrtRounded(m, places)))
+  const seen = (v: number): Wrong | null => (pictured ? wrongX(v, 'misread') : null)
+  if (op.ask === 'hypotenuse') {
+    const lo = Math.min(a, b), hi = Math.max(a, b)
+    return [wrongX(n, 'formula'), wrongX(a + b, 'formula'), wrongX(root(hi * hi - lo * lo), 'concept'), wrongX(root(2 * (a + b)), 'concept'), seen(hi)]
+  }
+  return [wrongX(n, 'formula'), wrongX(c - a, 'formula'), wrongX(root(c * c + a * a), 'concept'), wrongX(root(2 * (c - a)), 'concept'), seen(c), seen(a)]
+}
+
+/**
+ * A rounded item's keys (spec §8.4), figure-agnostic: for a π item (Rulings G7, G24) `key` with the π key, `alsoAccept`
+ * with π = 3.14 when the two roundings differ, worked out exactly on BigInt (round.ts piRationalKeys, which takes a cone's
+ * and a sphere's ÷ 3); for a right triangle (Task G8) the non-whole square root rounded half-up (sqrtRounded), with no
+ * alsoAccept. null for anything that is not a rounded item.
  */
 export function roundedKeys(op: GeoOperands): { key: Dec; alsoAccept?: Dec } | null {
+  const n = underRoot(op)
+  if (n !== null) {
+    const places = roundPlacesOf(op.dims)
+    return places === null ? null : { key: sqrtRounded(n, places) }
+  }
   const p = piParts(op)
   return p && piRationalKeys(p.c, p.den, p.places)
 }
@@ -297,9 +344,12 @@ function solidMultiples(op: GeoOperands, R: Dec): PiWrong[] {
 /**
  * A rounded item's exact value rounded half-up at `places` (any number of places), with the π key and with π = 3.14,
  * worked out exactly: the values an entry with that many places would be had the student not rounded as asked (Ruling
- * G23). Circles and the round solids alike; empty for an item this file cannot work out exactly.
+ * G23). Circles, the round solids and right triangles (√, Task G8) alike; empty for an item this file cannot work out
+ * exactly.
  */
 export function exactRoundedAt(op: GeoOperands, places: number): Dec[] {
+  const n = underRoot(op)
+  if (n !== null) return [sqrtRounded(n, places)]
   const p = piParts(op)
   if (!p) return []
   const r = piRationalRounded(p.c, 1, p.den, places)
@@ -407,6 +457,11 @@ function sheetExactWrongs(op: GeoOperands, pictured: boolean): (Wrong | null)[] 
 /** The answer to a geometry item's question, or null for a figure and question this file does not know. */
 export function geoKey(op: GeoOperands): number | null {
   const d = op.dims
+  if (op.figure === 'rightTriangle') {
+    const n = underRoot(op), k = roundedKeys(op)
+    // A rounded item's key is the root rounded; an exact one's is the whole root (null when it is not whole).
+    return n === null ? null : k ? fromDec(k.key) : wholeSqrt(n)
+  }
   if (isPiFigure(op.figure)) {
     const k = roundedKeys(op)
     return k && fromDec(k.key)
@@ -500,7 +555,9 @@ export function geoWrongs(op: GeoOperands, pictured: boolean): Wrong[] {
   const key = geoKey(op)
   if (key === null) return []
   const list: (Wrong | null)[] = []
-  if (isSheetExact(op)) {
+  if (f === 'rightTriangle') {
+    list.push(...rightTriangleWrongs(op, pictured))
+  } else if (isSheetExact(op)) {
     list.push(...sheetExactWrongs(op, pictured))
   } else if (COMPOSITE.has(f)) {
     list.push(...compositeWrongs(op, pictured))
@@ -613,12 +670,40 @@ export function geoAnswer(item: Item, v: number): string {
   return c.id
 }
 
+// ---------- template helpers (shared by the template files) ----------
+
+/** The people named in worked-line (spot the mistake) and story prompts. */
+export const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
+/** [lowest, highest] of a realistic length. */
+export type Span = [number, number]
+/** A number as a choice label or worked line prints it ("1,250", "12.5"). */
+export const fmt = formatNumber
+
+/** A geometry template: its id is skill.format.name, a word item's format named "story". */
+export const geoTpl = (skillId: string, format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
+  ({ id: `${skillId}.${format === 'word' ? 'story' : format}.${name}`, skillId, format, make, solve })
+/** geoTpl for one skill's file. */
+export const tplFor = (skillId: string) => (format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
+  geoTpl(skillId, format, name, make, solve)
+/** geoMade on the decimal pad (calculator-on templates, whose lengths or key can have places). */
+export const decimalMade = (rng: Rng, n: ChoiceCount, base: Base, op: GeoOperands, minChoices = 2): Made =>
+  geoMade(rng, n, base, op, { kind: 'decimal', minChoices })
+/** The first letter in capitals: "a paint can" -> "A paint can". */
+export const cap = (s: string): string => s[0].toUpperCase() + s.slice(1)
+
 // ---------- prompt and worked-line helpers (shared by the templates) ----------
 
 /** A whole length from lo to hi, or (with chance p) that length plus a tenth, mostly a half: 12, 12.5, 12.4 (calculator on). */
 export function len(rng: Rng, lo: number, hi: number, p: number): number {
   const whole = rng.int(lo, hi)
   return rng.next() < p ? Number(`${whole}.${rng.pick([5, 5, 5, 2, 4, 6, 8])}`) : whole
+}
+/** A length in its span, whole or (chance p) with one place (len), never past hi. */
+export function lenIn(rng: Rng, [lo, hi]: Span, p: number): number {
+  for (;;) {
+    const x = len(rng, lo, hi, p)
+    if (x <= hi) return x
+  }
 }
 /** Every number in a text, decimals and thousands commas allowed ("12.5 by 3.14" -> 12.5, 3.14), in order (calculator-on templates). */
 export const decimalNums = (text: string): number[] => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(s => Number(s.replace(/,/g, '')))
@@ -628,6 +713,15 @@ export const wholeNums = (text: string): number[] => (text.match(/\d[\d,]*/g) ??
 export const slip = (rng: Rng, cands: (number | null)[], not: number): number => rng.pick(cands.filter((v): v is number => v !== null && v > 0 && v !== not))
 /** A calculator-off worked line's slip: one of the candidates that is a whole number above 0 and not `not`. */
 export const wholeSlip = (rng: Rng, cands: number[], not: number): number => rng.pick(cands.filter(v => v > 0 && v !== not && Number.isInteger(v)))
+
+/** A spot-the-mistake item's worked lines' numbers (after each "1. "), decimals allowed, as a list per line. */
+export const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => decimalNums(l.replace(/^\d+\. /, '')))
+/** The first worked line whose numbers are not `expected`'s (every line's numbers, worked out from the prompt): "line2". */
+export function firstBad(item: Item, expected: number[][]): string {
+  const i = lineNums(item).findIndex((g, k) => g.join(',') !== expected[k].join(','))
+  if (i < 0) throw new Error(`${item.templateId}: no mistake`)
+  return `line${i + 1}`
+}
 
 /** The rounding place, as the prompt asks it (Tasks G6, G7: every π item ends with it). */
 export const roundAsk = (places: 0 | 1): string => (places === 1 ? 'Round to the nearest tenth.' : 'Round to the nearest whole number.')

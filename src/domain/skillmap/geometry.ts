@@ -17,10 +17,11 @@ export const GEOMETRY_SKILLS: Skill[] = [
   geo('circle-area', 'Area of a circle', ['circumference', 'exp-evaluate'], VWS, true),
   geo('volume-box', 'Volume of a box', ['area-rect'], VSW, true),
   geo('formula-sheet', 'Use the formula sheet', ['volume-box', 'circle-area'], VWS, true),
+  geo('pythagorean', 'Pythagorean theorem', ['area-rect', 'sqrt'], VSW, true),
 ]
 
 /**
  * The strand's entry skills, read by strands.ts (spec §13.1 item 12). Task G4: the polygon chain enters at area-triangle;
- * Task G6: the circles at circle-area (design §7.2).
+ * Task G6: the circles at circle-area; Task G8: pythagorean, the third cluster (design §7.2).
  */
-export const GEOMETRY_ENTRIES: string[] = ['area-triangle', 'circle-area']
+export const GEOMETRY_ENTRIES: string[] = ['area-triangle', 'circle-area', 'pythagorean']

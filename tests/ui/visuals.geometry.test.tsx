@@ -226,6 +226,15 @@ describe('geometry pictures (Stage 5 G1, design §8.6)', () => {
     unmount()
   })
 
+  it('rightTriangle: a leg left "?" is drawn from the long side (Task G8): legA 8, hyp 17 draws legB / legA = 15 / 8', () => {
+    for (const labels of [{ legA: '8 ft', legB: '?', hyp: '17 ft' }, { legA: '?', legB: '15 ft', hyp: '17 ft' }]) {
+      const { svg, unmount } = draw({ kind: 'shape2d', shape: 'rightTriangle', labels })
+      const a = segOf(svg.querySelector('[data-side="legA"]')!), b = segOf(svg.querySelector('[data-side="legB"]')!)
+      expect(Math.hypot(b.x2 - b.x1, b.y2 - b.y1) / Math.hypot(a.x2 - a.x1, a.y2 - a.y1)).toBeCloseTo(15 / 8, 2)
+      unmount()
+    }
+  })
+
   it('a rectangle follows its labelled numbers, roughly, and a "?" falls back to a readable shape', () => {
     const size = (labels: Partial<Record<Shape2dLabel, string>>) => {
       const { svg, unmount } = draw({ kind: 'shape2d', shape: 'rectangle', labels })

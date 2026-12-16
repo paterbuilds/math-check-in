@@ -50,9 +50,13 @@ export function classifyGeometry(item: Item, given: string): ErrorType | null {
   }
   // An exact answer on the decimal pad (Task G5, calculator on): the same wrongs, compared exactly.
   if (a.kind === 'decimal' && item.geoOperands && item.geoOperands.dims.roundPlaces === undefined) {
-    const d = parseDecimal(given)
+    let d = parseDecimal(given)
     if (d === null || decEq(d, { units: a.units, places: a.places })) return null
-    return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, d) })?.error ?? null
+    // Ruling G27: an exact right-triangle item's root wrongs are given to the tenth, so a root typed with more places is
+    // read at the tenth (√119 typed 10.91 is the 10.9 of the squares subtracted).
+    if (item.geoOperands.figure === 'rightTriangle' && decNorm(d).places > 1) d = roundHalfUp(d, 1)
+    const got = d
+    return geoWrongs(item.geoOperands, item.visual !== undefined).find(w => { const v = parseDecimal(String(w.value)); return v !== null && decEq(v, got) })?.error ?? null
   }
   return null
 }

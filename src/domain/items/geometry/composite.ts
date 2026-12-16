@@ -1,10 +1,8 @@
-import type { Rng } from '../../rng'
 import type { GeometryVisual, Item } from '../../types'
-import { formatNumber } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, METERS, decimalNums, exact, geoAnswer, geoMade, len, shapeVisual, sideLabel, slip } from './geoCommon'
-import type { GeoOperands } from './geoCommon'
+import { FEET, METERS, NAMES, decimalMade as made, decimalNums, exact, firstBad, fmt, geoAnswer, len, shapeVisual, sideLabel, slip, tplFor } from './geoCommon'
+import type { Span } from './geoCommon'
 import { LSHAPE_ASPECT, RANGE, drawnToScale } from './scale'
 
 /**
@@ -18,13 +16,8 @@ import { LSHAPE_ASPECT, RANGE, drawnToScale } from './scale'
  */
 
 const SKILL = 'area-composite'
-const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
 const { mul, add, sub, half } = exact
-
-type Span = [number, number]
-
-const tpl = (format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
-  ({ id: `${SKILL}.${format === 'word' ? 'story' : format}.${name}`, skillId: SKILL, format, make, solve })
+const tpl = tplFor(SKILL)
 
 /** A picture label's number ("12.5 ft" -> 12.5), or null when the side is not labelled. */
 function labelOf(item: Item, key: string): number | null {
@@ -34,8 +27,6 @@ function labelOf(item: Item, key: string): number | null {
   return s === undefined ? null : parseFloat(s)
 }
 const inRange = (x: number, [lo, hi]: readonly [number, number]): boolean => x >= lo && x <= hi
-const made = (rng: Rng, n: Parameters<typeof geoMade>[1], base: Parameters<typeof geoMade>[2], op: GeoOperands, minChoices = 2) =>
-  geoMade(rng, n, base, op, { kind: 'decimal', minChoices })
 
 // ---------- visual ----------
 
@@ -212,10 +203,6 @@ const storyRooms = tpl('word', 'rooms', (rng, { choices }) => {
 
 // ---------- spot the mistake ----------
 
-/** Every line's numbers (after its "1. "), as a list per line. */
-const lineNums = (item: Item): number[][] => (item.visual as { lines: string[] }).lines.map(l => decimalNums(l.replace(/^\d+\. /, '')))
-const fmt = formatNumber
-
 /**
  * A composite area in three lines. A yard less a patio: the yard (bad: a keying slip, ten off), the patio (bad: its sides
  * added), the lawn (bad: the patio added). A wall with a roof triangle: the wall (bad: its sides added), the roof (bad: the
@@ -256,7 +243,6 @@ const spot: ItemTemplate = {
     }
   },
   solve: item => {
-    const got = lineNums(item)
     let expected: number[][]
     if (/patio/.test(item.prompt)) {
       const [l, w, a, b] = decimalNums(item.prompt)
@@ -266,9 +252,7 @@ const spot: ItemTemplate = {
       const W = mul(w, h), R = half(mul(w, r))
       expected = [[w, h, W], [w, r, 2, R], [W, R, add(W, R)]]
     }
-    const i = got.findIndex((g, k) => g.join(',') !== expected[k].join(','))
-    if (i < 0) throw new Error(`${item.templateId}: no mistake`)
-    return `line${i + 1}`
+    return firstBad(item, expected)
   },
 }
 

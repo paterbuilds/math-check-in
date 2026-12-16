@@ -1,7 +1,7 @@
 import type { Rng } from '../../rng'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, METERS, YARDS, decimalNums, exact, geoAnswer, geoMade, len, sideLabel, solidVisual } from './geoCommon'
-import type { GeoOperands, Unit } from './geoCommon'
+import { FEET, INCHES, METERS, YARDS, decimalNums, exact, geoAnswer, geoMade, len, sideLabel, solidVisual, tplFor } from './geoCommon'
+import type { GeoOperands, Span, Unit } from './geoCommon'
 
 /**
  * Task G5: volume-box (Stage 5 §7.2). Calculator on: a given length may have one decimal place, and the key, l × w × h,
@@ -14,10 +14,7 @@ import type { GeoOperands, Unit } from './geoCommon'
 const SKILL = 'volume-box'
 const { mul } = exact
 
-const tpl = (format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
-  ({ id: `${SKILL}.${format === 'word' ? 'story' : format}.${name}`, skillId: SKILL, format, make, solve })
-
-type Span = [number, number]
+const tpl = tplFor(SKILL)
 
 /** A box: length, width (going back) and height, each from its span, with one place in at most one of them (chance p). */
 function boxSides(rng: Rng, l: Span, w: Span, h: Span, p: number): { l: number; w: number; h: number } {

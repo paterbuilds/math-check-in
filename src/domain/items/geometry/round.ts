@@ -94,12 +94,23 @@ function isqrt(n: bigint): bigint {
   return root
 }
 
-/** √n rounded half-up to 0 or 1 places (√52 → 7.2), exactly: no float. n is a whole number ≥ 0. */
-export function sqrtRounded(n: number, places: 0 | 1): Dec {
+/**
+ * √n rounded half-up to `places` places (√52 → 7.2; to 2 places 7.21), exactly: no float. n is a whole number ≥ 0; places
+ * a whole number ≥ 0 (Task G8: an item asks 0 or 1, and Ruling G23 rounds the exact value at an entry's own places).
+ */
+export function sqrtRounded(n: number, places: number): Dec {
   if (!Number.isSafeInteger(n) || n < 0) throw new RangeError(`sqrtRounded: n must be a whole number ≥ 0, got ${n}`)
+  if (!Number.isInteger(places) || places < 0) throw new RangeError(`sqrtRounded: places must be a whole number ≥ 0, got ${places}`)
   const scaled = BigInt(n) * pow10(2 * places)
   const k = isqrt(scaled)
   // √scaled ≥ k + ½ exactly when 4·scaled ≥ (2k + 1)² (never equal: the left side is even, the right odd).
   const q = 4n * scaled >= (2n * k + 1n) ** 2n ? k + 1n : k
   return decNorm({ units: Number(q), places })
+}
+
+/** √n when n is a perfect square (a whole Pythagorean triple: √169 = 13), else null; exactly, on BigInt. n a whole number ≥ 0. */
+export function wholeSqrt(n: number): number | null {
+  if (!Number.isSafeInteger(n) || n < 0) throw new RangeError(`wholeSqrt: n must be a whole number ≥ 0, got ${n}`)
+  const k = isqrt(BigInt(n))
+  return k * k === BigInt(n) ? Number(k) : null
 }

@@ -3,8 +3,8 @@ import type { Item } from '../../types'
 import { factSlip, noCarry } from '../distractors'
 import { workedMade } from '../exponentCommon'
 import type { ItemTemplate } from '../generator'
-import { FEET, INCHES, METERS, YARDS, geoAnswer, geoMade, numIn, shapeVisual, sideLabel, wholeNums, wholeSlip } from './geoCommon'
-import type { Unit } from './geoCommon'
+import { FEET, INCHES, METERS, NAMES, YARDS, geoAnswer, geoMade, geoTpl as tpl, numIn, shapeVisual, sideLabel, wholeNums, wholeSlip } from './geoCommon'
+import type { Span, Unit } from './geoCommon'
 import { PARALLELOGRAM_SHIFT, TRIANGLE_APEX } from './scale'
 
 /**
@@ -16,11 +16,7 @@ import { PARALLELOGRAM_SHIFT, TRIANGLE_APEX } from './scale'
  * captioned "Not drawn to scale". A visual item's prompt and read-aloud never give a number printed on the picture.
  */
 
-const NAMES = ['Dana', 'Luis', 'Kim', 'Marcus', 'Aisha', 'Tom', 'Rosa', 'Jamal']
 const LENGTHS = [FEET, INCHES, YARDS, METERS]
-
-const tpl = (skillId: string, format: ItemTemplate['format'], name: string, make: ItemTemplate['make'], solve: ItemTemplate['solve']): ItemTemplate =>
-  ({ id: `${skillId}.${format === 'word' ? 'story' : format}.${name}`, skillId, format, make, solve })
 
 /** The whole number printed on a picture label ("12 ft" -> 12). */
 const labelNum = (item: Item, key: string): number => {
@@ -28,8 +24,6 @@ const labelNum = (item: Item, key: string): number => {
   if (v?.kind !== 'shape2d') throw new Error(`${item.templateId}: no shape`)
   return parseInt((v.labels as Record<string, string>)[key], 10)
 }
-
-type Span = [number, number]
 
 /** A length l in lSpan and a shorter width w in wSpan, with l × w at most maxArea. */
 function rectSides(rng: Rng, lSpan: Span, wSpan: Span, maxArea = Infinity): { l: number; w: number } {

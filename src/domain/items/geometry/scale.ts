@@ -132,6 +132,25 @@ function lengthFits(label: string | undefined, from: (string | undefined)[], len
   return want > 0 && Math.abs(s.n - want) <= SIDE_TOLERANCE * want
 }
 
+/**
+ * A right triangle's legB / legA (the proportion the renderer draws), from its two legs, or (Task G8, a leg left "?" for
+ * the student) from the hypotenuse and the leg given, the other leg √(hyp² − leg²). null when the labels do not give it
+ * (unreadable, mixed units, or a hypotenuse no longer than the leg).
+ */
+export function rightTriangleAspect(l: Shape2dLabels): number | null {
+  const r = ratio(l.legB, l.legA)
+  if (r !== null) return r
+  const c = measure(l.hyp)
+  const other = (leg: string | undefined): number | null => {
+    const m = measure(leg)
+    return c && m && m.unit === c.unit && c.n > m.n ? Math.sqrt(c.n * c.n - m.n * m.n) / m.n : null
+  }
+  const fromA = other(l.legA)
+  if (fromA !== null) return fromA
+  const fromB = other(l.legB)
+  return fromB === null ? null : 1 / fromB
+}
+
 /** How far along (bottom − top) a trapezoid's top-left corner sits: its left leg runs this share across, the right leg the rest. */
 export const TRAPEZOID_LEFT = 0.4
 
@@ -162,7 +181,9 @@ export function drawnToScale(v: GeometryVisual): boolean {
           return inRange(ratio(l.base, l.height), RANGE.triangle) &&
             sideFits(l.side, l.base, l.height, TRIANGLE_APEX) && sideFits(l.slant, l.base, l.height, 1 - TRIANGLE_APEX)
         case 'rightTriangle':
-          return inRange(ratio(l.legB, l.legA), RANGE.rightTriangle)
+          // A labelled hypotenuse with both legs given must match them (Task G8); with a leg left "?" it gives that leg.
+          return inRange(rightTriangleAspect(l), RANGE.rightTriangle) &&
+            (ratio(l.legB, l.legA) === null || lengthFits(l.hyp, [l.legA, l.legB], ([a, b]) => Math.hypot(a, b)) || measure(l.hyp) === null)
         case 'parallelogram':
           return inRange(ratio(l.base, l.height), RANGE.parallelogram) && sideFits(l.slant, l.base, l.height, PARALLELOGRAM_SHIFT)
         case 'trapezoid':

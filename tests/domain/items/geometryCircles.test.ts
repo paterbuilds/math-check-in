@@ -83,8 +83,8 @@ describe('G6 skill rows (design §7.2)', () => {
     for (const s of GEOMETRY_SKILLS) expect(SKILLS).toContain(s)
     for (const s of GEOMETRY_SKILLS) for (const p of s.prereqs) expect([s.id, p, SKILLS.some(x => x.id === p)]).toEqual([s.id, p, true])
   })
-  test('GEOMETRY_ENTRIES is area-triangle and circle-area (design §7.2: the circles cluster)', () => {
-    expect(GEOMETRY_ENTRIES).toEqual(['area-triangle', 'circle-area'])
+  test('GEOMETRY_ENTRIES has area-triangle then circle-area (design §7.2: the circles cluster; Task G8 adds pythagorean)', () => {
+    expect(GEOMETRY_ENTRIES.slice(0, 2)).toEqual(['area-triangle', 'circle-area'])
   })
   test('every format of each skill has a template, and every template is in one of its skill’s formats', () => {
     for (const id of G6) {

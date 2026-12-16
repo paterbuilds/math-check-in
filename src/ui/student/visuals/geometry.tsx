@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import type { GeometryVisual, Shape2d, Shape2dLabel } from '../../../domain/types'
-import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRAPEZOID_LEFT, TRIANGLE_APEX, clamp, fit, heightOverDiameter, lShapeArms, ratio } from '../../../domain/items/geometry/scale'
+import { HOLE, HOUSE, L_SHAPE_H, MAX_W, PARALLELOGRAM_SHIFT, RANGE, TRAPEZOID_LEFT, TRIANGLE_APEX, clamp, fit, heightOverDiameter, lShapeArms, ratio, rightTriangleAspect } from '../../../domain/items/geometry/scale'
 import './geometry.css'
 
 /**
@@ -220,7 +220,7 @@ function shapeParts(shape: Shape2d, labels: Partial<Record<Shape2dLabel, string>
       return { height: B + bottomRoom, parts }
     }
     case 'rightTriangle': {
-      const { w, h } = fit(clamp(ratio(labels.legB, labels.legA) ?? 1.33, RANGE.rightTriangle))
+      const { w, h } = fit(clamp(rightTriangleAspect(labels) ?? 1.33, RANGE.rightTriangle))
       const l = L(w), B = T + h
       const parts = outline([[l, T], [l + w, B], [l, B]], ['hyp', 'legB', 'legA'], labels)
       parts.push(rightAngle([l, B], UP, RIGHT, 18))
