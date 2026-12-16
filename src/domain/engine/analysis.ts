@@ -7,6 +7,33 @@ import type { Format, Response, Skill, StudentSettings } from '../types'
 
 export const GRAPH = buildGraph(SKILLS)
 
+/**
+ * Ruling F10 (U5-1): an edge from a calculator-on skill to a prerequisite whose operation has a calculator key
+ * (Skill.calculatorKey, e.g. pythagorean → sqrt) is cut — the student can press the key, so the skill shows nothing about
+ * that prerequisite.
+ */
+const cutEdge = (skillId: string, prereqId: string): boolean => GRAPH.get(skillId).calculator && GRAPH.get(prereqId).calculatorKey !== undefined
+
+const assumableMemo = new Map<string, Set<string>>()
+
+/**
+ * The skills a mastered skill makes assumed: its ancestors reached through uncut edges (cutEdge). An ancestor reached
+ * through any uncut path is still assumed, even if another path to it is cut (mul-facts below pythagorean, through
+ * area-rect and perimeter as well as through sqrt). The graph is fixed, so memoised.
+ */
+function assumableAncestors(skillId: string): Set<string> {
+  let out = assumableMemo.get(skillId)
+  if (!out) {
+    const seen = new Set<string>()
+    const walk = (x: string) => {
+      for (const p of GRAPH.get(x).prereqs) if (!seen.has(p) && !cutEdge(x, p)) { seen.add(p); walk(p) }
+    }
+    walk(skillId)
+    assumableMemo.set(skillId, (out = seen))
+  }
+  return out
+}
+
 /** Ruling R13: formats that need the device to speak or listen. */
 export const SPEECH_FORMATS: readonly Format[] = ['spokenToTyped', 'writtenToSpoken']
 
@@ -81,7 +108,8 @@ function latchedStatus(prior: number, rs: Response[], now: number, boosted: bool
 
 /**
  * Computes every unit's evidence and status. Skills are processed dependents-first (reverse topological order) so that,
- * when a skill is reached, we already know whether anything above it is mastered (which makes it "assumed").
+ * when a skill is reached, we already know whether anything above it is mastered (which makes it "assumed", except
+ * across a cut calculator-key edge: assumableAncestors).
  */
 export function analyze(state: AnalysisInput): Analysis {
   const flagged = new Set(state.flaggedTemplates)
@@ -146,7 +174,7 @@ export function analyze(state: AnalysisInput): Analysis {
       if (level !== 'mastered') level = 'assumed'
     }
     skills.set(id, level)
-    if (level === 'mastered') for (const a of GRAPH.ancestors(id)) belowMastered.add(a)
+    if (level === 'mastered') for (const a of assumableAncestors(id)) belowMastered.add(a)
   }
   return { units, skills, skipped, diagTested, reopened, byUnit }
 }

@@ -24,12 +24,12 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
       expect(nextItem(r.state, 99)).toBeNull()
       counts.push(r.asked.length)
       const st = statuses(r.state)
-      // Every geometry skill is reached, unless every geometry skill it builds on ended not yet after slips, or is itself
+      // Every geometry skill is reached, unless a geometry skill it builds on ended not yet after slips, or is itself
       // blocked (Task G5: area-composite and volume-box sit above the entry, and the engine never tests a skill above a
-      // not-yet one). Ruling G25 (Task G7): the walk moves up from any mastered prerequisite (navigate.ts), so formula-sheet,
-      // above volume-box and circle-area, is reached from a mastered volume-box even when circle-area ended not yet.
+      // not-yet one). U5-2 (user decision, replacing Ruling G25): the walk does not enter a skill while any same-strand
+      // prerequisite ended not yet, so formula-sheet waits on circle-area as well as volume-box.
       const geoPrereqs = (id: string): string[] => SKILLS.find(s => s.id === id)!.prereqs.filter(p => geometry.includes(p))
-      const blocked = (id: string): boolean => geoPrereqs(id).length > 0 && geoPrereqs(id).every(p => st.get(skillUnit(p))?.status === 'notYet' || blocked(p))
+      const blocked = (id: string): boolean => geoPrereqs(id).some(p => st.get(skillUnit(p))?.status === 'notYet' || blocked(p))
       for (const id of geometry) {
         if (blocked(id)) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, 'untested'])
         else expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed|notYet)$/)])
@@ -53,5 +53,20 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
       const st = statuses(run(simStudent(new Set(units), 0, seed)).state)
       for (const id of geometry) expect([seed, id, st.get(skillUnit(id))?.status]).toEqual([seed, id, expect.stringMatching(/^(mastered|assumed)$/)])
     }
+  }, 120_000)
+  test('U5-2: formula-sheet is never asked while circle-area ended not yet, even with volume-box mastered', () => {
+    // A student who knows everything but circle-area, no slips; premise: no lucky guess on circle-area (it ends not yet).
+    const knows = new Set(allUnits().filter(u => u !== 'circle-area'))
+    let seen = 0
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = run(simStudent(knows, 0, seed))
+      const diag = statuses(r.diagnosticState)
+      if (diag.get('circle-area')?.status !== 'notYet') continue
+      seen++
+      expect([seed, diag.get('volume-box')?.status]).toEqual([seed, expect.stringMatching(/^(mastered|assumed)$/)])
+      expect([seed, r.state.responses.some(x => x.item.skillId === 'formula-sheet')]).toEqual([seed, false])
+      expect([seed, diag.get('formula-sheet')?.status]).toEqual([seed, 'untested'])
+    }
+    expect(seen).toBeGreaterThanOrEqual(3)
   }, 120_000)
 })

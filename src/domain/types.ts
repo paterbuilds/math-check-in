@@ -30,6 +30,12 @@ export interface Skill {
   teacherCheckOnly?: boolean
   /** Stage 5: items of this skill offer the GED formula sheet. */
   formulaSheet?: true
+  /**
+   * Ruling F10 (U5-1): the student calculator has a key that does this skill's whole operation (sqrt: √). A mastered
+   * calculator-on skill then shows nothing about this prerequisite, so it does not make it assumed (analysis.ts).
+   * Skill-map data only: it never reaches the profile or backups.
+   */
+  calculatorKey?: '√'
 }
 
 export interface Choice { id: string; label: string; error?: ErrorType }

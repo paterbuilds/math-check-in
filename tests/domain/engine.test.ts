@@ -564,7 +564,8 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     // Premise (Stage 5 Task F4): no slip and no lucky guess on exp-evaluate or sqrt (Stage 4 picked seeds 1, 3, 4 by hand:
     // seed 2 slipped); three student seeds from 1–50, then four for the second student.
     // Ruling F6: both students know no Stage 5 skill (as Ruling F4). A known pythagorean (prerequisite sqrt) would be
-    // mastered and make sqrt assumed across strands, which is not this test's premise.
+    // mastered and made sqrt assumed across strands, which is not this test's premise. (U5-1, Ruling F10: it no longer
+    // does — the √ key cuts that edge — but the students stay Stage 1–4 only.)
     const sqrtStudent = allButUpToStage4('sqrt')
     for (const r of runsWhere(3, x => noLuck(x, sqrtStudent, 'exp-evaluate', 'sqrt'), seed => run(simStudent(sqrtStudent, 0.05, seed)))) {
       const seed = r.seed
@@ -635,6 +636,40 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(skillStatuses(m.diagnosticState).get('median')).toBe('assumed')
     expect(m.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'median')).toBe(false)
     expect(spotChecks(m, 'median')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('U5-1 (Ruling F10): a mastered pythagorean (calculator on, √ key) leaves sqrt untested, not assumed', () => {
+    expect(skillOf('pythagorean').calculator).toBe(true)
+    expect(skillOf('pythagorean').prereqs).toContain('sqrt')
+    expect(skillOf('sqrt').calculatorKey).toBe('√')
+    const student = simStudent(new Set(ALL_UNITS), 0, 17)
+    let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'pythagorean', remaining: 6 }] })
+    for (let i = 0; state.queue.length > 0; i++) {
+      const step = nextStep(state, 700 + i)!
+      const at = state.now + 1000
+      state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+    }
+    const st = skillStatuses(state)
+    expect(st.get('pythagorean')).toBe('mastered')
+    // Through the uncut edge pythagorean → area-rect, area-rect and perimeter are still assumed.
+    expect(st.get('area-rect')).toBe('assumed')
+    expect(st.get('perimeter')).toBe('assumed')
+    // The cut edge: sqrt, and exp-evaluate and exp-meaning reached only through it, are not assumed.
+    expect(st.get('sqrt')).toBe('untested')
+    expect(st.get('exp-evaluate')).toBe('untested')
+    expect(st.get('exp-meaning')).toBe('untested')
+    // Reached through the cut path (sqrt → exp-evaluate → exp-meaning → mul-facts) and an uncut one (area-rect → perimeter
+    // → mul-facts; area-rect → mul-multidigit): still assumed.
+    expect(st.get('mul-facts')).toBe('assumed')
+    expect(st.get('mul-multidigit')).toBe('assumed')
+  })
+
+  test('U5-1: knows-everything (no slips) asks sqrt in the diagnostic and masters it; pythagorean is asked too', () => {
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    const asked = (id: string): boolean => r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === id)
+    expect([asked('sqrt'), diag.get('sqrt')]).toEqual([true, 'mastered'])
+    expect([asked('pythagorean'), diag.get('pythagorean')]).toEqual([true, 'mastered'])
   })
 
   // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).

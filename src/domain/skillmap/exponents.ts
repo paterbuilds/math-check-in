@@ -11,7 +11,8 @@ const ex = (id: string, name: string, prereqs: string[], formats: Format[]): Ski
 export const EXPONENT_SKILLS: Skill[] = [
   ex('exp-meaning', 'What a power means', ['mul-facts'], VSM),
   ex('exp-evaluate', 'Work out powers', ['exp-meaning', 'mul-multidigit'], SWM),
-  ex('sqrt', 'Square roots', ['exp-evaluate'], VSW),
+  // Ruling F10: the calculator's √ key does a square root, so a calculator-on skill (pythagorean) does not make sqrt assumed.
+  { ...ex('sqrt', 'Square roots', ['exp-evaluate'], VSW), calculatorKey: '√' },
   ex('exp-order-of-ops', 'Order of operations with powers', ['exp-evaluate', 'order-of-ops'], SWM),
   ex('sci-notation', 'Scientific notation', ['exp-evaluate', 'dec-multiply', 'neg-meaning'], SWM),
 ]
