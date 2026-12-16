@@ -95,3 +95,9 @@ Task U5a: review (Opus) — spec ✅, Approved; no deadlock (a skill held above 
 Task U5a: minor (deferred → I2): a reopened (R17) skill above a resolved not-yet prerequisite is never re-asked, and a diagTested unresolved skill whose prerequisite later turns not yet stays unresolved — comment the intent in navigate.ts; engine.geometry.test `blocked` recursion over-specifies U5-2; "knows-everything asks sqrt" test was never RED (sqrt was already asked; the recheck-built test drives U5-1); cutEdge keys on the intermediate skill's calculator flag — one doc line.
 Task U5a: complete (commits 78e04a7..e6d7710, review clean)
 Task U5b (U5-3): implementer dispatched (Opus)
+Task U5b: BASE 2a1c5d9. implementer DONE (bba5a6b): rectangle, fence, baseboard, trim pass minChoices 3 — at n = 3/4 all four went from 58–88% typed + rest 2-choice to 100% typed; n = 2 unchanged. Suite 3577 / 6; typecheck clean. Knows-everything unchanged (seed 17 278, mean 275.85, max 292, min 264, 1.19%). Battery "every template keeps some choice items" now measures these four at n = 2 (comment cites U5-3). Perimeter formats unchanged (visual, word, spotMistake). At n = 3/4 perimeter's only choice items are spot-the-mistake.
+Task U5b: review dispatched (Opus)
+Task U5b: review (Opus) — spec ✅, Approved; n = 2 items byte-identical (all rng draws precede the minChoices check); battery check kept for every other template, stricter for the four.
+Task U5b: minor (deferred → I2): geometry.test n = 2 share check duplicates the battery's; the G9 minor (fence share ≈ 12.5% vs 10% floor) still holds at n = 2 — resolved for n = 3/4 only. Intended: at n = 3/4 perimeter's only choice items are spot-the-mistake.
+Task U5b: complete (commits 2a1c5d9..bba5a6b, review clean)
+Task U5c (U5-4 screen fit): implementer dispatched (Opus)
