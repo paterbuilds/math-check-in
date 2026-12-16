@@ -4,15 +4,13 @@ import { SKILLS } from '../../src/domain/skillmap'
 import { nextItem, skillUnit, statuses } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
 import { allUnits, run, simStudent } from '../helpers/simStudent'
-import { BASE_BOUND, KNOWS_EVERYTHING_BOUND } from '../helpers/bounds/base'
-import { GEOMETRY_ALLOWANCE } from '../helpers/bounds/geometry'
+import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds'
 
 registerAllTemplates()
 
 /**
  * The Geometry part's knows-everything measurement (design §7.3, §13.1; Task F4): 5% slips, run seed 7, student seeds
- * 1–20. Each template task records seed 17, mean, max, min and the not-yet rate in the Geometry ledger and raises
- * GEOMETRY_ALLOWANCE to the measured max − BASE_BOUND + 20 when needed (never lower).
+ * 1–20, checked against the one KNOWS_EVERYTHING_BOUND (Ruling F7; its figures are in tests/helpers/bounds.ts).
  */
 describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', () => {
   test('every run finishes within KNOWS_EVERYTHING_BOUND; every geometry skill is reached; not yet ≤ 2% of tested units, none on < 2 misses', () => {
@@ -46,7 +44,6 @@ describe('knows-everything with the Geometry strand (5% slips, seeds 1–20)', (
       }
     }
     expect(Math.max(...counts)).toBeLessThanOrEqual(KNOWS_EVERYTHING_BOUND)
-    expect(GEOMETRY_ALLOWANCE).toBeGreaterThanOrEqual(Math.max(...counts) - BASE_BOUND + 20)
     expect(notYet / tested).toBeLessThanOrEqual(0.02)
   }, 120_000)
   test('with no slips (seeds 1–20), every geometry skill ends mastered or assumed', () => {

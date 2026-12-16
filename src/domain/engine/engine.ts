@@ -24,8 +24,10 @@ export interface Step { item: Item; context: Response['context'] }
  * strand's entry skill is always asked directly, so it is never assumed (Stage 3 §7.4, fixing R21): frac-meaning sits
  * below the entry frac-equivalent, money-count below the entry money-change, dec-meaning below dec-add-sub and pct-convert
  * (5% is not 0.5) below pct-of-number; neg-meaning below neg-add and exp-meaning (3⁴ is not 12) below exp-evaluate.
+ * Stage 5 (design §7): perimeter below area-rect (perimeter and area are often confused) and median below mean (the list
+ * left unsorted, an even count mishandled); median is a Data entry, so it is assumed only when mean is mastered first.
  */
-export const SPOT_CHECK_PRIORITY = ['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning'] as const
+export const SPOT_CHECK_PRIORITY = ['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning', 'perimeter', 'median'] as const
 export const SPOT_CHECK_QUESTIONS = 2
 
 const run = (state: EngineState): Analysis => {

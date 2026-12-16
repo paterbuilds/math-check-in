@@ -4,14 +4,14 @@ import { SKILLS } from '../../src/domain/skillmap'
 import { skillUnit, statuses } from '../../src/domain/engine/engine'
 import { registerAllTemplates } from '../../src/domain/items'
 import { allUnits, run, simStudent } from '../helpers/simStudent'
-import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds/base'
+import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds'
 
 registerAllTemplates()
 
 /**
  * The Data part's measurement (Data ledger, "Measurement baseline"): the knows-everything student, 5% slips, run seed 7,
- * student seeds 1–20. Figures go in the Data ledger after each template task; DATA_ALLOWANCE is raised to the measured
- * max − BASE_BOUND + 20 when needed (never lowered). Set DATA_FIGURES=1 to print them.
+ * student seeds 1–20, checked against the one KNOWS_EVERYTHING_BOUND (Ruling F7; its figures are in tests/helpers/bounds.ts).
+ * Set DATA_FIGURES=1 to print them.
  */
 describe('Data strand: knows-everything measurement', () => {
   test('5% slips, seeds 1–20: every run finishes within the bound; not yet ≤ 2% of tested units, none on fewer than 2 misses', () => {

@@ -12,7 +12,7 @@ import { analyze } from '../../src/domain/engine/analysis'
 import { openUnit, skillDone } from '../../src/domain/engine/navigate'
 import { allUnits, emptyState, run, SETTINGS, simStudent, T0 } from '../helpers/simStudent'
 import type { Run, Student } from '../helpers/simStudent'
-import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds/base'
+import { KNOWS_EVERYTHING_BOUND } from '../helpers/bounds'
 import fixture from '../fixtures/stage1-backup.json'
 
 registerAllTemplates()
@@ -87,7 +87,8 @@ describe('adaptive engine', () => {
   // Final review fix wave (× ÷ sign rule, tile question varies, isolation cue): seed 17 228 -> 228, mean 223.8 -> 223.15,
   // max 231, min 209.
   // Stage 5 Task F1 baseline (5% slips, seeds 1–20): seed 17 228, mean 223.15, max 231, min 209. Task F4: the bound is
-  // checked over all 20 seeds against KNOWS_EVERYTHING_BOUND (base 245 plus each Stage 5 part's own allowance).
+  // checked over all 20 seeds against KNOWS_EVERYTHING_BOUND. Task I1 (Ruling F7): one bound, the combined measured max
+  // + 20 (figures in tests/helpers/bounds.ts).
   test('knows-everything student, 5% slips, seeds 1–20: every run finishes in ≤ KNOWS_EVERYTHING_BOUND questions', () => {
     const counts: number[] = []
     for (let seed = 1; seed <= 20; seed++) {
@@ -493,7 +494,7 @@ describe('cross-strand gating and fraction spot-checks', () => {
     expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'frac-meaning')).toBe(false)
     expect(r.state.responses.filter(x => x.context === 'spotCheck' && x.item.skillId === 'frac-meaning')).toHaveLength(SPOT_CHECK_QUESTIONS)
     expect(r.state.responses.some(x => x.context === 'spotCheck' && x.item.skillId === 'frac-equivalent')).toBe(false)
-    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning'])
+    expect(SPOT_CHECK_PRIORITY).toEqual(['sub-across-zeros', 'place-value', 'add-multidigit', 'frac-meaning', 'money-count', 'dec-meaning', 'pct-convert', 'neg-meaning', 'exp-meaning', 'perimeter', 'median'])
   })
 })
 
@@ -605,6 +606,35 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     expect(skillStatuses(m.diagnosticState).get('money-count')).toBe('assumed')
     expect(m.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'money-count')).toBe(false)
     expect(spotChecks(m, 'money-count')).toBe(SPOT_CHECK_QUESTIONS)
+  })
+
+  test('Stage 5 (design §7): perimeter and median are spot-checked when assumed', () => {
+    // Fresh run: perimeter sits below the mastered entry area-triangle (through area-rect), is assumed (never asked in the
+    // diagnostic) and spot-checked.
+    const r = run(knowsEverything())
+    const diag = skillStatuses(r.diagnosticState)
+    expect(diag.get('area-triangle')).toBe('mastered')
+    expect(diag.get('perimeter')).toBe('assumed')
+    expect(r.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'perimeter')).toBe(false)
+    expect(spotChecks(r, 'perimeter')).toBe(SPOT_CHECK_QUESTIONS)
+    // median is a Data entry, so a fresh run asks it directly and masters it. With mean mastered first (on rechecks),
+    // median below it is assumed and gets its spot-checks.
+    expect(diag.get('median')).toBe('mastered')
+    const student = simStudent(new Set(ALL_UNITS), 0, 17)
+    let state = emptyState({ queue: [{ kind: 'recheck', skillId: 'mean', remaining: 6 }] })
+    for (let i = 0; state.queue.length > 0; i++) {
+      const step = nextStep(state, 700 + i)!
+      expect(step.context).toBe('recheck')
+      const at = state.now + 1000
+      state = recordResponse({ ...state, now: at }, student(step.item, step.context, at))
+    }
+    expect(skillStatuses(state).get('mean')).toBe('mastered')
+    expect(skillStatuses(state).get('median')).toBe('assumed')
+    const m = run(student, state)
+    expect(m.finished).toBe(true)
+    expect(skillStatuses(m.diagnosticState).get('median')).toBe('assumed')
+    expect(m.state.responses.some(x => x.context === 'diagnostic' && x.item.skillId === 'median')).toBe(false)
+    expect(spotChecks(m, 'median')).toBe(SPOT_CHECK_QUESTIONS)
   })
 
   // Explicit timeout: simulated multi-seed diagnostic runs, grown with the Stage 4 strands (near or over 5 s under full-suite load).
