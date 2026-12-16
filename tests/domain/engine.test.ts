@@ -562,14 +562,16 @@ describe('"not yet" needs two misses; spot-checks that fire (Stage 3 §7.4, §9)
     const asked = (r: Run, id: string): boolean => r.asked.some(a => a.context === 'diagnostic' && a.item.skillId === id)
     // Premise (Stage 5 Task F4): no slip and no lucky guess on exp-evaluate or sqrt (Stage 4 picked seeds 1, 3, 4 by hand:
     // seed 2 slipped); three student seeds from 1–50, then four for the second student.
-    const sqrtStudent = allBut('sqrt')
+    // Ruling F6: both students know no Stage 5 skill (as Ruling F4). A known pythagorean (prerequisite sqrt) would be
+    // mastered and make sqrt assumed across strands, which is not this test's premise.
+    const sqrtStudent = allButUpToStage4('sqrt')
     for (const r of runsWhere(3, x => noLuck(x, sqrtStudent, 'exp-evaluate', 'sqrt'), seed => run(simStudent(sqrtStudent, 0.05, seed)))) {
       const seed = r.seed
       const st = skillStatuses(r.diagnosticState)
       expect([seed, st.get('exp-evaluate'), st.get('sqrt')]).toEqual([seed, 'mastered', 'notYet'])
       for (const id of ['exp-order-of-ops', 'sci-notation']) expect([seed, id, asked(r, id)]).toEqual([seed, id, true])
     }
-    const expStudent = allBut('exp-evaluate')
+    const expStudent = allButUpToStage4('exp-evaluate')
     for (const r of runsWhere(4, x => noLuck(x, expStudent, 'exp-evaluate'), seed => run(simStudent(expStudent, 0.05, seed)))) {
       const seed = r.seed
       const st = skillStatuses(r.diagnosticState)
