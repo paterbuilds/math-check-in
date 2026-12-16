@@ -73,10 +73,10 @@ const percentAsNumber = (it: Item): Item => ({ ...it, choices: it.choices?.map(c
 /**
  * Task D5 (this file's own rules, for fraction choices: a probability's set in fraction form): a student who never works
  * the problem may pick by the denominators alone — the choices sharing a denominator with another choice, the odd
- * denominator out, or the smallest denominator (a whole number counts as a denominator of 1). The largest denominator is
- * not judged: it is the skill, by ask (as Ruling D9) — probability is the count over the total, and the total is the
- * largest count, so the odds (over the unfavourable count) and the fraction upside down (over the favourable count), the
- * two concept wrongs of spec §10, always have a smaller denominator before simplifying (measured 72–78% at 2 choices).
+ * denominator out, the largest or the smallest denominator, as shown (a whole number counts as a denominator of 1).
+ * Ruling D19: the largest denominator is judged like any other rule (it answers without reading the favourable count:
+ * the odds, upside down and odds against always show a smaller denominator than the key), so a fair fraction set holds the
+ * complement or a misread whose shown denominator is at least the key's (probability.ts scores these rules too).
  */
 function fractionRates(group: Item[]): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
@@ -93,6 +93,7 @@ function fractionRates(group: Item[]): CueRates {
     const shared = opts.filter(o => opts.filter(p => p.den === o.den).length > 1)
     add('shared denominator', shared)
     add('odd denominator out', shared.length ? opts.filter(o => !shared.includes(o)) : [])
+    add('largest denominator', opts.filter(o => o.den === Math.max(...dens as number[])))
     add('smallest denominator', opts.filter(o => o.den === Math.min(...dens as number[])))
   }
   const out: CueRates = {}
@@ -129,8 +130,18 @@ function trendRates(group: Item[]): CueRates {
  * (Ruling D12): pictureCueRates on one item gives that item's score for each rule it can read, so a rule counts only the
  * items it applies to, whatever mix of asks and choice kinds the group holds.
  */
-function pictureRates(group: Item[]): CueRates {
+/**
+ * Ruling D19: a probability item on a pie prints its slices as percents, and a choice of 0.25 or 1/4 is the printed 25%,
+ * so for the picture rules its choices are read in the picture's units (×100).
+ */
+function inPictureUnits(it: Item): Item {
+  if (it.dataOperands?.ask !== 'probability' || it.visual?.kind !== 'pieChart') return it
+  return { ...it, choices: it.choices?.map(c => ({ ...c, label: String(Number((readNumber(c.label)! * 100).toFixed(9))) })) }
+}
+
+function pictureRates(raw: Item[]): CueRates {
   const sum: Record<string, number> = {}, count: Record<string, number> = {}
+  const group = raw.map(inPictureUnits)
   for (const it of group) {
     const ask = it.dataOperands?.ask ?? ''
     for (const [rule, v] of Object.entries(pictureCueRates([it]))) {

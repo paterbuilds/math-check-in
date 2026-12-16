@@ -233,7 +233,7 @@ describe('tags (spec §10): odds and upside down are concept; a wrong count read
   })
   test('every tagged choice, typed on the fraction pad (simplified or not), classifies to its own tag', () => {
     let checked = 0
-    for (const t of templates) for (const n of [2, 3, 4] as const) for (let seed = 1; seed <= 300; seed++) {
+    for (const t of templates) for (const n of [2, 3, 4] as const) for (let seed = 1; seed <= 500; seed++) {
       const item = build(t, seed, n)
       if (!item.choices) continue
       const [f, tot] = item.dataOperands!.values

@@ -9,7 +9,7 @@ import type { FracWrong } from '../fractionCommon'
 import type { ChoiceCount, ItemTemplate } from '../generator'
 import type { Made } from '../wholeOpsCommon'
 import { cellValue, fairDataPick, fartherCells, gridOf, wrongCell } from './dataCommon'
-import type { DataBase, DataGrid } from './dataCommon'
+import type { DataBase, DataGrid, ExtraRules } from './dataCommon'
 import { percentSlices } from './pieCharts'
 
 /**
@@ -91,11 +91,50 @@ export function probChoice(f: Frac, form: ProbForm): { label: string; value: num
 
 const NO_PICTURE: DataGrid = { rows: [], cols: [], cells: [], printed: [] }
 
+/** A fraction label's denominator as shown ("3/10" 10; a whole number "5" 1). */
+const shownDen = (label: string): number => { const m = /\/(\d+)$/.exec(label); return m ? Number(m[1]) : 1 }
+
+/**
+ * Ruling D19: a fraction set is judged by its denominators as shown — the largest (the count over the total has it unless
+ * the complement or a misread ties or beats it: odds, upside down and odds against always show a smaller one), the
+ * smallest, the ones another choice shares and the odd one out — as the battery's fractionRates judges them.
+ */
+function denominatorRules(denOf: Map<number, number>): ExtraRules {
+  return opts => {
+    const dens = opts.map(v => denOf.get(v)!)
+    const shared = opts.filter((_, i) => dens.filter(d => d === dens[i]).length > 1)
+    return [
+      ['largest denominator', opts.filter((_, i) => dens[i] === Math.max(...dens))],
+      ['smallest denominator', opts.filter((_, i) => dens[i] === Math.min(...dens))],
+      ['shared denominator', shared],
+      ['odd denominator out', shared.length ? opts.filter(v => !shared.includes(v)) : []],
+    ]
+  }
+}
+
+/**
+ * Ruling D19: on a pie the printed percents are the probabilities ×100, so a choice of 0.25 or 1/4 "is" the printed 25%:
+ * the printed-value rules read the slices in probability units, and the slice rules (largest, smallest, first, last slice)
+ * pick the choice equal to that slice's share, as the battery reads a pie item's choices ×100.
+ */
+function pieGrid(v: Extract<VisualSpec, { kind: 'pieChart' }>): { grid: DataGrid; rules: ExtraRules } {
+  const shares = v.slices.map(s => s.percent / 100)
+  const pick = (target: number[]) => (opts: number[]): number[] => opts.filter(o => target.includes(o))
+  const rules: ExtraRules = opts => [
+    ['largest slice', pick(shares.filter(x => x === Math.max(...shares)))(opts)],
+    ['smallest slice', pick(shares.filter(x => x === Math.min(...shares)))(opts)],
+    ['first slice', pick([shares[0]])(opts)],
+    ['last slice', pick([shares[shares.length - 1]])(opts)],
+  ]
+  return { grid: { ...gridOf(v)!, printed: shares }, rules }
+}
+
 /**
  * A probability item: typed `typedShare` of the time (the fraction pad; "in simplest form" on about a third of those whose
  * plain count fraction is not already simplest), otherwise a choice set in one form drawn from `forms` (in random order,
  * the first that shows the key and has a fair set) by fairDataPick, so that no generic guessing rule, decimal-point rule
- * or printed-value rule finds the key more than chance + 6 points; typed when no form has a fair set. Placement slips are
+ * or printed-value rule (on a pie, in the picture's units: Ruling D19), nor a denominator rule on a fraction set (Ruling D19),
+ * finds the key more than chance + 6 points; typed when no form has a fair set. Placement slips are
  * decimal-point slips, so a fraction set leaves them out.
  */
 function probItem(rng: Rng, base: DataBase, n: ChoiceCount, forms: ProbForm[], typedShare: number): Made {
@@ -108,7 +147,10 @@ function probItem(rng: Rng, base: DataBase, n: ChoiceCount, forms: ProbForm[], t
       if (!k) continue
       const pool = wrongs.filter(w => form !== 'fraction' || w.error !== 'placeValue')
         .flatMap(w => { const c = probChoice(w.value, form); return c ? [{ w, c }] : [] })
-      const picked = fairDataPick(rng, k.value, pool.map(x => ({ value: x.c.value, error: x.w.error })), n, gridOf(base.visual) ?? NO_PICTURE, [], true)
+      const pie = base.visual?.kind === 'pieChart' ? pieGrid(base.visual) : null
+      const dens = form === 'fraction' ? denominatorRules(new Map([[k.value, shownDen(k.label)], ...pool.map(x => [x.c.value, shownDen(x.c.label)] as [number, number])])) : null
+      const extra: ExtraRules | undefined = pie || dens ? opts => [...(pie ? pie.rules(opts) : []), ...(dens ? dens(opts) : [])] : undefined
+      const picked = fairDataPick(rng, k.value, pool.map(x => ({ value: x.c.value, error: x.w.error })), n, pie?.grid ?? gridOf(base.visual) ?? NO_PICTURE, [], true, extra)
       if (!picked) continue
       const id = (v: Frac): string => { const s = simplify(v); return `p${s.num}-${s.den}` }
       const choices: Choice[] = rng.shuffle([
