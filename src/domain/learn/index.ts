@@ -2,6 +2,7 @@ import { additionLesson } from './addition'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { orderOnLineLesson } from './lineCompare'
+import { decCompareLesson } from './lineDecCompare'
 import { roundLesson } from './lineRound'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
@@ -47,6 +48,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   ],
   'rounding': [() => roundLesson('4680', 3), () => roundLesson('352', 1), () => roundLesson('7450', 2)],
   'dec-round': [() => roundLesson('3.27', -1), () => roundLesson('12.6', 0), () => roundLesson('0.845', -2)],
+  'dec-compare': [
+    () => decCompareLesson('0.5', '0.47', { min: 0.4, max: 0.6, tick: 0.01, labelEvery: 5 }),
+    () => decCompareLesson('2.3', '2.38', { min: 2.25, max: 2.45, tick: 0.01, labelEvery: 5 }),
+    () => decCompareLesson('0.41', '0.403', { min: 0.4, max: 0.42, tick: 0.001, labelEvery: 5 }),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
