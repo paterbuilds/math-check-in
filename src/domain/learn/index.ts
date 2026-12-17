@@ -6,7 +6,7 @@ import { orderOnLineLesson } from './lineCompare'
 import { decCompareLesson } from './lineDecCompare'
 import { negMeaningLesson } from './lineMeaning'
 import { roundLesson } from './lineRound'
-import { negAddLesson } from './lineSigned'
+import { negAddLesson, negSubLesson } from './lineSigned'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
 import { readPointLesson } from './numberline'
@@ -60,6 +60,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'neg-compare': [[-3, -7], [2, -5], [-4, 1, -9]].map(nums => () => orderOnLineLesson(nums, { min: -10, max: 10, tick: 1, labelEvery: 2 }, 'neg-compare')),
   'abs-value': [-6, 4, -9].map(n => () => absLesson(n)),
   'neg-add': [[-4, 7], [-3, -6], [-8, 13]].map(([a, b]) => () => negAddLesson(a, b)),
+  'neg-subtract': [[5, -3], [3, 7], [-6, -4]].map(([a, b]) => () => negSubLesson(a, b)),
 }
 
 /** Skills with a Learn lesson so far. */

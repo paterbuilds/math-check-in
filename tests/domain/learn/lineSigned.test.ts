@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { negAddLesson } from '../../../src/domain/learn/lineSigned'
+import { negAddLesson, negSubLesson } from '../../../src/domain/learn/lineSigned'
 import { lessonFor } from '../../../src/domain/learn'
 import { num } from '../../../src/domain/learn/numberline'
 import { speakMath } from '../../../src/domain/speakMath'
@@ -73,4 +73,55 @@ test('property: the point the hops land on is the sum', () => {
 
 test('neg-add has three registered examples, the approved one first', () => {
   expect([0, 1, 2].map(k => lessonFor('neg-add', k)?.title)).toEqual(['−4 + 7', '−3 + (−6)', '−8 + 13'])
+})
+
+test('5 − (−3): rewritten as adding the opposite, then hops to the right', () => {
+  const l = negSubLesson(5, -3)
+  expect(l).toMatchObject({ board: 'numberline', skillId: 'neg-subtract', title: '5 − (−3)', min: -1, max: 9, tick: 1, labelEvery: 1 })
+  expect(says(l)).toEqual([
+    'Work out 5 − (−3). Taking away a negative is the same as adding its opposite.',
+    'The opposite of −3 is 3. So write 5 + 3.',
+    'Put 5 on the line. Adding 3 moves right.',
+    'Hop 3 places to the right, counting each hop. You land on 8.',
+    '5 − (−3) is 8.',
+  ])
+  expect(l.steps.map(s => s.note)).toEqual(['5 − (−3)', '5 − (−3) = 5 + 3', undefined, '5 − (−3) = 8', undefined])
+  expect(l.steps[3].hops?.map(h => `${h.from}>${h.to}`)).toEqual(['5>6', '6>7', '7>8'])
+  expect(speakMath(says(l)[0])).toBe('Work out five minus negative three. Taking away a negative is the same as adding its opposite.')
+})
+
+test('taking away a positive number hops left, past 0 if it has to', () => {
+  const l = negSubLesson(3, 7)
+  expect(l.title).toBe('3 − 7')
+  expect(says(l)).toEqual([
+    'Work out 3 − 7. Taking away a positive number moves left on the line.',
+    'Put 3 on the line.',
+    'Hop 7 places to the left, counting each hop. You land on −4.',
+    '3 − 7 is −4.',
+  ])
+  expect(says(negSubLesson(-6, -4)).slice(1, 4)).toEqual([
+    'The opposite of −4 is 4. So write −6 + 4.',
+    'Put −6 on the line. Adding 4 moves right.',
+    'Hop 4 places to the right, counting each hop. You land on −2.',
+  ])
+  expect(() => negSubLesson(3, 0)).toThrow()
+  expect(() => negSubLesson(3.5, 2)).toThrow()
+})
+
+test('property: the point the hops land on is the difference', () => {
+  fc.assert(fc.property(fc.integer({ min: -9, max: 9 }), nonZero, (a, b) => {
+    const l = negSubLesson(a, b)
+    const hops = l.steps.flatMap(s => s.hops ?? [])
+    expect(hops[0].from).toBe(a)
+    expect(hops[hops.length - 1].to).toBe(a - b)
+    expect(answerPoint(l)).toEqual({ at: a - b, label: num(a - b), answer: true })
+    expect(lastNote(l)).toBe(`${l.title} = ${num(a - b)}`)
+    // Only taking away a negative is rewritten as adding.
+    expect(l.steps.some(s => s.note?.includes('+'))).toBe(b < 0)
+    shortSteps(l)
+  }))
+})
+
+test('neg-subtract has three registered examples, taking away a negative first', () => {
+  expect([0, 1, 2].map(k => lessonFor('neg-subtract', k)?.title)).toEqual(['5 − (−3)', '3 − 7', '−6 − (−4)'])
 })
