@@ -97,7 +97,7 @@ Over Remote Control the preview server does not get its approval. Then use one n
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Session 4 is done as well (the lines board: `order-of-ops`, `exp-order-of-ops`, `exp-meaning`, `exp-evaluate`, `neg-mul-div`, `sci-notation`). Next is session 5, the number line. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
+Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Session 4 is done as well (the lines board: `order-of-ops`, `exp-order-of-ops`, `exp-meaning`, `exp-evaluate`, `neg-mul-div`, `sci-notation`). Session 5 is done (the number line board, 11 skills from `number-line` to `neg-dec-add-sub`). Next is session 6, the chart. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).
