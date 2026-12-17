@@ -61,6 +61,26 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
   - `negMeaningLesson(context, n)` in `lineMeaning.ts` and `absLesson(n)` in `lineAbs.ts`.
   - `negAddLesson`, `negSubLesson`, `negDecLesson` in `lineSigned.ts` share `signedLesson` and `moveSteps`: whole numbers up to 10 apart are counted hops; anything else is a jump with its size on it, split at 0 when it crosses 0. Subtracting a negative is rewritten as adding its opposite before any hop. `lineFor` picks the line and always shows 0.
 
+## The chart board
+- A lesson with `board: 'chart'` is a `ChartLesson` (`types.ts`), drawn by `src/ui/learn/ChartBoard.tsx` (SVG, 640 units wide). It draws one of three pictures: a place value chart when the lesson has `columns`, a hundred grid when any step has `grid`, otherwise the steps' `dots`.
+- A step is `{ say, digits?, groups?, box?, words?, dots?, grid?, note? }`. Digits and words add up over the steps; `dots`, `grid` and `note` each show the latest one; `box` shows on its own step only (repeat it on every step that needs it, so the last step has none).
+  - Chart: `columns` are the headings left to right (cols count from the left, from 0), `groups` the headings over them ("Thousands"), shown from the first step with `groups: true`. `point` puts the decimal point in front of that column. `digits: [{ col, text, zero? }]`; `zero` is a 0 written in to hold a place (underlined as well as coloured). `words: [{ cols, text }]` go under their group, each group on a row of its own so long words never collide.
+  - Dots: `dots: { blocks, arrow? }` is the whole picture at that step (the board works out what is new by comparing with the picture before). A `DotBlock` is `{ cols, cells, frame?, outline?, caption?, rowEnds?, rowNumbers?, counts?, split? }`. Cells are `dot` (first number), `ring` (second number), `gap` (dashed place a counter left) or `cross` (taken away), so shape tells them apart. `frame` is a ten frame (cols 5), `outline` a box round a group, `rowEnds` the count at the end of each row (the last is bold and underlined), `counts` a number under each counter of a one-row block, `split` a gap after that many columns. `arrow: { from, to, label }` hops between two blocks.
+  - `grid: n` shades n of 100 small squares, a column at a time.
+- The layout comes from the whole lesson (most blocks, tallest block, every word row and note), so nothing moves between steps. A caption wider than its block pushes the blocks apart. Keep a block to 9 counters a row and a chart to 9 columns.
+- Every `say` and the board's label go through `speakMath` (`Learn.tsx`).
+- Test helpers are in `tests/domain/learn/chartHelpers.ts` (`says`, `chartDigits`, `lastNote`, `lastDots`, `tally`, `shortSteps`).
+- Writers and methods. Michael said (2026-12-17) that where two or more methods suit a skill, show them all: each example of a skill may use a different method, the easiest first. `dec-meaning` has four examples for that reason.
+  - `chart.ts`: `readNumberLesson(n)` (`read-numbers`: groups of three, read each like a small number, then its name), plus the shared `groupsOf`, `chartFor`, `spokenNumber`, `PLACES`, `rep`, `count`.
+  - `chartWrite.ts`: `writeNumberLesson(n)` (`type-spoken-numbers`: each group name ends a group; every group after the first gets 3 digits, 0s for what is not heard).
+  - `chartValue.ts`: `placeValueLesson(n, place)` (`place-value`: the digit's column, then a 0 for each column to its right; the digit must be written once and not be 0).
+  - `chartDecimal.ts`: `decMeaningLesson(whole, part, places)` (the last word names the column the last digit sits in) and `decGridLesson(hundredths)` (full columns are tenths).
+  - `dotsAdd.ts`: `countOnLesson` (adding 1 to 4) and `makeTenLesson` (sums of 11 and up); both start from the bigger number.
+  - `dotsSub.ts`: `takeAwayLesson` (10 or fewer), `throughTenLesson` (11 to 18), `thinkAdditionLesson`.
+  - `dotsMul.ts`: `arrayLesson(r, c)` (a step a row, so keep registered examples to 6 rows) and `breakApartLesson(r, c)` (rows split into 5 and the rest).
+  - `dotsDiv.ts`: `shareLesson(total, groups)` (6 groups at most) and `rowsDivisionLesson(total, size)` (rows of the divisor until the total, then count the rows).
+- `tests/ui/learn.test.tsx` uses `read-table` as its skill with no lesson yet; change it when session 12 gives that skill one.
+
 ## Steps
 1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
 2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
@@ -97,7 +117,7 @@ Over Remote Control the preview server does not get its approval. Then use one n
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Session 4 is done as well (the lines board: `order-of-ops`, `exp-order-of-ops`, `exp-meaning`, `exp-evaluate`, `neg-mul-div`, `sci-notation`). Session 5 is done (the number line board, 11 skills from `number-line` to `neg-dec-add-sub`). Next is session 6, the chart. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
+Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Session 4 is done as well (the lines board: `order-of-ops`, `exp-order-of-ops`, `exp-meaning`, `exp-evaluate`, `neg-mul-div`, `sci-notation`). Session 5 is done (the number line board, 11 skills from `number-line` to `neg-dec-add-sub`). Session 6 is done (the chart board: `read-numbers`, `type-spoken-numbers`, `place-value`, `dec-meaning` and the four facts skills). Next is session 7, fractions on the lines board (see the fraction token note above). Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).
