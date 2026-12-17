@@ -235,7 +235,11 @@ test('with the tower at its largest, the tallest picture of every kind fits at 1
     const at = await where(page)
     const kind = kindOf(item)
     expect.soft(at.prompt.top, `${item.id}: prompt on screen`).toBeGreaterThanOrEqual(0)
-    expect.soft(at.picture.bottom, `${item.id} (${kind}): whole picture on screen at scroll top`).toBeLessThanOrEqual(CHROMEBOOK.height)
+    // Fix round 1: the tallest thermometers (40 ticks) are drawn at full size, labels as large as the body text and ticks
+    // 10 px apart; shrunk to fit beside the prompt their labels and ticks fell below legible (see the thermometer test
+    // below). So a thermometer need only fit the screen on its own, and its bottom is reached by scrolling.
+    if (kind === 'thermometer') expect.soft(at.picture.bottom - at.picture.top, `${item.id}: thermometer fits the screen`).toBeLessThanOrEqual(CHROMEBOOK.height)
+    else expect.soft(at.picture.bottom, `${item.id} (${kind}): whole picture on screen at scroll top`).toBeLessThanOrEqual(CHROMEBOOK.height)
     if (at.tools) expect.soft(at.header.bottom - at.header.top, `${item.id}: header no taller than its tool buttons`).toBeLessThanOrEqual(at.tools.bottom - at.tools.top + 1)
     if (!worst.has(kind) || at.picture.bottom > worst.get(kind)!.at.picture.bottom) worst.set(kind, { item, at })
     if (!item.choices && (!worstTyped.has(kind) || at.picture.bottom > worstTyped.get(kind)!.at.picture.bottom)) worstTyped.set(kind, { item, at })
@@ -355,4 +359,39 @@ test('a new question and a reload start at the top of the page', async ({ page }
   await page.waitForTimeout(300)
   expect(await pageScroll(page), 'still at the top once the next question has settled').toBe(0)
   await expect(page.getByRole('img', { name: `${ANSWERED + 1} blocks built` })).toBeVisible()
+})
+
+test('the tallest thermometer keeps legible labels and ticks at every text size (fix round 1); screenshots', async ({ page }) => {
+  test.setTimeout(120_000)
+  await fullTower(page)
+  // The tallest real thermometer: the most ticks.
+  const ticks = (it: Item): number => { const v = it.visual as { min: number; max: number; step: number }; return (v.max - v.min) / v.step }
+  const item = itemsOf(s => s !== 'geometry' && s !== 'data', ['thermometer'], 60).sort((a, b) => ticks(b) - ticks(a))[0]
+  const report: string[] = []
+  for (const size of ['normal', 'large', 'xl'] as const) {
+    await show(page, item, { textSize: size })
+    const svg = page.locator('svg.thermometer')
+    await svg.scrollIntoViewIfNeeded()
+    const m = await svg.evaluate(e => {
+      const body = parseFloat(getComputedStyle(document.body).fontSize)
+      const label = Math.min(...[...e.querySelectorAll('text')].slice(1).map(t => t.getBoundingClientRect().height))
+      const ys = [...e.querySelectorAll('[data-tick]')].map(t => t.getBoundingClientRect().top).sort((a, b) => a - b)
+      const gap = Math.min(...ys.slice(1).map((y, i) => y - ys[i]))
+      const scale = (e as SVGSVGElement).getScreenCTM()!.a
+      return { body, label, gap, scale, height: e.getBoundingClientRect().height }
+    })
+    report.push(`${size}: ${ticks(item)} ticks; drawing ${m.height.toFixed(0)} px tall, scale ${m.scale.toFixed(2)}; label boxes ${m.label.toFixed(1)} px (body text ${m.body} px); ticks ${m.gap.toFixed(1)} px apart`)
+    // Labels drawn at 20 units: at least the body text's size (scale ≥ body ÷ 20), so the text-size setting still applies.
+    expect(20 * m.scale, `${size}: label font at least the body text`).toBeGreaterThanOrEqual(m.body - 0.5)
+    // The renderer's minimum: 10 units, at least 8 px, between ticks.
+    expect(m.gap, `${size}: ticks at least 8 px apart`).toBeGreaterThanOrEqual(8)
+    // At normal text the whole drawing fits the screen on its own; at larger text it is taller (as before U5-4) and its
+    // ends are reached by scrolling.
+    if (size === 'normal') {
+      expect(m.height, `${size}: the thermometer fits the screen on its own`).toBeLessThanOrEqual(CHROMEBOOK.height)
+      await expect(svg).toBeInViewport({ ratio: 0.99 }) // sub-pixel layout
+    }
+    if (env.U5C_SHOTS) await page.screenshot({ path: `${env.U5C_SHOTS}/thermometer-${size}.png` })
+  }
+  log(`${item.id}\n${report.join('\n')}`)
 })

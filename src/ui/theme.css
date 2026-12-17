@@ -145,8 +145,7 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
-/* U5-4: at most 62vh tall (as the Data graphs), so the tallest thermometer and its prompt fit a 650 px screen together. */
-.thermometer { width: 13rem; max-width: 100%; height: auto; max-height: min(29rem, 62vh); }
+.thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
 /* Squares of tiles and cubes of blocks (Stage 4): square drawings 15rem (240 px) wide; the max-height backstop keeps them
    clear of the pad on a short Chromebook screen at larger text sizes. */
 .tile-square { width: 15rem; max-width: 100%; height: auto; max-height: min(15rem, 40vh); }
