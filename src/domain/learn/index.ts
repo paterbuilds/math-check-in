@@ -9,6 +9,7 @@ import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
+import { fracOfAmountLesson } from './fracAmount'
 import { fracMeaningLesson } from './fracMeaning'
 import { absLesson } from './lineAbs'
 import { orderOnLineLesson } from './lineCompare'
@@ -80,6 +81,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'mul-facts': [() => equalGroupsLesson(3, 5), () => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
   'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7)],
   'frac-meaning': [[3, 8], [5, 6], [5, 5]].map(([n, d]) => () => fracMeaningLesson(n, d)),
+  'frac-of-amount': [[3, 4, 20], [2, 5, 60], [5, 8, 240]].map(([n, d, total]) => () => fracOfAmountLesson(n, d, total)),
 }
 
 /** Skills with a Learn lesson so far. */

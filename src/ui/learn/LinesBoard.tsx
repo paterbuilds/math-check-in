@@ -14,16 +14,22 @@ interface Props {
 /** Height of one line of working, in em of the board's text. */
 const LINE_EM = 1.7
 /** A line holding a fraction is taller: a number over a number. */
-const TALL_EM = 2.75
+const TALL_EM = 3
 
 /** A bar picture is a drawing, in SVG units; BAR_W units are BAR_EM em of the board's text. */
 const BAR_W = 480
 const BAR_H = 56
 const BAR_OVER = 36
 const BAR_EM = 11
+/** A narrow bar: several of them sit side by side in one row (the wholes of a mixed number). */
+const NARROW_W = 170
+const barWidth = (b: FracBar): number => (b.narrow ? NARROW_W : BAR_W)
 const barHeight = (b: FracBar): number => BAR_H + 8 + (b.over === undefined ? 0 : BAR_OVER)
 /** Room one bar takes, in em: its drawing, or the fraction written beside it when that is taller. */
 const barEm = (b: FracBar): number => Math.max((barHeight(b) / (BAR_W + 8)) * BAR_EM, b.label?.num === undefined ? 0 : 2.4) + 0.3
+/** Room a whole bar picture takes: wide bars one under the other, then the narrow ones in a row. */
+const barsEm = (bars: FracBar[]): number =>
+  bars.filter(b => !b.narrow).reduce((sum, b) => sum + barEm(b), 0) + Math.max(0, ...bars.filter(b => b.narrow).map(barEm))
 const isTall = (line: Span[]): boolean => line.some(s => s.num !== undefined)
 
 /** The hops row is a drawing, in SVG units; 56 units are 1 em of the board's text, so its digits match the lines. */
@@ -112,17 +118,20 @@ function HopsRow({ hops, fresh }: { hops: Hops; fresh: boolean }) {
  */
 function Bar({ bar }: { bar: FracBar }) {
   const top = bar.over === undefined ? 4 : BAR_OVER
-  const w = BAR_W / bar.parts
+  const width = barWidth(bar)
+  const w = width / bar.parts
   const x = (i: number): number => 4 + i * w
+  // A number too wide for its part is written smaller.
+  const size = (text: string): { fontSize: string } | undefined => (text.length * 16 + 8 > w ? { fontSize: `${Math.max(12, Math.floor((w - 8) / (0.62 * text.length)))}px` } : undefined)
   const striped = bar.striped ?? 0
   return (
-    <div class="wb-bar-row">
-      <svg class="wb-bar" viewBox={`0 0 ${BAR_W + 8} ${barHeight(bar)}`} data-bar={bar.parts} style={{ flexBasis: `${BAR_EM}em` }}>
+    <div class={`wb-bar-row${bar.narrow ? ' wb-bar-narrow' : ''}`}>
+      <svg class="wb-bar" viewBox={`0 0 ${width + 8} ${barHeight(bar)}`} data-bar={bar.parts} style={{ width: `${((BAR_EM * (width + 8)) / (BAR_W + 8)).toFixed(2)}em` }}>
         {bar.over !== undefined && (
           <g>
-            <path class="wb-bar-over" d={`M4 ${top - 6} v-10 h${BAR_W} v10`} />
-            <rect class="wb-bar-over-bg" x={BAR_W / 2 + 4 - 12 * bar.over.length - 8} y="0" width={24 * bar.over.length + 16} height="30" />
-            <text class="wb-bar-num" data-over x={BAR_W / 2 + 4} y="25" text-anchor="middle">{bar.over}</text>
+            <path class="wb-bar-over" d={`M4 ${top - 6} v-10 h${width} v10`} />
+            <rect class="wb-bar-over-bg" x={width / 2 + 4 - 9 * bar.over.length - 8} y="0" width={18 * bar.over.length + 16} height="30" />
+            <text class="wb-bar-num" data-over x={width / 2 + 4} y="25" text-anchor="middle">{bar.over}</text>
           </g>
         )}
         {Array.from({ length: bar.parts }, (_v, i) => {
@@ -134,11 +143,11 @@ function Bar({ bar }: { bar: FracBar }) {
               <rect class={`wb-bar-part${kind === 'shaded' ? ' wb-bar-shaded' : ''}`} data-part={crossed ? 'crossed' : kind} x={x(i)} y={top} width={w} height={BAR_H} />
               {kind === 'striped' && <path class="wb-bar-stripe" d={[0.25, 0.5, 0.75].map(f => `M${x(i) + w * f - 9} ${top + BAR_H - 5} L${x(i) + w * f + 9} ${top + 5}`).join(' ')} />}
               {crossed && <path class="wb-bar-cross" d={`M${x(i) + w / 2 - 14} ${top + 12} l28 32 M${x(i) + w / 2 + 14} ${top + 12} l-28 32`} />}
-              {cell !== undefined && <text class={`wb-bar-num${kind === 'shaded' ? ' wb-bar-on' : ''}`} x={x(i) + w / 2} y={top + BAR_H / 2 + 9} text-anchor="middle">{cell}</text>}
+              {cell !== undefined && <text class={`wb-bar-num${kind === 'shaded' ? ' wb-bar-on' : ''}`} x={x(i) + w / 2} y={top + BAR_H / 2 + 9} text-anchor="middle" style={size(cell)}>{cell}</text>}
             </g>
           )
         })}
-        <rect class="wb-bar-frame" x="4" y={top} width={BAR_W} height={BAR_H} />
+        <rect class="wb-bar-frame" x="4" y={top} width={width} height={BAR_H} />
       </svg>
       {bar.label && <span class="wb-bar-label">{drawSpan(bar.label, 0)}</span>}
     </div>
@@ -153,7 +162,7 @@ function Bar({ bar }: { bar: FracBar }) {
 export function LinesBoard({ lesson, step, animate }: Props) {
   const all = lesson.steps.map((s, si) => ({ s, si })).filter(r => r.s.line || r.s.hops)
   // Room for the tallest bar picture any step draws, so the lines under it do not move when it changes.
-  const barsTall = Math.max(0, ...lesson.steps.map(s => (s.bars ? s.bars.reduce((sum, b) => sum + barEm(b), 0) : 0)))
+  const barsTall = Math.max(0, ...lesson.steps.map(s => (s.bars ? barsEm(s.bars) : 0)))
   const tall = (barsTall > 0 ? barsTall + 0.2 : 0) + all.reduce((sum, r) => sum + (r.s.hops ? HOPS_HEIGHT / UNIT : isTall(r.s.line!) ? TALL_EM : LINE_EM), 0)
   const rows = all.filter(r => r.si <= step)
   // The newest bar picture up to this step takes the place of the one before.
@@ -163,7 +172,8 @@ export function LinesBoard({ lesson, step, animate }: Props) {
     <div
       class="whiteboard wb-lines" role="img" aria-label={boardLabel(lesson, rows.map(r => r.s), bars)}
       // As tall as the whole lesson from step 1, so the step text under it does not move.
-      style={{ minHeight: `calc(${tall.toFixed(1)}em + 1.6rem)` }}
+      // A board with fractions or bars also counts its own border, so its last line does not nudge the step text.
+      style={{ minHeight: `calc(${tall.toFixed(1)}em + 1.6rem${barsTall > 0 || all.some(r => r.s.line && isTall(r.s.line)) ? ' + 6px' : ''})` }}
     >
       {barsTall > 0 && (
         <div class={`wb-bars${barStep === step && animate ? ' wb-new' : ''}`} style={{ minHeight: `${barsTall.toFixed(2)}em` }}>

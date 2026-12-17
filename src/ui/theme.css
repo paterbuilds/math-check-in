@@ -364,14 +364,15 @@ body.contrast-high .wb-fresh { color: #000000; }
 .wb-hop-count { font-family: var(--font); font-size: 22px; font-weight: 700; fill: var(--focus); }
 body.contrast-high .wb-hop-count { fill: #000000; }
 body.contrast-high .wb-under { border-bottom-color: #000000; }
-.wb-line.wb-tall { align-items: center; min-height: 2.75em; line-height: 1.15; }
+.wb-line.wb-tall { align-items: center; min-height: 3em; line-height: 1.15; }
 .wb-mixed { white-space: nowrap; }
 .wb-frac { display: inline-flex; flex-direction: column; vertical-align: middle; margin: 0 0.1em; line-height: 1.15; text-align: center; white-space: nowrap; }
 .wb-frac-num { min-height: 1.15em; padding: 0 0.12em; }
 .wb-frac-den { padding: 0 0.12em; border-top: 0.08em solid currentColor; }
-.wb-bars { margin-bottom: 0.2em; }
-.wb-bar-row { display: flex; align-items: center; gap: 0.4em; padding-bottom: 0.3em; line-height: 1.15; }
-.wb-bar { display: block; flex: 0 1 11em; min-width: 0; height: auto; }
+.wb-bars { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.4em; margin-bottom: 0.2em; }
+.wb-bar-row { display: flex; flex: 0 0 100%; align-items: center; gap: 0.4em; padding-bottom: 0.3em; line-height: 1.15; }
+.wb-bar-row.wb-bar-narrow { flex: 0 0 auto; }
+.wb-bar { display: block; flex: 0 1 auto; min-width: 0; height: auto; }
 .wb-bar-part { fill: var(--surface); stroke: var(--text); stroke-width: 3; }
 .wb-bar-part.wb-bar-shaded { fill: var(--accent); }
 .wb-bar-stripe { fill: none; stroke: var(--accent); stroke-width: 5; }

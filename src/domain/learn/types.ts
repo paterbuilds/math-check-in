@@ -96,9 +96,10 @@ export interface Span { text: string; sup?: string; fresh?: true; num?: string; 
  * many parts after the shaded ones, drawn with stripes (parts being added). crossed: that many of the last shaded
  * parts, with a cross over each (parts being taken away). Shape and pattern tell them apart, never colour alone.
  * cells: a number written in each part, from the left. over: what the whole bar stands for, written over a bracket.
- * label: a fraction or number written beside the bar.
+ * label: a fraction or number written beside the bar. narrow: a short bar; narrow bars sit side by side in one row
+ * (the wholes of a mixed number), where the others go one under the other.
  */
-export interface FracBar { parts: number; shaded: number; striped?: number; crossed?: number; cells?: string[]; over?: string; label?: Span }
+export interface FracBar { parts: number; shaded: number; striped?: number; crossed?: number; cells?: string[]; over?: string; label?: Span; narrow?: true }
 
 /**
  * A row of digits with the decimal point moving along it, drawn in place of a line: the old point crossed out, an

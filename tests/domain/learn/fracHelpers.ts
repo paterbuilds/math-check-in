@@ -29,3 +29,7 @@ export const shortSteps = (l: LinesLesson): void => {
   }
   expect(l.steps[l.steps.length - 1]).toEqual({ say: l.steps[l.steps.length - 1].say })
 }
+/** The last line written on the board. */
+export const lastLine = (l: LinesLesson): Span[] => l.steps.filter(s => s.line).pop()!.line!
+/** What a span is worth: a whole number, a fraction or a mixed number. */
+export const worth = (p: Span): number => (p.num === undefined ? Number(p.text.replace(/,/g, '')) : (p.text === '' ? 0 : Number(p.text)) + Number(p.num) / Number(p.den))
