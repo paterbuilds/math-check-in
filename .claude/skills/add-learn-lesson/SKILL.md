@@ -17,7 +17,10 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 ## What the stacked board can write
 - A digit: `{ row, col, text }`. Rows are `carry` (small, above the top number), `top`, `bottom`, `sum`.
 - A cross-out: `{ row, col, text: '', strike: true }` draws a line through what is already at that row and col. The new digit goes in the `carry` row of the same col.
-- A second `carry` mark in the same col is written in front of the first (a small 2 becomes 12). Use it when a digit that was already crossed out changes again; there is no second small row.
+- A second `carry` mark in the same col is written in front of the first (a small 2 becomes 12). Use it when a digit that was already crossed out changes again; the stacked board has no second small row (only a `partials` board does).
+- A decimal point: `{ row, col, text: '.' }` is a dot after the digit in `col`, taking no column. Set `Lesson.decimals`; then the step text and board label are read through `speakMath`. `decimalLesson(a, b, op, skillId)` (strings, so "4.50" and "$20.00" keep their 0s) serves `dec-add-sub` and `money-change`.
+- Partial-product rows: `Lesson.partials` adds `carry2` (the second row's carries, above `carry`), `sumCarry` (carries made adding the rows), `part1`, `part2`, a `+` and a second line. `partialSteps(a, b, words)` in `multiplication.ts` writes both rows and the adding for a two-digit `b` (ones digit not 0); `dec-multiply` reuses it.
+- Column writers take options: `addColumns(da, db, { places, after, carryRow, plain })` and `subtractColumns(top, bottom, answerLen, places, units, after)`. `after(col)` inserts a step once a column is done (the answer's point); `plain` names no places ("Next column").
 - Small digits lean left for `+` and `×` (carries) and sit centred above the digit for `−`. The sign also sets what the screen reader says (`SIGN_WORDS` in `Whiteboard.tsx`): add a new sign there.
 - Shared helpers (`PLACES`, `digits`, `placeList`) are exported from `addition.ts`. `subtractionLesson(a, b, skillId)` serves two skills; pass the skill id when one writer does.
 
@@ -55,7 +58,7 @@ What worked: a root-level `scratch-learn.html` + `scratch-learn.tsx` (import the
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier) are done; next decimals add and subtract. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
+Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Next is session 3, the division board. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).
