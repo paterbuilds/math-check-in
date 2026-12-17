@@ -25,7 +25,7 @@ The cost driver is the **board**, not the skill. Six boards cover everything. A 
 | 2 | Stacked + decimal point, partial-product rows | `mul-multidigit` (two-digit multiplier), `dec-add-sub`, `dec-multiply`, `money-change`. **Done 2026-12-17** | 3 new + 1 extended |
 | 3 | Division (new) | `div-long`, `dec-divide`. **Done 2026-12-17** (standard bring-down; examples divide evenly) | 2 |
 | 4 | Lines (new) | `order-of-ops`, `exp-meaning`, `exp-evaluate`, `exp-order-of-ops`, `sci-notation`, `neg-mul-div`. **Done 2026-12-17** (the board is text, not SVG; the fraction token is left for session 7) | 6 |
-| 5 | Number line (new) | `number-line`, `compare-order`, `rounding`, `dec-compare`, `dec-round`, `neg-meaning`, `neg-compare`, `abs-value`, `neg-add`, `neg-subtract`, `neg-dec-add-sub` | 11 |
+| 5 | Number line (new) | `number-line`, `compare-order`, `rounding`, `dec-compare`, `dec-round`, `neg-meaning`, `neg-compare`, `abs-value`, `neg-add`, `neg-subtract`, `neg-dec-add-sub`. **Done 2026-12-17** (rounding by the halfway mark, then the digit rule; subtracting a negative is rewritten as adding the opposite, then hops; decimals are lined up by place, then checked on the line) | 11 |
 | 6 | Chart (new) | `read-numbers`, `type-spoken-numbers`, `place-value`, `dec-meaning`, `add-facts`, `sub-facts`, `mul-facts`, `div-facts` | 8 |
 | 7 | Lines + fraction bar picture | `frac-meaning`, `frac-of-amount`, `frac-equivalent`, `frac-simplify`, `frac-compare`, `frac-add-sub-like`, `frac-mixed-improper` | 7 |
 | 8 | Lines (no new board) | `frac-add-sub-unlike`, `frac-add-sub-mixed`, `frac-multiply`, `frac-divide`, `dec-frac-convert` | 5 |

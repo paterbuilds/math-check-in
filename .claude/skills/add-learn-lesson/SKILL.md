@@ -43,6 +43,24 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 - Sessions 8 and 9 need no board change: build lines with `row`, use `note` for side working, and copy the tests in `tests/domain/learn/order.test.ts` (its `lines` and `unders` helpers).
 - Screenshots: the Playwright script waits for `.whiteboard`; the lines board has that class too.
 
+## The number line board
+- A lesson with `board: 'numberline'` is a `NumberLineLesson` (`types.ts`), drawn by `src/ui/learn/NumberLineBoard.tsx` (SVG, 640 units wide). The lesson gives the line: `min`, `max`, `tick` (gap between marks), `labelEvery` (every nth mark from `min` is longer and numbered) and `decimals` (places the labels are written with; leave out for whole numbers). Keep a line to about 20 marks. 0 gets a taller tick and a bold label when the line has negatives.
+- A step is `{ say, points?, hops?, mark?, bracket?, note?, stack? }`. Points and hops add up over the steps; `mark`, `bracket`, `note` and `stack` each show the latest one.
+  - `points: [{ at, label?, answer? }]`. A later point at the same `at` replaces the earlier one (put a bare dot first, give it its number later). `answer` is the number the lesson was looking for: larger, ringed and coloured.
+  - `hops: [{ from, to, label? }]`: an arrow over the line. `unitHops(from, to, size)` in `numberline.ts` makes one numbered hop a mark.
+  - `mark: { at, label }` is a dashed upright with a word over it (the halfway mark). `bracket: { from, to, label }` is under the line (a distance). `note` is one line of text above the line.
+  - `stack: { rows, box?, caption? }` is numbers lined up cell by cell above the line (`rows` are `Span[]`, one character a cell; a `fresh` cell is a written-in 0, bold and underlined). `box` is the cell column being compared.
+- The board decides the layout from the whole lesson: a lesson with any hops writes point numbers under the line, otherwise above it; its height covers everything the lesson will draw, from step 1. Two point numbers closer than about 3 marks on a 20-mark line overlap, so pick examples that keep them apart.
+- `num(v, dp?)` in `numberline.ts` writes every number: a real minus sign, commas in thousands, fixed places when `dp` is given. Every `say` and the board's label go through `speakMath` (`Learn.tsx`); in a note, "<" is read as "is less than". Write a negative second number in parentheses, "5 − (−3)", as the questions do.
+- Test helpers are in `tests/domain/learn/lineHelpers.ts` (`says`, `answerPoint`, `lastNote`, `shortSteps`). Do not export helpers from a test file: importing it runs its tests again.
+- Writers and the methods Michael chose (2026-12-17):
+  - `readPointLesson` in `numberline.ts` (`number-line`): labels, the two the point is between, what a small mark is worth, hop.
+  - `orderOnLineLesson(nums, line, skillId)` in `lineCompare.ts` (`compare-order`, `neg-compare`): two or three whole numbers; with negatives it adds the "7 is more than 3, but −7 is less than −3" step.
+  - `roundLesson(n, e)` in `lineRound.ts` (`rounding`, `dec-round`; `e` is the power of ten): the round numbers either side, the halfway mark, which side, then the digit rule as the shortcut. Exactly halfway rounds up.
+  - `decCompareLesson(a, b, line)` in `lineDecCompare.ts` (`dec-compare`, strings): line up at the point, write 0s, compare place by place from the left, then check on the line.
+  - `negMeaningLesson(context, n)` in `lineMeaning.ts` and `absLesson(n)` in `lineAbs.ts`.
+  - `negAddLesson`, `negSubLesson`, `negDecLesson` in `lineSigned.ts` share `signedLesson` and `moveSteps`: whole numbers up to 10 apart are counted hops; anything else is a jump with its size on it, split at 0 when it crosses 0. Subtracting a negative is rewritten as adding its opposite before any hop. `lineFor` picks the line and always shows 0.
+
 ## Steps
 1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
 2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
