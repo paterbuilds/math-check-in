@@ -74,3 +74,17 @@ test('reduced motion writes marks with no animation, and Read aloud follows the 
   click('Read aloud')
   expect(screen.getByRole('button', { name: 'Read aloud' })).toBeTruthy()
 })
+
+test('subtraction crosses out a digit with a line and writes the new one small above it', () => {
+  open('sub-multidigit')
+  click('Learn')
+  expect(document.querySelectorAll('[data-strike]').length).toBe(0)
+  click('Next step')
+  expect([...document.querySelectorAll('[data-strike="top"]')].map(e => e.getAttribute('data-col'))).toEqual(['1', '0'])
+  expect(document.querySelector('[data-row="carry"][data-col="0"]')?.textContent).toBe('12')
+  // The crossed-out digits stay on the board under the line.
+  expect(document.querySelector('[data-row="top"][data-col="1"]')?.textContent).toBe('8')
+  expect(document.querySelectorAll('.wb-new').length).toBe(4)
+  click('Next step'); click('Next step'); click('Next step')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 82 minus 47. Answer so far: 35.')
+})

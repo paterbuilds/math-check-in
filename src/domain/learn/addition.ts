@@ -1,12 +1,12 @@
 import type { Lesson, LessonStep, Mark } from './types'
 
-const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands']
+export const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands']
 
 /** Digits from the right: 478 -> [8, 7, 4]. */
-const digits = (n: number): number[] => [...String(n)].reverse().map(Number)
+export const digits = (n: number): number[] => [...String(n)].reverse().map(Number)
 
 /** "the ones, the tens and the hundreds" */
-const placeList = (n: number): string => {
+export const placeList = (n: number): string => {
   const names = PLACES.slice(0, n).map(p => `the ${p}`)
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

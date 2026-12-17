@@ -343,8 +343,10 @@ button.block-button { padding: 0; border: none; background: none; min-height: 0;
 .wb-mark { font-family: var(--font); font-size: 56px; font-weight: 400; font-variant-numeric: tabular-nums; fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 260; }
 .wb-sum { fill: var(--accent); stroke: var(--accent); }
 .wb-carry { font-size: 30px; fill: var(--focus); stroke: var(--focus); }
+.wb-strike { stroke: var(--focus); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 260; }
 body.contrast-high .wb-focus { fill: #ffffff; stroke: #000000; stroke-width: 3; }
 body.contrast-high .wb-carry, body.contrast-high .wb-sum { fill: #000000; stroke: #000000; }
+body.contrast-high .wb-strike { stroke: #000000; }
 /* A new mark traces its outline like a marker stroke, then fills in. */
 @keyframes wb-write {
   0% { stroke-dashoffset: 260; fill-opacity: 0; }

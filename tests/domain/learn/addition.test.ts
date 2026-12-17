@@ -53,10 +53,10 @@ test('every lesson writes the right total and keeps each step short', () => {
   }))
 })
 
-test('lessonFor gives multi-digit addition a lesson and other skills none yet', () => {
-  expect(LESSON_SKILLS).toEqual(['add-multidigit'])
+test('lessonFor gives the skills with a lesson one, and other skills none yet', () => {
+  expect(LESSON_SKILLS).toEqual(['add-multidigit', 'sub-multidigit'])
   expect(lessonFor('add-multidigit', 0)?.steps.length).toBeGreaterThan(3)
   expect(lessonFor('add-multidigit', 0)).toEqual(lessonFor('add-multidigit', 0))
   expect(lessonFor('add-multidigit', 1)?.title).not.toBe(lessonFor('add-multidigit', 0)?.title)
-  for (const s of SKILLS) if (s.id !== 'add-multidigit') expect(lessonFor(s.id, 0)).toBeNull()
+  for (const s of SKILLS) if (!LESSON_SKILLS.includes(s.id)) expect(lessonFor(s.id, 0)).toBeNull()
 })

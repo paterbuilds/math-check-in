@@ -1,4 +1,5 @@
 import { additionLesson } from './addition'
+import { subtractionLesson } from './subtraction'
 import type { Lesson } from './types'
 
 export type { BoardRow, Lesson, LessonStep, Mark } from './types'
@@ -6,6 +7,7 @@ export type { BoardRow, Lesson, LessonStep, Mark } from './types'
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => Lesson)[]> = {
   'add-multidigit': [() => additionLesson(478, 256), () => additionLesson(85, 47), () => additionLesson(3649, 1273)],
+  'sub-multidigit': [[82, 47], [635, 281], [1526, 378]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-multidigit')),
 }
 
 /** Skills with a Learn lesson so far. */

@@ -3,11 +3,15 @@
  * A lesson is plain data, so it works offline and every step can be tested.
  */
 
-/** Rows of a stacked sum, top to bottom: carried digits, the two numbers, the answer. */
+/** Rows of a stacked sum, top to bottom: carried or regrouped digits (small), the two numbers, the answer. */
 export type BoardRow = 'carry' | 'top' | 'bottom' | 'sum'
 
-/** One thing written on the board. col counts from the right: 0 = ones, 1 = tens. */
-export interface Mark { row: BoardRow; col: number; text: string }
+/**
+ * One thing written on the board. col counts from the right: 0 = ones, 1 = tens.
+ * strike: a line through what is already written at this row and col (text is then ''), for crossing out a digit.
+ * A second 'carry' mark in the same col is written in front of the first: a small 2 becomes 12.
+ */
+export interface Mark { row: BoardRow; col: number; text: string; strike?: true }
 
 export interface LessonStep {
   /** What the step says, shown under the board and read aloud. Plain words, 40 words at most. */
