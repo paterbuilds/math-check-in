@@ -1,8 +1,11 @@
+import { useState } from 'preact/hooks'
 import { GRAPH } from '../../domain/engine/analysis'
 import { skillUnit } from '../../domain/engine/engine'
+import { LESSON_SKILLS } from '../../domain/learn'
 import { errorMix, ladderSummary, unsimplifiedCount } from '../../domain/profile/ladders'
 import type { ErrorType, Format, Response } from '../../domain/types'
 import type { Profile } from '../../storage/db'
+import { Learn } from '../learn/Learn'
 import { FactGrid } from './FactGrid'
 import { moveSkill } from './moves'
 import type { MoveTarget } from './moves'
@@ -24,6 +27,7 @@ const HISTORY_LABEL = { mastered: 'mastered', slipped: 'slipped — review', not
 const pctText = (n: number | undefined): string => (n === undefined ? 'not measured' : `${n}%`)
 
 export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBack }: Props) {
+  const [learning, setLearning] = useState(false)
   const s = GRAPH.get(skillId)
   const mine = responses.filter(r => r.item.skillId === skillId)
   const nowPct = pctOf(view.units.get(displayUnit(s))?.evidence)
@@ -39,9 +43,15 @@ export function SkillDetail({ profile, responses, view, skillId, onUpdate, onBac
   const slipped = profile.slipped.includes(skillId)
   const move = (to: MoveTarget): void => onUpdate(p => moveSkill(p, skillId, zone, to))
 
+  if (learning) return <Learn skillId={skillId} settings={profile.settings} onBack={() => setLearning(false)} />
+
   return (
     <div class="skill-detail">
-      <button type="button" class="secondary" onClick={onBack}>Back to profile</button>
+      <div class="row">
+        <button type="button" class="secondary" onClick={onBack}>Back to profile</button>
+        {/* Learn: a worked example on a whiteboard. Only skills with a lesson show the button. */}
+        {LESSON_SKILLS.includes(skillId) && <button type="button" class="primary" onClick={() => setLearning(true)}>Learn</button>}
+      </div>
       <h2>{s.name}</h2>
       <p>
         Status: {STATUS_LABEL[view.skills.get(skillId) ?? 'untested']}. Zone: {ZONE_LABEL[zone]}

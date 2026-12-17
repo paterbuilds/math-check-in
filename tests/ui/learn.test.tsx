@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
+import { teacherView } from '../../src/ui/teacher/view'
+import { registerAllTemplates } from '../../src/domain/items'
+import { mkProfile } from '../storage/helpers'
+
+registerAllTemplates()
+afterEach(cleanup)
+
+const open = (skillId: string, over: Partial<ReturnType<typeof mkProfile>['settings']> = {}): void => {
+  const p = mkProfile({ settings: { ...mkProfile().settings, speechAvailable: false, ...over } })
+  render(<SkillDetail profile={p} responses={[]} view={teacherView(p, [], 1000)} skillId={skillId} onUpdate={() => {}} onBack={() => {}} />)
+}
+const sumRow = (): string => [...document.querySelectorAll('[data-row="sum"]')]
+  .sort((a, b) => Number(b.getAttribute('data-col')) - Number(a.getAttribute('data-col'))).map(e => e.textContent).join('')
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+test('only a skill with a lesson shows the Learn button', () => {
+  open('mul-facts')
+  expect(screen.queryByRole('button', { name: 'Learn' })).toBeNull()
+  cleanup()
+  open('add-multidigit')
+  expect(screen.getByRole('button', { name: 'Learn' })).toBeTruthy()
+})
+
+test('Learn writes the example one step at a time and can go back', () => {
+  open('add-multidigit')
+  click('Learn')
+  expect(screen.getByRole('heading', { name: 'Learn: Multi-digit addition' })).toBeTruthy()
+  expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+  expect(document.querySelector('[data-say]')?.textContent).toMatch(/^Write 478 on top and 256 under it\./)
+  expect(sumRow()).toBe('')
+  expect((screen.getByRole('button', { name: 'Back a step' }) as HTMLButtonElement).disabled).toBe(true)
+
+  click('Next step')
+  expect(sumRow()).toBe('4')
+  expect(document.querySelector('[data-row="carry"][data-col="1"]')?.textContent).toBe('1')
+  expect(document.querySelector('[data-focus-col]')?.getAttribute('data-focus-col')).toBe('0')
+  // Only what this step wrote is animated.
+  expect(document.querySelectorAll('.wb-new').length).toBe(2)
+
+  click('Next step'); click('Next step'); click('Next step')
+  expect(sumRow()).toBe('734')
+  expect(document.querySelector('[data-say]')?.textContent).toBe('478 plus 256 is 734.')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 478 plus 256. Answer so far: 734.')
+
+  click('Back a step')
+  expect(sumRow()).toBe('734')
+  click('Start over')
+  expect(sumRow()).toBe('')
+})
+
+test('the last step offers another example, and Back to skill returns to the skill page', () => {
+  open('add-multidigit')
+  click('Learn')
+  for (let i = 0; i < 4; i++) click('Next step')
+  click('Another example')
+  expect(screen.getByText('85 + 47')).toBeTruthy()
+  expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+  click('Back to skill')
+  expect(screen.getByRole('button', { name: 'Back to profile' })).toBeTruthy()
+})
+
+test('reduced motion writes marks with no animation, and Read aloud follows the student setting', () => {
+  open('add-multidigit', { reducedMotion: true, readAloud: 'off' })
+  click('Learn')
+  click('Next step')
+  expect(document.querySelectorAll('.wb-new').length).toBe(0)
+  expect(screen.queryByRole('button', { name: 'Read aloud' })).toBeNull()
+  cleanup()
+  open('add-multidigit', { readAloud: 'button' })
+  click('Learn')
+  click('Read aloud')
+  expect(screen.getByRole('button', { name: 'Read aloud' })).toBeTruthy()
+})

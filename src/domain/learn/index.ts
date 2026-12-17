@@ -1,0 +1,19 @@
+import { additionLesson } from './addition'
+import type { Lesson } from './types'
+
+export type { BoardRow, Lesson, LessonStep, Mark } from './types'
+
+/** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
+const EXAMPLES: Record<string, (() => Lesson)[]> = {
+  'add-multidigit': [() => additionLesson(478, 256), () => additionLesson(85, 47), () => additionLesson(3649, 1273)],
+}
+
+/** Skills with a Learn lesson so far. */
+export const LESSON_SKILLS: string[] = Object.keys(EXAMPLES)
+
+/** The nth worked example for a skill (wrapping round), or null when the skill has no lesson yet. */
+export function lessonFor(skillId: string, n: number): Lesson | null {
+  const list = EXAMPLES[skillId]
+  if (!list) return null
+  return list[((n % list.length) + list.length) % list.length]()
+}

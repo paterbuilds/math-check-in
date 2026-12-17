@@ -1,0 +1,56 @@
+import type { Lesson, LessonStep, Mark } from './types'
+
+const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands']
+
+/** Digits from the right: 478 -> [8, 7, 4]. */
+const digits = (n: number): number[] => [...String(n)].reverse().map(Number)
+
+/** "the ones, the tens and the hundreds" */
+const placeList = (n: number): string => {
+  const names = PLACES.slice(0, n).map(p => `the ${p}`)
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/**
+ * Adding two whole numbers in columns, the way a teacher writes it on a board: line the numbers up, then add each
+ * column from the right, carrying when a column makes 10 or more.
+ */
+export function additionLesson(a: number, b: number): Lesson {
+  const da = digits(a)
+  const db = digits(b)
+  const width = Math.max(da.length, db.length)
+  const total = String(a + b)
+  const steps: LessonStep[] = [{
+    say: `Write ${a} on top and ${b} under it. Line up ${placeList(width)}.`,
+    marks: [
+      ...da.map((d, col): Mark => ({ row: 'top', col, text: String(d) })),
+      ...db.map((d, col): Mark => ({ row: 'bottom', col, text: String(d) })),
+    ],
+  }]
+
+  let carry = 0
+  for (let col = 0; col < width; col++) {
+    const here = [da[col], db[col]].filter((d): d is number => d !== undefined)
+    const sum = carry + here.reduce((x, y) => x + y, 0)
+    const last = col === width - 1
+    const lead = col === 0 ? `Start with the ${PLACES[col]}.` : `Now the ${PLACES[col]}.`
+    const terms = [...(carry ? [`The carried ${carry}`] : []), ...here.map(String)]
+    const work = terms.length === 1 ? `Only ${here[0]} is here.` : `${terms.join(' plus ')} is ${sum}.`
+    const marks: Mark[] = [{ row: 'sum', col, text: String(sum % 10) }]
+    let write: string
+    if (sum < 10) {
+      write = `Write ${sum}.`
+    } else if (last) {
+      write = `There are no more columns, so write ${sum}.`
+      marks.push({ row: 'sum', col: col + 1, text: '1' })
+    } else {
+      write = `Write ${sum % 10} and carry the 1 to the ${PLACES[col + 1]}.`
+      marks.push({ row: 'carry', col: col + 1, text: '1' })
+    }
+    steps.push({ say: `${lead} ${work} ${write}`, marks, focusCol: col })
+    carry = sum >= 10 ? 1 : 0
+  }
+
+  steps.push({ say: `${a} plus ${b} is ${total}.`, marks: [] })
+  return { skillId: 'add-multidigit', title: `${a} + ${b}`, sign: '+', cols: Math.max(width, total.length), steps }
+}

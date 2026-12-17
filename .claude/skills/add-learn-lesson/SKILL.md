@@ -1,0 +1,50 @@
+---
+name: add-learn-lesson
+description: Use when adding or changing a Learn lesson for a skill in the math check-in: the Learn button whose whiteboard writes out a worked example one step at a time.
+---
+
+# Adding a Learn lesson
+
+Learn teaches the gap the check-in found. A lesson is plain data built from the numbers, so it works offline, costs nothing to run and every step can be tested. The first one (multi-digit addition, `add-multidigit`) is the pattern to copy.
+
+## Where things are
+- Model: `src/domain/learn/types.ts` (`Lesson`, `LessonStep`, `Mark`).
+- Step writers: one file per skill in `src/domain/learn/` (pattern: `addition.ts`).
+- Registry: `EXAMPLES` in `src/domain/learn/index.ts`. A skill listed there gets the Learn button; nothing else to wire.
+- Screen: `src/ui/learn/Learn.tsx` (steps, buttons, read aloud) and `Whiteboard.tsx` (the stacked board). Styles: `.learn*` and `.wb-*` in `src/ui/theme.css`.
+- Tests: `tests/domain/learn/`, `tests/ui/learn.test.tsx`.
+
+## Steps
+1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
+2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
+3. **Write a step writer, not a script.** A pure function `xLesson(a, b): Lesson` that builds every step from the numbers. Never hand-type the steps for one example.
+4. **Write each step like a teacher talking.**
+   - Step 1 sets the problem up. The last step says the whole result as a sentence and writes nothing.
+   - One small action per step: one column, one move.
+   - Name the place ("the tens"), say the arithmetic, say what to write: "Now the tens. The carried 1 plus 7 plus 5 is 13. Write 3 and carry the 1 to the hundreds."
+   - `say` is 40 words at most, sentence case, plain words, no exclamation marks, no praise, no grade levels.
+   - `marks` holds only what this step writes. Set `focusCol` to the column being worked on.
+   - Colour is never the only cue (carried digits are also small and above the top number).
+5. **Register three examples**, easiest first, in `EXAMPLES`. The first must show the hard part of the skill (a carry, a borrow). Include the edge cases the writer handles (carry out of the last column, numbers of different lengths). Use adult-sized numbers; do not reuse a question template's numbers.
+6. **Read aloud.** `say` goes to `speak()` as written. If it holds a fraction, a sign or a power, pass it through `speakMath` so it is never read as "slash" or "point five zero".
+
+## Tests (TDD, write them first)
+- The exact `say` text of every step for one example.
+- Each edge case the writer handles.
+- A fast-check property over many inputs: the answer row read off the board equals the answer worked out independently; top and bottom rows equal the inputs; every `say` is 40 words or fewer with no "!"; every mark is inside `cols`.
+- Update the `lessonFor` test's list of skills that have a lesson.
+- New board kind only: a UI test like `tests/ui/learn.test.tsx`.
+
+## Look at it
+Tests do not show a crooked board. Render `<Learn skillId="…">` on a scratch page under `vite`, open it with Playwright (`channel: 'chrome'`), and screenshot step 2 and the last step in normal and high contrast. Delete the scratch files afterwards.
+
+## Rules that bind
+- Learn opens from the teacher's skill page. Do not put it on the student check-in screen unless Michael says so: that screen never shows right or wrong.
+- Nothing in Learn is saved or scored. No network. No profile or backup changes.
+- It follows the student's reduced motion, contrast, text size and read-aloud settings.
+
+## Order for the remaining skills
+Stacked board first, because it is already built: `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier), then decimals add and subtract. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
+
+## Done check
+Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).

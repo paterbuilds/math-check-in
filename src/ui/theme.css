@@ -331,3 +331,25 @@ button.block-button { padding: 0; border: none; background: none; min-height: 0;
 .note-list, .check-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .teacher select { font: inherit; padding: 0.35rem 0.5rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); }
 .backup section { margin: 1rem 0 2rem; }
+
+/* Learn: a whiteboard that writes a worked example one step at a time (teacher mode). */
+.learn { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.learn-title { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.learn-say { font-size: 1.3rem; min-height: 4.5rem; max-width: 36rem; }
+.whiteboard { display: block; width: 100%; height: auto; }
+.wb-surface { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+.wb-focus { fill: #fff3c4; stroke: var(--focus); stroke-width: 2; stroke-dasharray: 6 5; }
+.wb-rule { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.wb-mark { font-family: var(--font); font-size: 56px; font-weight: 400; font-variant-numeric: tabular-nums; fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 260; }
+.wb-sum { fill: var(--accent); stroke: var(--accent); }
+.wb-carry { font-size: 30px; fill: var(--focus); stroke: var(--focus); }
+body.contrast-high .wb-focus { fill: #ffffff; stroke: #000000; stroke-width: 3; }
+body.contrast-high .wb-carry, body.contrast-high .wb-sum { fill: #000000; stroke: #000000; }
+/* A new mark traces its outline like a marker stroke, then fills in. */
+@keyframes wb-write {
+  0% { stroke-dashoffset: 260; fill-opacity: 0; }
+  70% { stroke-dashoffset: 0; fill-opacity: 0; }
+  100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+.wb-new { animation: wb-write 700ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-new { animation: none; } }
