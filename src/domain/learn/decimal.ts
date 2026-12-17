@@ -1,4 +1,5 @@
 import { addColumns, PLACES } from './addition'
+import { partialSteps } from './multiplication'
 import { subtractColumns, UNITS } from './subtraction'
 import type { Lesson, LessonStep, Mark } from './types'
 
@@ -75,4 +76,50 @@ export function decimalLesson(a: string, b: string, op: '+' | '−', skillId: st
   const said = `${cash(a)} ${op === '+' ? 'plus' : 'minus'} ${cash(b)} is ${cash(answer)}.`
   steps.push({ say: money ? `${said} That is the change.` : said, marks: [] })
   return { skillId, title: `${cash(a)} ${op} ${cash(b)}`, sign: op, cols: Math.max(width, answer.length - 1), decimals: d, steps }
+}
+
+/**
+ * Multiplying decimals (b at most two digits, its last digit not 0), the way a teacher writes it on a board: line up
+ * the last digits, multiply as whole numbers, then count the digits after both points and put the answer's point that
+ * many digits from the right. The answer must have more digits than that count (no 0s to write in front).
+ */
+export function decimalMultiplyLesson(a: string, b: string): Lesson {
+  const pa = afterPoint(a)
+  const pb = afterPoint(b)
+  const d = pa + pb
+  const ints = (n: string): number[] => [...n.replace('.', '')].reverse().map(Number)
+  const [A, B] = [a, b].map(n => Number(n.replace('.', '')))
+  const given = (n: string, p: number, row: 'top' | 'bottom'): Mark[] => [
+    ...ints(n).map((x, col): Mark => ({ row, col, text: String(x) })),
+    ...(p ? [{ row, col: p, text: '.' } as Mark] : []),
+  ]
+  const [ones, tens] = ints(b)
+  const { steps, product } = partialSteps(A, B, B < 10
+    ? { first: `Multiply each digit by ${B}.`, shift: '', plain: true }
+    : {
+        first: `Start with the ${ones} in ${b}.`,
+        shift: `Now multiply by the ${tens}. It is one place to the left, so write a 0 on the right first.`,
+        plain: true,
+      })
+  const written = showDecimal(product, d)
+  const zeros = /0+$/.exec(written.split('.')[1] ?? '')?.[0].length ?? 0
+  const answer = zeros === d ? written.split('.')[0] : written.slice(0, written.length - zeros)
+  const leaveOff = zeros === 0 ? '' : zeros === 1 ? ' The 0 at the end can be left off.' : ' The 0s at the end can be left off.'
+  return {
+    skillId: 'dec-multiply', title: `${a} × ${b}`, sign: '×', decimals: d,
+    cols: Math.max(ints(a).length, ints(b).length, String(product).length),
+    ...(B >= 10 ? { partials: true as const } : {}),
+    steps: [
+      {
+        say: `Write ${a} on top and ${b} under it. Line up the last digits. For now, multiply as if there were no decimal points.`,
+        marks: [...given(a, pa, 'top'), ...given(b, pb, 'bottom')],
+      },
+      ...steps,
+      {
+        say: `Count the digits after the points. ${a} has ${pa || 'none'} and ${b} has ${pb || 'none'}. That makes ${d}, so put the point ${d} ${d === 1 ? 'digit' : 'digits'} from the right.${leaveOff}`,
+        marks: [{ row: 'sum', col: d, text: '.' }],
+      },
+      { say: `${a} times ${b} is ${answer}.`, marks: [] },
+    ],
+  }
 }

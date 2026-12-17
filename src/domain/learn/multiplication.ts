@@ -55,7 +55,8 @@ export interface RowWords {
 /**
  * The steps of multiplying by a two-digit number (ones digit not 0), after the set-up: multiply the top number by the
  * ones digit into the first row, write a 0 and multiply by the tens digit into the second row (its carries go in a
- * second small row), then add the two rows. Returns the steps and the product.
+ * second small row), then add the two rows. A one-digit b is one row, written straight into the answer.
+ * Returns the steps and the product.
  */
 export function partialSteps(a: number, b: number, words: RowWords): { steps: LessonStep[]; product: number } {
   const da = digits(a)
@@ -63,7 +64,7 @@ export function partialSteps(a: number, b: number, words: RowWords): { steps: Le
   const steps: LessonStep[] = []
   const firstCarry = new Set<number>()
 
-  const row = (m: number, part: 'part1' | 'part2', shift: number, carryRow: 'carry' | 'carry2', intro: string): void => {
+  const row = (m: number, part: 'part1' | 'part2' | 'sum', shift: number, carryRow: 'carry' | 'carry2', intro: string): void => {
     let carry = 0
     da.forEach((d, i) => {
       const product = m * d
@@ -88,6 +89,10 @@ export function partialSteps(a: number, b: number, words: RowWords): { steps: Le
     })
   }
 
+  if (b < 10) {
+    row(b, 'sum', 0, 'carry', words.first)
+    return { steps, product: a * b }
+  }
   row(ones, 'part1', 0, 'carry', words.first)
   steps.push({ say: words.shift, marks: [{ row: 'part2', col: 0, text: '0' }], focusCol: 0 })
   row(tens, 'part2', 1, 'carry2', '')
