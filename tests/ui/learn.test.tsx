@@ -354,3 +354,25 @@ test('the chart board writes digits into a place value chart, boxes the group be
   expect(digits()).toBe('')
   expect(screen.getByText('Read 306,412 aloud')).toBeTruthy()
 })
+
+test('the chart board draws counters: dots, rings for the second number, a dashed place where one moved from', () => {
+  open('add-facts')
+  click('Learn')
+  // The first example counts on; the second makes ten.
+  for (let i = 0; i < 4; i++) click('Next step')
+  click('Another example')
+  const kinds = (k: string): number => document.querySelectorAll(`[data-counter="${k}"]`).length
+  expect([kinds('dot'), kinds('ring'), kinds('gap')]).toEqual([8, 5, 0])
+  expect(document.querySelectorAll('[data-frame]').length).toBe(2)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 8 + 5. 8 dots; 5 rings.'))
+  click('Next step')
+  click('Next step')
+  // Two rings moved into the ten frame: they left two dashed places, and an arrow with the count shows the move.
+  expect([kinds('dot'), kinds('ring'), kinds('gap')]).toEqual([8, 5, 2])
+  expect(document.querySelector('[data-arrow] text')?.textContent).toBe('2')
+  expect(document.querySelectorAll('.wb-new').length).toBe(7)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 8 + 5. 8 dots, 2 rings (10); 3 rings, 2 empty places.'))
+  click('Next step')
+  click('Next step')
+  expect(document.querySelector('[data-note]')?.textContent).toBe('8 + 5 = 10 + 3 = 13')
+})

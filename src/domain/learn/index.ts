@@ -3,6 +3,7 @@ import { readNumberLesson } from './chart'
 import { writeNumberLesson } from './chartWrite'
 import { placeValueLesson } from './chartValue'
 import { decGridLesson, decMeaningLesson } from './chartDecimal'
+import { countOnLesson, makeTenLesson } from './dotsAdd'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { absLesson } from './lineAbs'
@@ -70,6 +71,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'type-spoken-numbers': [60408, 7052, 3005090].map(n => () => writeNumberLesson(n)),
   'place-value': [[7260, 2], [345812, 4], [1583964, 6]].map(([n, place]) => () => placeValueLesson(n, place)),
   'dec-meaning': [() => decMeaningLesson(0, 35, 2), () => decGridLesson(35), () => decMeaningLesson(0, 7, 2), () => decMeaningLesson(3, 8, 3)],
+  'add-facts': [() => countOnLesson(6, 3), () => makeTenLesson(8, 5), () => makeTenLesson(7, 9)],
 }
 
 /** Skills with a Learn lesson so far. */
