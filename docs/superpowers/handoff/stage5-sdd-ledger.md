@@ -112,3 +112,5 @@ Task U5c: fix round 1/5 (1 addressed, 0 open — thermometer legibility; commits
 Task U5c: minor (deferred → I2): no comment on .thermometer saying why it is not vh-capped; fit.spec asserts nothing about a thermometer's bottom at scroll top; label check uses the CTM scale × 20 (a font-size change in Visual.tsx would not be noticed).
 Task U5c: complete (commits 04cfc77..1a7365f, review clean after fix round 1)
 Task M (I1 Step 4, final measure + fold): implementer dispatched (Sonnet)
+Task M (I1 Step 4): complete (2a90891). FINAL knows-everything (5% slips, seeds 1–20, run seed 7): seed 17 278; mean 275.85; max 292; min 264; not yet 17 of 1432 tested units (1.19%). Per seed 1–20: 287, 270, 278, 278, 272, 264, 292, 275, 275, 283, 276, 272, 273, 277, 267, 277, 278, 272, 273, 278. KNOWS_EVERYTHING_BOUND 312 (max + 20), in tests/helpers/bounds.ts; per-part allowance files gone. Before Stage 5: max 231 (mean 223.15); Data alone 265; Geometry alone 263.
+Task I2: final whole-branch review dispatched (Opus), base 26526aa
