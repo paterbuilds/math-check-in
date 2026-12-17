@@ -1,6 +1,7 @@
 import { additionLesson } from './addition'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
+import { orderOnLineLesson } from './lineCompare'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
 import { readPointLesson } from './numberline'
@@ -38,6 +39,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'neg-mul-div': [() => negMulDivLesson(-6, '×', 7), () => negMulDivLesson(-8, '×', -5), () => negMulDivLesson(72, '÷', -9)],
   'sci-notation': [() => fromScientificLesson('4.5', 6), () => fromScientificLesson('3.2', -4), () => toScientificLesson('4,500,000')],
   'number-line': [() => readPointLesson(0, 100, 10, 2, 65), () => readPointLesson(0, 40, 10, 5, 26), () => readPointLesson(0, 500, 100, 4, 275)],
+  'compare-order': [
+    () => orderOnLineLesson([58, 47], { min: 40, max: 60, tick: 1, labelEvery: 5 }),
+    () => orderOnLineLesson([4830, 4760], { min: 4700, max: 4900, tick: 10, labelEvery: 5 }),
+    () => orderOnLineLesson([420, 385, 460], { min: 350, max: 500, tick: 10, labelEvery: 5 }),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
