@@ -91,6 +91,14 @@ export interface DivisionLesson {
  */
 export interface Span { text: string; sup?: string; fresh?: true }
 
+/**
+ * A row of digits with the decimal point moving along it, drawn in place of a line: the old point crossed out, an
+ * arrow hopping one place at a time, and the new point. from and to count the digits left of the point (0: in front
+ * of the first digit; digits.length: after the last). zeros: the first and last digit (from 0) that are 0s written in
+ * to fill empty places; they are drawn bold.
+ */
+export interface Hops { digits: string; from: number; to: number; zeros?: [number, number] }
+
 export interface LinesStep {
   say: string
   /** The line this step writes under the last one. The board draws "=" in front of every line after the first. */
@@ -99,6 +107,8 @@ export interface LinesStep {
   under?: [number, number]
   /** A side line of working that is not equal to the line above ("6 × 7 = 42"): drawn with no "=" in front. */
   note?: true
+  /** A row of digits with the point hopping, in place of a line. */
+  hops?: Hops
 }
 
 /** Working written one line per step, each line under the last: order of operations, powers, signs. */

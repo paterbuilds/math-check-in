@@ -5,10 +5,11 @@ import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
 import { orderLesson } from './order'
 import { expEvaluateLesson, expMeaningLesson } from './powers'
+import { fromScientificLesson, toScientificLesson } from './sci'
 import { subtractionLesson } from './subtraction'
 import type { AnyLesson } from './types'
 
-export type { AnyLesson, BoardRow, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, LinesLesson, LinesStep, Mark, Span } from './types'
+export type { AnyLesson, BoardRow, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LinesLesson, LinesStep, Mark, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -34,6 +35,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'exp-meaning': [[3, 4], [7, 2], [10, 5]].map(([b, e]) => () => expMeaningLesson(b, e)),
   'exp-evaluate': [[3, 4], [2, 5], [6, 3]].map(([b, e]) => () => expEvaluateLesson(b, e)),
   'neg-mul-div': [() => negMulDivLesson(-6, '×', 7), () => negMulDivLesson(-8, '×', -5), () => negMulDivLesson(72, '÷', -9)],
+  'sci-notation': [() => fromScientificLesson('4.5', 6), () => fromScientificLesson('3.2', -4), () => toScientificLesson('4,500,000')],
 }
 
 /** Skills with a Learn lesson so far. */

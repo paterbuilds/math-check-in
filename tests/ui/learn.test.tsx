@@ -248,3 +248,39 @@ test('a side line of working has no = in front, and signs are read as negative',
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. −6 × 7. Working so far: −42.'))
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain('negative forty-two')
 })
+
+test('scientific notation hops the point one place at a time: old point crossed out, counted hops, new point', () => {
+  open('sci-notation')
+  click('Learn')
+  expect(boardLines()).toEqual(['4.5 × 106'])
+  expect(document.querySelector('[data-line="0"] sup')?.textContent).toBe('6')
+  expect(document.querySelectorAll('[data-hops]').length).toBe(0)
+  click('Next step')
+  expect(document.querySelector('[data-hops]')?.getAttribute('data-hops')).toBe('6')
+  expect([...document.querySelectorAll('[data-digit]')].map(e => e.textContent).join('')).toBe('4500000')
+  // The 0s written into the empty places are marked.
+  expect([...document.querySelectorAll('[data-zero]')].map(e => e.getAttribute('data-digit'))).toEqual(['2', '3', '4', '5', '6'])
+  expect(document.querySelectorAll('[data-hop]').length).toBe(6)
+  expect([...document.querySelectorAll('.wb-hop-count')].map(e => e.textContent)).toEqual(['1', '2', '3', '4', '5', '6'])
+  expect(document.querySelectorAll('[data-strike="point"]').length).toBe(1)
+  const cx = (which: string): number => Number(document.querySelector(`[data-point="${which}"]`)!.getAttribute('cx'))
+  // The old point is after the 4; the new one is 6 digits to the right, after the last 0.
+  const digitX = (i: number): number => Number(document.querySelector(`[data-digit="${i}"]`)!.getAttribute('x'))
+  expect(cx('old')).toBeGreaterThan(digitX(0)); expect(cx('old')).toBeLessThan(digitX(1))
+  expect(cx('new')).toBeGreaterThan(digitX(6))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 4.5 × 10⁶. Working so far: the point hops 6 places to the right.'))
+  click('Next step')
+  // The hops row is not a line of working, so the answer under it still starts with "=".
+  expect(boardLines()[2]).toBe('=4,500,000')
+  expect(document.querySelectorAll('[data-under]').length).toBe(0)
+  click('Next step')
+
+  click('Another example')
+  expect(screen.getByText('3.2 × 10⁻⁴')).toBeTruthy()
+  expect(document.querySelector('[data-line="0"] sup')?.textContent).toBe('−4')
+  click('Next step')
+  // A negative power hops left.
+  expect(document.querySelectorAll('[data-hop]').length).toBe(4)
+  expect(cx('new')).toBeLessThan(cx('old'))
+  expect(cx('new')).toBeGreaterThan(digitX(0)); expect(cx('new')).toBeLessThan(digitX(1))
+})

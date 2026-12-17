@@ -25,7 +25,7 @@ interface Props {
 const rowY = (row: DivisionRow): number => row === 'quotient' ? QUOTIENT_Y : typeof row === 'number' ? DIVIDEND_Y + PITCH * row : DIVIDEND_Y
 
 /** An arrow hopping under the digits from a crossed-out point at x1 to where the point is now, x2, with its head there. */
-function hop(x1: number, x2: number, y: number): string {
+export function hop(x1: number, x2: number, y: number): string {
   const dip = 20
   // The curve ends heading along (x2 - x1) / 2, -dip; the head's two barbs lie either side of that direction.
   const angle = Math.atan2(-dip, (x2 - x1) / 2)
