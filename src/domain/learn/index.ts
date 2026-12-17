@@ -2,10 +2,11 @@ import { additionLesson } from './addition'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { multiplicationLesson } from './multiplication'
+import { orderLesson } from './order'
 import { subtractionLesson } from './subtraction'
 import type { AnyLesson } from './types'
 
-export type { AnyLesson, BoardRow, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Mark } from './types'
+export type { AnyLesson, BoardRow, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, LinesLesson, LinesStep, Mark, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -18,6 +19,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'div-long': [[824, 4], [1512, 6], [966, 23]].map(([a, b]) => () => divisionLesson(a, b)),
   'dec-multiply': [['1.2', '4'], ['3.4', '2.6'], ['2.35', '1.8']].map(([a, b]) => () => decimalMultiplyLesson(a, b)),
   'dec-divide': [['9.36', '4'], ['7.4', '4'], ['4.56', '1.2']].map(([a, b]) => () => decimalDivisionLesson(a, b)),
+  'order-of-ops': [
+    () => orderLesson([18, '-', 2, '×', '(', 4, '+', 3, ')']),
+    () => orderLesson([12, '÷', 3, '×', 5, '-', 6]),
+    () => orderLesson(['(', 25, '-', 7, ')', '÷', 6, '+', 4, '×', 9]),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */

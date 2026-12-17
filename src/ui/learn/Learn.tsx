@@ -5,6 +5,7 @@ import type { StudentSettings } from '../../domain/types'
 import { speakMath } from '../../domain/speakMath'
 import { speak } from '../speech'
 import { DivisionBoard } from './DivisionBoard'
+import { LinesBoard } from './LinesBoard'
 import { Whiteboard } from './Whiteboard'
 
 interface Props {
@@ -24,7 +25,9 @@ export function Learn({ skillId, settings, onBack }: Props) {
   const lesson = lessonFor(skillId, example)
   const say = lesson?.steps[step].say ?? ''
   // Decimal and money steps are read through speakMath, so 12.75 is "12 point 7 5" and $6.35 is dollars and cents.
-  const readAloud = (text: string): void => { void speak(lesson?.decimals === undefined ? text : speakMath(text)).then(r => { if (r === 'unavailable') setSpeechOff(true) }) }
+  // Lines of working always are: they hold signs and powers.
+  const spoken = lesson !== null && (lesson.board === 'lines' || lesson.decimals !== undefined)
+  const readAloud = (text: string): void => { void speak(spoken ? speakMath(text) : text).then(r => { if (r === 'unavailable') setSpeechOff(true) }) }
 
   useEffect(() => {
     if (settings.readAloud === 'auto' && say) readAloud(say)
@@ -41,7 +44,9 @@ export function Learn({ skillId, settings, onBack }: Props) {
       <p class="learn-title">{lesson.title}</p>
       {lesson.board === 'division'
         ? <DivisionBoard lesson={lesson} step={step} animate={!settings.reducedMotion} />
-        : <Whiteboard lesson={lesson} step={step} animate={!settings.reducedMotion} />}
+        : lesson.board === 'lines'
+          ? <LinesBoard lesson={lesson} step={step} animate={!settings.reducedMotion} />
+          : <Whiteboard lesson={lesson} step={step} animate={!settings.reducedMotion} />}
       <p class="learn-say" role="status" data-say>{say}</p>
       <p class="quiet">Step {step + 1} of {lesson.steps.length}</p>
       <div class="row">

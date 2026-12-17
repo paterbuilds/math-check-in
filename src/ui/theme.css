@@ -350,6 +350,16 @@ button.block-button { padding: 0; border: none; background: none; min-height: 0;
 body.contrast-high .wb-focus { fill: #ffffff; stroke: #000000; stroke-width: 3; }
 body.contrast-high .wb-carry, body.contrast-high .wb-sum { fill: #000000; stroke: #000000; }
 body.contrast-high .wb-strike { stroke: #000000; }
+/* The lines board is text: one line of working under another, "=" in a column of its own so the lines start together. */
+.wb-lines { box-sizing: border-box; max-width: 34rem; padding: 0.8rem 1.2rem; background: var(--surface); border: 3px solid var(--line); border-radius: 14px; font-size: clamp(1.5rem, 6vw, 2.3rem); line-height: 1.7; font-variant-numeric: tabular-nums; color: var(--text); }
+.wb-line { display: grid; grid-template-columns: 1.2em 1fr; }
+.wb-expr { white-space: pre-wrap; }
+.wb-lines sup { font-size: 0.6em; line-height: 0; }
+.wb-fresh { font-weight: 700; color: var(--accent); }
+.wb-under { padding-bottom: 0.04em; border-bottom: 0.1em solid var(--focus); }
+body.contrast-high .wb-fresh { color: #000000; }
+body.contrast-high .wb-under { border-bottom-color: #000000; }
+@keyframes wb-line-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* A new mark traces its outline like a marker stroke, then fills in. */
 @keyframes wb-write {
   0% { stroke-dashoffset: 260; fill-opacity: 0; }
@@ -357,4 +367,5 @@ body.contrast-high .wb-strike { stroke: #000000; }
   100% { stroke-dashoffset: 0; fill-opacity: 1; }
 }
 .wb-new { animation: wb-write 700ms ease-out backwards; }
-@media (prefers-reduced-motion: reduce) { .wb-new { animation: none; } }
+.wb-line.wb-new { animation: wb-line-write 600ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-new, .wb-line.wb-new { animation: none; } }

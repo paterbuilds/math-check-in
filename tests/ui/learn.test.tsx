@@ -186,3 +186,41 @@ test('decimal division crosses out the moved points, writes the new one and puts
   const newPoint = document.querySelector('[data-point="dividend"][data-col="1"]')!
   expect(document.querySelector('[data-hop="dividend"]')!.getAttribute('data-x2')).toBe(newPoint.getAttribute('cx'))
 })
+
+const boardLines = (): string[] => [...document.querySelectorAll('[data-line]')].map(e => e.textContent ?? '')
+
+test('the lines board writes one line per step under the last, underlines the part worked on and reads through speakMath', () => {
+  open('order-of-ops')
+  click('Learn')
+  expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+  expect(boardLines()).toEqual(['18 − 2 × (4 + 3)'])
+  expect(document.querySelectorAll('[data-under]').length).toBe(0)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 18 − 2 × (4 + 3).'))
+
+  click('Next step')
+  // The new line starts with "=", and the part it worked on is underlined in the line above.
+  expect(boardLines()).toEqual(['18 − 2 × (4 + 3)', '=18 − 2 × 7'])
+  expect(document.querySelector('[data-line="0"] [data-under]')?.textContent).toBe('(4 + 3)')
+  expect([...document.querySelectorAll('.wb-fresh')].map(e => e.textContent)).toEqual(['7'])
+  // Only the new line is animated.
+  expect([...document.querySelectorAll('.wb-new')].map(e => e.getAttribute('data-line'))).toEqual(['1'])
+
+  click('Next step'); click('Next step'); click('Next step')
+  expect(boardLines()).toEqual(['18 − 2 × (4 + 3)', '=18 − 2 × 7', '=18 − 14', '=4'])
+  expect([...document.querySelectorAll('[data-under]')].map(e => e.textContent)).toEqual(['(4 + 3)', '2 × 7', '18 − 14'])
+  expect(document.querySelector('[data-say]')?.textContent).toBe('18 − 2 × (4 + 3) is 4.')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 18 − 2 × (4 + 3). Working so far: 4.'))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('eighteen minus two times')
+  click('Back a step'); click('Back a step')
+  expect(boardLines().length).toBe(3)
+  click('Next step'); click('Next step')
+  click('Another example')
+  expect(screen.getByText('12 ÷ 3 × 5 − 6')).toBeTruthy()
+})
+
+test('reduced motion writes a line of working with no animation', () => {
+  open('order-of-ops', { reducedMotion: true })
+  click('Learn')
+  click('Next step')
+  expect(document.querySelectorAll('.wb-new').length).toBe(0)
+})

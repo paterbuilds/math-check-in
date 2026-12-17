@@ -81,4 +81,33 @@ export interface DivisionLesson {
   steps: DivisionStep[]
 }
 
-export type AnyLesson = Lesson | DivisionLesson
+/**
+ * One piece of a line of working: a number, a sign, a parenthesis or a space. A line is its spans written one after
+ * the other, so the writer puts the spaces in.
+ * sup: a power, written small and raised (text '3', sup '4' is 3 to the power 4; sup '-4' is a negative power).
+ * fresh: just worked out. Drawn bold as well as coloured, so colour is never the only cue.
+ * A fraction (a number over a number) will be one more kind of span with its own fields; nothing here assumes a span
+ * is plain text except spanText and the board's drawSpan.
+ */
+export interface Span { text: string; sup?: string; fresh?: true }
+
+export interface LinesStep {
+  say: string
+  /** The line this step writes under the last one. The board draws "=" in front of every line after the first. */
+  line?: Span[]
+  /** The spans (first to last, counting from 0) of the line above that this step works on: the board underlines them. */
+  under?: [number, number]
+  /** A side line of working that is not equal to the line above ("6 × 7 = 42"): drawn with no "=" in front. */
+  note?: true
+}
+
+/** Working written one line per step, each line under the last: order of operations, powers, signs. */
+export interface LinesLesson {
+  board: 'lines'
+  skillId: string
+  /** The problem as a heading: "18 − 2 × (4 + 3)". */
+  title: string
+  steps: LinesStep[]
+}
+
+export type AnyLesson = Lesson | DivisionLesson | LinesLesson
