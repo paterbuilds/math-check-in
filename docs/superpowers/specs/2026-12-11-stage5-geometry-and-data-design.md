@@ -1,7 +1,7 @@
 # Stage 5 — Geometry, Data and Statistics — Design
 
 Date: 2026-12-11
-Status: draft for approval
+Status: built (2026-12-16) on `plan/stage5-geometry-and-data`; not merged or deployed. See current-design.md for what changed in the build.
 Parent designs: `docs/superpowers/specs/2026-12-08-ged-math-diagnostic-design.md` (whole app) and the Stage 2, 3 and 4 designs. `docs/superpowers/current-design.md` says what holds now. Everything there still holds unless changed here. All rulings in `docs/superpowers/decisions.md` (1-R…, 2-R…, 3-P…, 3-S…, 4-P…, 4-T…, U-…) bind. That includes the Stage 4 cue-battery rulings 4-T7, 4-T8, 4-T10 and 4-T12. New rulings in this stage are numbered per part, as listed below. They go in that part's ledger during the build and are copied into `decisions.md` (prefix `5-`) at integration.
 - F1, F2… for the foundation and integration;
 - D1, D2… for Data;

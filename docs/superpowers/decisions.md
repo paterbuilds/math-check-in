@@ -1,10 +1,10 @@
 # Rulings index
 
-One row per ruling, so an id means one thing. Ids are prefixed by stage: `1-` Stage 1, `2-` Stage 2, `3-` Stage 3, `4-` Stage 4, `U-` a decision by the user.
+One row per ruling, so an id means one thing. Ids are prefixed by stage: `1-` Stage 1, `2-` Stage 2, `3-` Stage 3, `4-` Stage 4, `5-` Stage 5, `U-` a decision by the user.
 Code comments and ledgers keep their bare numbers (R13, S7). Use this table to tell which stage a bare number belongs to.
 
-As of 2026-12-10: Stage 3 complete (39ac184) and merged to master, ledger through S12. As of 2026-12-11: Stage 4 built on `plan/stage4-negatives-and-exponents` (not yet merged), ledger through T8. Add later rulings at the bottom of their section.
-Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stage 2, on the Stage 3 branch), the Stage 3 ledger (`.superpowers/sdd/2026-12-10-stage3-decimals-and-percent/progress.md` in the Stage 3 worktree, not in git yet), the Stage 4 ledger (`.superpowers/sdd/2026-12-10-stage4-negatives-and-exponents/progress.md` in the Stage 4 worktree; to be copied to `handoff/stage4-sdd-ledger.md`, 4-P2), and code comments.
+As of 2026-12-10: Stage 3 complete (39ac184) and merged to master, ledger through S12. As of 2026-12-11: Stage 4 merged to master and deployed, ledger through T13. As of 2026-12-16: Stage 5 built on `plan/stage5-geometry-and-data`, not merged or deployed; ledgers through P4 and F13 (foundation and integration), D24 (Data) and G31 (Geometry). Add later rulings at the bottom of their section.
+Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stage 2), `handoff/stage3-sdd-ledger.md` (Stage 3), `handoff/stage4-sdd-ledger.md` (Stage 4), `handoff/stage5-sdd-ledger.md` (Stage 5 foundation and integration: P, F and the user decisions U5-1..U5-4), `handoff/stage5-data-ledger.md` (Stage 5 Data: D), `handoff/stage5-geometry-ledger.md` (Stage 5 Geometry: G), and code comments. Stage 5 ledgers keep the part letter: 5-F7 is Ruling F7 in `stage5-sdd-ledger.md`.
 
 ## User decisions
 
@@ -20,6 +20,11 @@ Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stag
 | U-1210c | "Not yet" needs at least 2 misses | active; answers 2-R9 |
 | U-1210d | `money-count` is a prerequisite of `dec-add-sub` (money does not need Decimals) | active; reverses Stage 2 spec §1 |
 | U-1210e | Merge the money-spotcheck branch (`b7243d3`): the sweep defers same-strand prerequisites of a gated entry | active; supersedes 3-S2 |
+| U-1212a | Formula sheet shows the official GED sheet's full geometry part (confirmed 2026-12-12, "Keep full sheet") | active; confirms 5-F5 |
+| U-1216a | `pythagorean` no longer makes `sqrt` assumed; `sqrt` is asked itself (no assumed edge where the calculator has the key) (2026-12-16, U5-1) | active; carried out by 5-F10 |
+| U-1216b | `formula-sheet` waits on `circle-area` (not asked while `circle-area` is not yet), the same as the other strands' step-down rule (2026-12-16, U5-2) | active; supersedes 5-G25; built for every strand (5-F12), the Stage 1–4 effect awaits the user's sign-off |
+| U-1216c | Perimeter rectangle and fence items become typed answers instead of 2 choices (2026-12-16, U5-3) | active; carried out by 5-F11 |
+| U-1216d | Screen fit: the calculator opens as a bottom panel like the formula sheet; each new question (and a reload) scrolls to the top; the header progress tower is capped so pictures fit 1366 × 650 (2026-12-16, U5-4) | active; thermometer exception 5-F13 |
 
 ## Stage 1
 
@@ -123,3 +128,82 @@ Sources: `handoff/sdd-ledger.md` (Stage 1), `handoff/stage2-sdd-ledger.md` (Stag
 | 4-T11 | A typed exp-meaning tile item asks either the missing factor ("7² = 7 × ?", answer the base) or "How many 7s are multiplied together to make 7²?" (answer the exponent), half and half, never with the base equal to the exponent, so copying a number shown is right at most half the time. Tags: the exponent and base × exponent concept, the value lostTrack (missing factor); 1 concept, the base and the value lostTrack (how many) (final review I2) | active |
 | 4-T12 | The battery adds "farthest from the others" (the largest gap to its nearest neighbour, 3+ choices), as the fixed-width isolation rule is blind to small values; fairChoices and the exponent stories' singlesOut check it too (final review M1) | active |
 | 4-T13 | Final re-review N1 parked: exp-order-of-ops.story.patio at 3 choices leaves "drop the outlier, guess between the close pair" at 49.9% against the 48.3% bound (the hard "farthest" filter makes the key almost never the outlier). Follow-up: type patio at 3 choices, or add "not the farthest" to the battery | parked: follow-up |
+
+## Stage 5
+
+Bare numbers in the Stage 5 ledgers keep their part letter: P and F in `handoff/stage5-sdd-ledger.md`, D in `handoff/stage5-data-ledger.md`, G in `handoff/stage5-geometry-ledger.md`.
+
+| Id | Ruling | Status |
+|---|---|---|
+| 5-P1 | The live ledger is the tracked `handoff/stage5-sdd-ledger.md`, not the git-ignored workspace `progress.md`, so a fresh session can resume from the branch alone | active |
+| 5-P2 | F1's import and speak-hash tests are regression guards on unchanged source; they pass at once, RED is not required | active |
+| 5-P3 | `DataVisual` and `GeometryVisual` are defined in `types.ts` as `Extract`s of `VisualSpec` (data: table, bar, line, pie, dot plot; geometry: shape2d, circle, solid, unitGrid) | active |
+| 5-P4 | The plan's calculator `press(s, key)` means the existing `calcStep(s, key)`; the new keys are '√', 'x²', 'π' | active |
+| 5-F1 | The Stage 4 fixture student also knows `exp-evaluate` and `dec-multiply`, since `sci-notation` is never asked without its prerequisites | active |
+| 5-F2 | Picture cue rules (`pictureCues`): axis tick labels count as printed numbers; a dot plot labels every whole number from min to max; table numbers are labelled by their row; a choice matches tallest, shortest, first or last by value or category name; dot plots have no first/last rule; pictures without values are skipped | active |
+| 5-F3 | Shared types fixed in F3, since the parts cannot edit them later: pie `show: 'percent' \| 'fraction'`, the `rectangleWithHole` shape, documented trapezoid keys, `SHAPE2D_LABEL_KEYS`, bar/line length checks and a dot plot "tallest stack" rule | active |
+| 5-F4 | The R8 and mul-facts engine-test students know no Stage 5 skill; their premises are about Stages 1–4 | active |
+| 5-F5 | The formula-sheet panel shows the official GED sheet's full geometry part as printed (area, perimeter, circumference with π ≈ 3.14, surface area and volume, the Pythagorean theorem), without mean/median or GED branding. Design §4 wrongly assumed the basic formulas were left off. Cost: basic-formula items test applying a formula, not recalling it | active; confirmed by the user (U-1212a) |
+| 5-F6 | The engine test's §7.3 Exponents students know no Stage 5 skill (as 5-F4), since a mastered `pythagorean` made `sqrt` assumed; whether it should was put to the user | active; the question was answered by U-1216a (5-F10) |
+| 5-F7 | The per-part allowance checks retire in I1: the three bound files fold into one `KNOWS_EVERYTHING_BOUND`, set provisionally from the merged run and finally after U5-1..U5-4 | active (one bound, 312, in `tests/helpers/bounds.ts`) |
+| 5-F8 | `data.spec.ts` also runs in the `built` Playwright project; `geometry.spec.ts` stays dev-only because it imports `/src` modules in the page. Cost: Geometry pictures are not exercised on the build | active; supersedes 5-D21 |
+| 5-F9 | Integration tasks are composed by the controller (the plan's I-steps plus the ledger's to-dos and the U5 decisions) | active |
+| 5-F10 | U5-1: "the prerequisite's operation has a calculator key" is skill-map data (optional `Skill.calculatorKey`, set only on `sqrt` → √), not an id in the engine. An edge from a calculator-on skill to such a prerequisite is cut; an ancestor reached through any uncut path is still assumed | active (U-1216a) |
+| 5-F11 | U5-3: every perimeter choice item that would show fewer than 3 choices when asked at 3 or 4 is typed (rectangle, fence, baseboard and trim alike); at 2 choices unchanged. Cost: fewer perimeter choice items | active (U-1216c) |
+| 5-F12 | U5-2 applies to every strand, not only Stage 5: a skill is not asked while a same-strand prerequisite it builds on ended not yet. Cost: Stage 1–4 students with a not-yet prerequisite are no longer asked the skill above it; scoping it to Stage 5 is a one-line change | active; open: user sign-off on the Stage 1–4 effect |
+| 5-F13 | Legibility beats fit for the thermometer: the tallest (40 ticks) does not fit under its prompt at 1366 × 650 and is reached by scrolling. Cost: "every picture fits" holds for 11 of 12 kinds | active |
+| 5-D1 | `assertDrawable` lives in `items/data/drawable.ts` and rejects pictures that cannot be drawn readably (bar and line values on half steps within the axis, dot plots ≤ 20, pies of 2–6 slices summing to 100, tables ≤ 6 × 5) | active; extended by 5-D2 |
+| 5-D2 | Further drawing limits: a value axis a whole number of steps, at most 12; line graphs 2–12 points; dot plots spanning ≤ 20; fraction-pie denominators ≤ 20; pie slice labels ≤ 16 characters | active |
+| 5-D3 | A pie total prints "Total: $2,400" for money, else "Total: 40 people" | active |
+| 5-D4 | A table stays inside a figure with role img and the label "Table"; like every picture, its readings are not exposed to screen readers or read aloud | active |
+| 5-D5 | The Data allowance kept 20 questions of headroom above the measured max | ended: per-part allowances folded into one bound at I1 (5-F7) |
+| 5-D6 | `fairDataPick` kept a commented copy of `fairPick`'s loop until integration | superseded at I1: `fairPick` gained a `rules` hook and `fairDataPick` wraps it |
+| 5-D7 | Data word items keep the picture and put the story in the question (40 words cannot hold a table) | active |
+| 5-D8 | Bars sit between gridlines only on scales with a whole half step (2, 10, 50, 100); scales of 1s and 5s show whole steps | active |
+| 5-D9 | "Which is largest/smallest" items leave out the one picture rule that is the skill (tallest for largest, shortest for smallest); every other rule applies | active; not a cover for the denominator cue (5-D19) |
+| 5-D10 | Data spot-the-mistake items carry no picture; the prompt states the values or where bars end | active |
+| 5-D11 | `differenceSlips`/`totalSlips` take the misreadings as arguments, `gridNeighbours` is added, and `fairDataPick` scores "not printed" as a guess rule | active |
+| 5-D12 | Spot helpers move to `items/data/dataSpot.ts`; the data battery pools picture rates item by item | active |
+| 5-D13 | Line and pie rulings: a change names its direction (no sign tag); the biggest rise or drop is answered as an amount; the trend is a three-word choice with its own battery rules; fraction pies allowed; "together" (two slices' share) reads design §7.1's "a percent of a total"; × 10 slips only when not above the pie's total | active |
+| 5-D14 | Pie amount items show at most 3 choices (fair 4-choice sets about 1 in 100). Cost: more typed pie items | active |
+| 5-D15 | Every battery group judged must hold at least 150 items (seeds raised per template, or the template capped at fewer choices), so a pass is not luck | active; ported to the Geometry battery in I2 |
+| 5-D16 | Measures: the pad is fixed per template (mode-range number, median decimal, mean decimal or money); decimal-point and listed-value guess rules; the measure tag set; a dot plot's mode is exempt from the tallest-stack rule, a median never sits on the tallest stack | active |
+| 5-D17 | `median.visual` shows at most 3 choices | active |
+| 5-D18 | `probability` is not a Data entry: making it one moved its first question by less than one (it waits on `pct-convert`). Cost: one line in `data.ts` | active |
+| 5-D19 | "Largest denominator" is a guess cue, judged by the battery: fraction choice sets must hold a wrong with a denominator at least the key's, else another form, else typed; pie choices are scored in the picture's units | active |
+| 5-D20 | Probability: symbolic items are the bare statement; the tag set (odds, upside down, odds against, wrong count, decimal-point slips); one choice form per set, simplified, no percent choices on pies; word and symbolic items capped at 3 choices | active |
+| 5-D21 | `data.spec.ts` runs in the dev Playwright project only | superseded by 5-F8 |
+| 5-D22 | Sample-review fixes: the bills table holds utilities only (no rent); budget and paycheck pies fit their names and are not used for "largest part"; table cell items show at most 3 choices; the battery judges "not tallest stack" on dot plots | active; graph spot part amended by 5-D23 |
+| 5-D23 | A graph spot item's misread line shows another halfway value (one gridline step off), so every line's number has the same shape; a property test holds line-feature guesses at chance + 15 | active |
+| 5-D24 | The Data part runs no whole-branch review of its own; integration's final review (I2) covers both parts | active |
+| 5-G1 | G2 may edit `errors/geometry.ts` for "correct value left unrounded → unknown" | active |
+| 5-G2 | The controller fetches the official GED formula sheet and hands over a transcription; implementers never dispatch subagents | active |
+| 5-G3 | The formula-sheet e2e moves from G3 to G9, once calculator-on Geometry skills exist | active |
+| 5-G4 | The "roughly to scale" ranges live in `items/geometry/scale.ts` (`drawnToScale`); every template sets `notToScale` exactly when the picture is not drawn to scale | active |
+| 5-G5 | A rounded item carries its rounding place in `geoOperands.dims.roundPlaces`; a correct value typed unrounded is tagged `unknown`, never `formula` | active; extended by 5-G23 |
+| 5-G6 | The calculator keeps its 12-character display: 2 √ shows "1.4142135624"; the full value is kept for chaining | active |
+| 5-G7 | `piKeys`: the key is the π-key rounding, `alsoAccept` the π = 3.14 rounding; worked exactly on BigInt | active; extended by 5-G24 |
+| 5-G8 | Formula sheet sections are Area, Perimeter, Surface area and volume, and Pythagorean theorem; circumference is a Perimeter line, as on the sheet | active |
+| 5-G9 | One Escape closes one panel: the focused one, else the most recently opened; both close when the question changes | active |
+| 5-G10 | Items whose honest slips all fall on one side of the key are typed (perimeter triangle and missing side; the triangle half of trim); the Geometry tag list | active |
+| 5-G11 | `drawnToScale` is false when a number the drawing needs is unreadable, and checks slanted sides and L-shape proportions | active; extended by 5-G14, 5-G26, 5-G28 |
+| 5-G12 | Adding the two dimensions where the formula multiplies them is `formula`; 2s for s² and two sides added for a perimeter stay `concept` | active |
+| 5-G13 | A yard-less-patio item asked at 3 or 4 choices shows at least 3 or is typed (`minChoices`); the patio is at most 40% of the yard | active; extended to perimeter by 5-F11 |
+| 5-G14 | An L-shape's arm shares come from one function (`lShapeArms`) used by the renderer and `drawnToScale` | active |
+| 5-G15 | The Geometry engine test no longer requires every skill reached in the slip run: a skill above a not-yet prerequisite must be untested; a no-slip check requires every Geometry skill mastered or assumed | active; its "blocked" rule redefined by 5-G25, now by U-1216b |
+| 5-G16 | An L-shape's one derivable side is left unlabelled; "?" marks only the asked quantity | active |
+| 5-G17 | `area-composite`'s trapezoid (rectangle plus triangles) stays a word item; the pictured trapezoid belongs to `formula-sheet` | active |
+| 5-G18 | On a whole circle, r × 2 for r² was tagged `concept`; a half or quarter circle given as the whole is `formula` | tag part superseded by 5-G21 |
+| 5-G19 | Circles add three honest wrongs: (π × r)² `concept`, 2πr² `formula`, and the diameter given for the circumference `formula`; a typed wrong with extra places is rounded before matching | active |
+| 5-G20 | Half and quarter circles are word items with no picture | active |
+| 5-G21 | On a whole circle, the area item's 2πr is `formula` (the circumference picked from the sheet); on part circles r × 2 for r² stays `concept` | active |
+| 5-G22 | Circle-area spot-the-mistake items use π = 3.14 exactly and ask no rounding | active |
+| 5-G23 | An entry rounded one place too far (more places than asked, but the exact value rounded at its own places) is also `unknown` | active |
+| 5-G24 | Cone and sphere measures (÷ 3) are rounded exactly on BigInt (`piRationalRounded`); the rounded branch works for any π measure | active |
+| 5-G25 | The Geometry engine test's "blocked" rule followed the walk moving up from any mastered prerequisite, so `formula-sheet` could be reached while `circle-area` ended not yet | superseded by U-1216b (5-F12) |
+| 5-G26 | `drawnToScale` checks cone and pyramid slants and trapezoid legs against what the renderer draws | active |
+| 5-G27 | Right-triangle wrongs are worked exactly, roots rounded to the tenth; every `pythagorean` template is always typed (mixed choice sets were guessed by their form). Cost: `pythagorean` has no choice items | active (amended in G8 fix round 1) |
+| 5-G28 | One `rightTriangleAspect` sets a right triangle's shape for the renderer and `drawnToScale`; a labelled hypotenuse is checked. Cost: most ladders and ramps are captioned "Not drawn to scale" | active |
+| 5-G29 | A rounded item's choices are written with exactly the places the prompt asks ("44.0" beside "31.4") | active |
+| 5-G30 | Calculator-off Geometry items show no wrong choice above 999; the typed classifier keeps them. Cost: fewer perimeter choice items | active |
+| 5-G31 | Opening the formula sheet never moves the question: a panel fixed over the bottom of the screen with a Close button and its own scrolling body; focus goes in on open and back to the button on close | active; extended to the calculator by U-1216d |
