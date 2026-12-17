@@ -52,21 +52,42 @@ describe('cue battery over every Geometry choice template', () => {
   test('there are Geometry choice templates', () => {
     expect(GEOMETRY.length).toBeGreaterThanOrEqual(10)
   })
-  test('no single-rule guess, on the values, the picture or the answer form, beats chance + 15 points at n = 2, 3, 4 (1000 seeds, grouped by choice count)', () => {
-    const bad: string[] = []
+  /**
+   * Ruling D15, ported from the Data battery (final review I2 item 2): every group judged (template × n × choices shown)
+   * holds at least MIN_GROUP items, or its verdict is a coin flip. Seeds start at 1000 per template × n and grow in steps of
+   * 1000 until every group shown has MIN_GROUP items, up to MAX_SEEDS (the Data cap); a group still smaller fails loudly.
+   * GEOMETRY_FIGURES=1 prints each template's seeds, group sizes and worst rule.
+   */
+  const MIN_GROUP = 150, MAX_SEEDS = 40_000, STEP = 1000
+  test('no single-rule guess, on the values, the picture or the answer form, beats chance + 15 points at n = 2, 3, 4 (≥ 150 items per group, grouped by choice count)', () => {
+    const bad: string[] = [], small: string[] = [], sizes: string[] = []
     for (const t of GEOMETRY) {
       for (const n of [2, 3, 4] as const) {
-        const its = Array.from({ length: 1000 }, (_, i) => instantiate(t, createRng(i + 1), i + 1, n)).filter(i => i.choices)
+        const its: Item[] = []
+        let seeds = 0
+        const groupSizes = (): number[] => [2, 3, 4].map(size => its.filter(i => i.choices!.length === size).length)
+        do {
+          for (let s = seeds + 1; s <= seeds + STEP; s++) { const it = instantiate(t, createRng(s), s, n); if (it.choices) its.push(it) }
+          seeds += STEP
+        } while (seeds < MAX_SEEDS && groupSizes().some(k => k > 0 && k < MIN_GROUP))
+        sizes.push(`${t.id} n=${n}: ${seeds} seeds, groups 2/3/4 = ${groupSizes().join('/')}`)
         for (const size of [2, 3, 4]) {
           const group = its.filter(i => i.choices!.length === size)
-          for (const [rule, v] of [...Object.entries(cueRates(group)), ...Object.entries(pictureCueRates(group)), ...Object.entries(placesCueRates(group))]) {
+          if (!group.length) continue
+          if (group.length < MIN_GROUP) small.push(`${t.id} n=${n} (${size} choices): ${group.length} items in ${seeds} seeds`)
+          const rates = { ...cueRates(group), ...pictureCueRates(group), ...placesCueRates(group) }
+          const worst = Object.entries(rates).sort((x, y) => y[1] - x[1])[0]
+          if (worst) sizes.push(`  ${size} choices: worst ${worst[0]} ${(100 * worst[1]).toFixed(1)}% (bound ${(100 * cueBound(size)).toFixed(1)}%)`)
+          for (const [rule, v] of Object.entries(rates)) {
             if (v > cueBound(size) + 1e-9) bad.push(`${t.id} n=${n} (${size} choices, ${group.length} items): ${rule} ${(100 * v).toFixed(0)}%`)
           }
         }
       }
     }
+    if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GEOMETRY_FIGURES) console.log(sizes.join('\n'))
+    expect(small).toEqual([])
     expect(bad).toEqual([])
-  }, 300_000)
+  }, 600_000)
   /**
    * Templates that are always typed (their format kept). Every other template must keep a share of choice items, so a
    * template that goes fully typed by accident is caught here.
