@@ -30,6 +30,19 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 - The board is as tall as the lesson's last working row from step 1, and is never drawn taller than 470 px.
 - Writers in `division.ts`: `divisionLesson(a, b)` (`div-long`) and `decimalDivisionLesson(a, b)` (`dec-divide`, strings) share `divideSteps`. Method is standard bring-down (Michael, 2026-12-17). Both refuse numbers that leave a remainder, because the questions always divide evenly; a decimal keeps going by writing 0s after the dividend. Dividing by 10, 100 or 1000 (moving the point) is not taught yet.
 
+## The lines board
+- A lesson with `board: 'lines'` is a `LinesLesson` (`types.ts`), drawn by `src/ui/learn/LinesBoard.tsx`. A step is `{ say, line?, under?, note?, hops? }`. `line` is the line this step writes, as `Span[]`; a step with no `line` only talks.
+- The board is HTML text, not SVG: lines wrap, follow the text size, and need no measuring. It draws "=" in front of every line after the first, in a column of its own, so do not put "=" in the spans. `note: true` is a side line that is not equal to the line above ("6 × 7 = 42"): no "=" is drawn, and the writer puts its own "=" in the spans.
+- A `Span` is `{ text, sup?, fresh? }`. The writer owns the spacing: a space is a span of its own. `row('3', '×', { text: '3', fresh: true })` in `lines.ts` builds a line with a space between parts, so part n is span 2n. `sup` is a power ('4', or '-4' for a negative one). `fresh` is the number just worked out: bold and coloured.
+- `under: [first, last]` counts spans of the line above (the last step before this one that wrote a `line`) and underlines them. Underlines stay on the board.
+- `lineText(spans)` gives a line as plain text with superscript characters; tests read answers off the board with it. Every `say` and the board's label go through `speakMath` for every lines lesson (`Learn.tsx`), so write signs and powers as symbols ("−42", "3²") and they are read as words.
+- `hops` (in place of `line`) is a row of digits with the point moving: `{ digits, from, to, zeros? }`, `from` and `to` counting the digits left of the point. It is a small SVG inside the board, 56 units to 1 em so its digits match the text.
+- The board is as tall as the whole lesson from step 1 (1.7 em a line), so the step text does not move.
+- Writers: `orderLesson(toks, skillId)` in `order.ts` (`order-of-ops`, `exp-order-of-ops`; it steps with `nextOpIndex` and `applyAt` from `src/domain/items/orderOfOps.ts`, and names no acronym: Michael, 2026-12-17), `expMeaningLesson` and `expEvaluateLesson` in `powers.ts`, `negMulDivLesson` in `negatives.ts`, `fromScientificLesson` and `toScientificLesson` in `sci.ts` (hops, never "multiply by 1,000,000").
+- **Session 7, the fraction token:** add fields to `Span` (say `num` and `den`, each a string) and teach three places about them: `spanText` in `lines.ts` (write "3/4" so `speakMath` reads "three fourths"), `drawSpan` in `LinesBoard.tsx` (an inline-flex column: number, a border for the bar, number), and `LINE_EM` (a line holding a fraction is taller, so the board's height sum must count it, as it does for `hops`). Nothing else assumes a span is plain text. `under` and `fresh` then work on fractions with no change.
+- Sessions 8 and 9 need no board change: build lines with `row`, use `note` for side working, and copy the tests in `tests/domain/learn/order.test.ts` (its `lines` and `unders` helpers).
+- Screenshots: the Playwright script waits for `.whiteboard`; the lines board has that class too.
+
 ## Steps
 1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
 2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
@@ -66,7 +79,7 @@ Over Remote Control the preview server does not get its approval. Then use one n
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Next is session 4, the lines board. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
+Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Session 4 is done as well (the lines board: `order-of-ops`, `exp-order-of-ops`, `exp-meaning`, `exp-evaluate`, `neg-mul-div`, `sci-notation`). Next is session 5, the number line. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).
