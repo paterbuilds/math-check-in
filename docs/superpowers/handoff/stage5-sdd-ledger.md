@@ -126,3 +126,9 @@ Task I3 docs: complete (2d78435; review (Sonnet) ✅ — 77 rows: 5-P 4, 5-F 13,
 Task I3 checkpoint (at 2d78435): vitest 3589 passed / 6 skipped (60 files + 1 skipped); typecheck clean; npm run build OK (PWA precache 20 entries, 1141.93 KiB); build:single OK (dist-single/index.html 1,367.28 kB, gzip 780.36 kB); Playwright 34 passed (dev 27, built 7). Stage 1–4 backups import with identical statuses (exportImport.test, 84/84 in tests/storage); stage1–3 fixtures unchanged since 26526aa, stage4 added in F1. Teacher preview by eye: covered by the fit.spec / geometry.spec screenshots of every picture kind (u5c-shots), not a manual preview pass.
 I3: complete. Stopped for the user: merge to master? deploy? F12 sign-off. Never merged, pushed or deployed.
 User decisions 2026-12-16: F12 is confirmed (step-down in every strand). Merge to master is approved, but no deploy.
+
+## Deploy — 2026-12-17
+- User said "deploy". Deployed master 70f2b45 (Merge Stage 5) to https://math-check-in.netlify.app, deploy 6b24700fe6ce6e105adfdf0f.
+- Built in a clean detached worktree of master. Checks on 70f2b45: vitest 3,589 passed / 6 skipped; typecheck clean; `build` and `build:single` OK; Playwright 34/34 passed on installed Chrome; stage 1 backup import tests pass (in the vitest suite).
+- Live `index.html` references `assets/index-BUBrAIAn.js`, same as local dist. `sw.js` served with `Cache-Control: no-cache`.
+- Live matches master. The `learn-whiteboard` branch (Learn lessons, built on master) is not deployed.
