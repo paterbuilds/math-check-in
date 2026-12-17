@@ -3,6 +3,7 @@ import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { orderOnLineLesson } from './lineCompare'
 import { decCompareLesson } from './lineDecCompare'
+import { negMeaningLesson } from './lineMeaning'
 import { roundLesson } from './lineRound'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
@@ -53,6 +54,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => decCompareLesson('2.3', '2.38', { min: 2.25, max: 2.45, tick: 0.01, labelEvery: 5 }),
     () => decCompareLesson('0.41', '0.403', { min: 0.4, max: 0.42, tick: 0.001, labelEvery: 5 }),
   ],
+  'neg-meaning': [() => negMeaningLesson('floors', 3), () => negMeaningLesson('temperature', 6), () => negMeaningLesson('money', 9)],
 }
 
 /** Skills with a Learn lesson so far. */
