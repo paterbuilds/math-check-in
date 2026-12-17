@@ -4,6 +4,7 @@ import { renderDataVisual } from '../../src/ui/student/visuals/data'
 import { assertDrawable, percentToFraction } from '../../src/domain/items/data/drawable'
 import type { DataVisual } from '../../src/domain/types'
 import { percentFraction, printedNumbers } from '../helpers/pictureCues'
+import { contrastRatio } from '../../src/ui/blocks/Block'
 // @ts-expect-error -- node types are not installed (as the fixture generators); readFileSync is all this file uses
 import { readFileSync } from 'node:fs'
 
@@ -391,5 +392,41 @@ describe('assertDrawable (Ruling D1)', () => {
     expect(() => assertDrawable({ ...bar, values: [0, 5, 15, 40, 25, 35, 10] })).not.toThrow()
     expect(() => assertDrawable({ ...weeks, min: 10, max: 20, step: 2, series: [{ label: 'Lot A', values: [10, 11, 13, 20] }] })).not.toThrow()
     expect(() => assertDrawable({ ...dots, values: Array(20).fill(0) })).not.toThrow()
+  })
+})
+
+describe('gridline contrast (final review item 1)', () => {
+  const themeCss = readFileSync('src/ui/theme.css', 'utf8')
+  /** A colour variable from the theme block that starts with `selector`. */
+  const themeVar = (selector: string, name: string): string => {
+    const block = new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{[^}]*\\}`).exec(themeCss)![0]
+    return new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)![1]
+  }
+  const rgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  const hex = (c: number[]): string => `#${c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+  /** The colour a stroke of `fg` at `alpha` shows over `bg`. */
+  const blend = (fg: string, bg: string, alpha: number): string => hex(rgb(fg).map((v, i) => alpha * v + (1 - alpha) * rgb(bg)[i]))
+
+  it('draws every gridline at least 3:1 against the page in normal contrast', () => {
+    const text = themeVar(':root', 'text')
+    for (const v of [bar, hbar, line]) {
+      const { el, unmount } = draw(v)
+      const grids = [...el.querySelectorAll('.dv-grid')]
+      expect(grids.length).toBeGreaterThan(0)
+      for (const g of grids) {
+        const alpha = Number(g.getAttribute('stroke-opacity'))
+        for (const bg of [themeVar(':root', 'bg'), themeVar(':root', 'surface')]) {
+          expect(contrastRatio(blend(text, bg, alpha), bg)).toBeGreaterThanOrEqual(3)
+        }
+      }
+      unmount()
+    }
+  })
+
+  it('keeps gridlines in high contrast at least as strong as before (0.7, about 8.4:1)', () => {
+    const alpha = Number(/body\.contrast-high[^{]*\.dv-grid\s*\{\s*stroke-opacity:\s*([\d.]+)/.exec(dataCss)![1])
+    expect(alpha).toBeGreaterThanOrEqual(0.7)
+    const bg = themeVar('body.contrast-high', 'bg')
+    expect(contrastRatio(blend(themeVar('body.contrast-high', 'text'), bg, alpha), bg)).toBeGreaterThanOrEqual(8.4)
   })
 })

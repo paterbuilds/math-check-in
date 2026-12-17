@@ -10,6 +10,12 @@ type Pie = Extract<DataVisual, { kind: 'pieChart' }>
 type Dots = Extract<DataVisual, { kind: 'dotPlot' }>
 type Table = Extract<DataVisual, { kind: 'dataTable' }>
 
+/**
+ * Gridline strength in normal contrast: #1b1b1b at 0.55 over the page (#f7f6f2) blends to about #7e7e7c, 3.8:1, so
+ * the half-step readings that depend on gridlines meet 3:1 for graphics. data.css raises it to 0.7 in high contrast.
+ */
+const GRID_OPACITY = 0.55
+
 /** What each data picture is, for its aria-label: never a number or a reading. */
 const LABEL: Record<DataVisual['kind'], string> = {
   dataTable: 'Table',
@@ -146,7 +152,7 @@ function VerticalBars({ v }: { v: Bar }) {
       {values.map((t, i) => (
         <g key={t}>
           <line class={t === 0 ? 'dv-axis' : 'dv-grid'} data-gridline={t} x1={left} x2={right} y1={y(t)} y2={y(t)}
-            stroke="currentColor" stroke-width={t === 0 ? 3 : 1.5} stroke-opacity={t === 0 ? 1 : 0.4} />
+            stroke="currentColor" stroke-width={t === 0 ? 3 : 1.5} stroke-opacity={t === 0 ? 1 : GRID_OPACITY} />
           <text data-tick-label x={left - 8} y={y(t) + 5} text-anchor="end" font-size={FONT} fill="currentColor">{tickLabels[i]}</text>
         </g>
       ))}
@@ -179,7 +185,7 @@ function HorizontalBars({ v }: { v: Bar }) {
       {values.map((t, i) => (
         <g key={t}>
           <line class={t === 0 ? 'dv-axis' : 'dv-grid'} data-gridline={t} x1={x(t)} x2={x(t)} y1={top} y2={bottom}
-            stroke="currentColor" stroke-width={t === 0 ? 3 : 1.5} stroke-opacity={t === 0 ? 1 : 0.4} />
+            stroke="currentColor" stroke-width={t === 0 ? 3 : 1.5} stroke-opacity={t === 0 ? 1 : GRID_OPACITY} />
           <text data-tick-label x={x(t)} y={bottom + 22} text-anchor="middle" font-size={font} fill="currentColor">{tickLabels[i]}</text>
         </g>
       ))}
@@ -241,7 +247,7 @@ function LineGraph({ v }: { v: Line }) {
       {values.map((t, i) => (
         <g key={t}>
           <line class={i === 0 ? 'dv-axis' : 'dv-grid'} data-gridline={t} x1={left} x2={right} y1={y(t)} y2={y(t)}
-            stroke="currentColor" stroke-width={i === 0 ? 3 : 1.5} stroke-opacity={i === 0 ? 1 : 0.4} />
+            stroke="currentColor" stroke-width={i === 0 ? 3 : 1.5} stroke-opacity={i === 0 ? 1 : GRID_OPACITY} />
           <text data-tick-label x={left - 8} y={y(t) + 5} text-anchor="end" font-size={FONT} fill="currentColor">{tickLabels[i]}</text>
         </g>
       ))}
