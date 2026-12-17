@@ -6,6 +6,7 @@ import { decGridLesson, decMeaningLesson } from './chartDecimal'
 import { countOnLesson, makeTenLesson } from './dotsAdd'
 import { takeAwayLesson, thinkAdditionLesson, throughTenLesson } from './dotsSub'
 import { arrayLesson, breakApartLesson } from './dotsMul'
+import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { absLesson } from './lineAbs'
@@ -76,6 +77,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'add-facts': [() => countOnLesson(6, 3), () => makeTenLesson(8, 5), () => makeTenLesson(7, 9)],
   'sub-facts': [() => takeAwayLesson(9, 4), () => throughTenLesson(13, 5), () => thinkAdditionLesson(15, 8)],
   'mul-facts': [() => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
+  'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7)],
 }
 
 /** Skills with a Learn lesson so far. */
