@@ -118,6 +118,11 @@ export function openUnit(strand: StrandId, a: Analysis): Unit | null {
  * rule (never test a skill above a not-yet one) for skills with two same-strand prerequisites (formula-sheet waits on
  * circle-area as well as volume-box). An untested prerequisite does not stop it (it can be assumed from above). This is a
  * final state, not a wait, so it does not mark the strand blocked (Ruling R15).
+ *
+ * The rule (U5-2, Ruling F12), in every strand: no skill is walked into while a same-strand prerequisite ended not yet.
+ * Consequences, both intended: a reopened skill (Ruling R17) above a resolved not-yet prerequisite is not re-asked; and a
+ * skill the diagnostic tested but left unresolved stays unresolved once a prerequisite of it turns not yet. Neither
+ * stalls the strand: the walk skips the skill and moves on, and the strand can still finish.
  */
 function sameStrandNotYetBelow(skillId: string, a: Analysis): boolean {
   const strand = GRAPH.get(skillId).strand

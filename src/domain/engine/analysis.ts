@@ -10,7 +10,8 @@ export const GRAPH = buildGraph(SKILLS)
 /**
  * Ruling F10 (U5-1): an edge from a calculator-on skill to a prerequisite whose operation has a calculator key
  * (Skill.calculatorKey, e.g. pythagorean → sqrt) is cut — the student can press the key, so the skill shows nothing about
- * that prerequisite.
+ * that prerequisite. The cut keys on the intermediate skill's calculator flag, edge by edge (Ruling F10), not on the
+ * mastered skill a walk of ancestors starts from.
  */
 const cutEdge = (skillId: string, prereqId: string): boolean => GRAPH.get(skillId).calculator && GRAPH.get(prereqId).calculatorKey !== undefined
 
