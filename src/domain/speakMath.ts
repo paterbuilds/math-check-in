@@ -57,15 +57,15 @@ function speakPower(sup: string): string {
   return `to the ${neg ? 'negative ' : ''}${n === 0 ? 'zero' : ordinal(n)} power`
 }
 
-/** Stage 5 unit symbols (spec §8.5): one and many, British spelling for the metric ones. */
+/** Stage 5 unit symbols (spec §8.5): one and many, spelled as the prompts print them ("meters", final review I2). */
 const UNIT_WORDS: Record<string, [string, string]> = {
   in: ['inch', 'inches'], ft: ['foot', 'feet'], yd: ['yard', 'yards'], mi: ['mile', 'miles'],
-  mm: ['millimetre', 'millimetres'], cm: ['centimetre', 'centimetres'], m: ['metre', 'metres'], km: ['kilometre', 'kilometres'],
+  mm: ['millimeter', 'millimeters'], cm: ['centimeter', 'centimeters'], m: ['meter', 'meters'], km: ['kilometer', 'kilometers'],
 }
 /** "ft²", "in³": a unit symbol with a square or cube, not part of a longer word or power. */
 const SQUARE_CUBIC_UNIT = /(?<![A-Za-z])(in|ft|yd|mi|mm|cm|m|km)([²³])(?![⁰¹²³⁴⁵⁶⁷⁸⁹])/g
 
-/** "120 ft²" -> "120 square feet", "1 m²" -> "1 square metre" (one only after the number 1 itself). */
+/** "120 ft²" -> "120 square feet", "1 m²" -> "1 square meter" (one only after the number 1 itself). */
 function speakUnits(text: string): string {
   return text.replace(SQUARE_CUBIC_UNIT, (_m, u: string, sup: string, at: number, all: string) => {
     const one = /(?<![\d.,])1\s*$/.test(all.slice(0, at))
