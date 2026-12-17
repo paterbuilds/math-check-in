@@ -16,8 +16,8 @@ const LINE_EM = 1.7
 
 /** The hops row is a drawing, in SVG units; 56 units are 1 em of the board's text, so its digits match the lines. */
 const UNIT = 56
-const CELL = 46
-const PAD = 24
+const CELL = 60
+const PAD = 18
 const BASE_Y = 58
 const HOPS_HEIGHT = 112
 

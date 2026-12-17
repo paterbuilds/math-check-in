@@ -359,7 +359,8 @@ body.contrast-high .wb-strike { stroke: #000000; }
 .wb-under { padding-bottom: 0.04em; border-bottom: 0.1em solid var(--focus); }
 body.contrast-high .wb-fresh { color: #000000; }
 .wb-hops { display: block; width: auto; max-width: 100%; }
-.wb-zero { font-weight: 700; }
+/* Bold already thickens a written-in 0; the marker outline on top of it would fill the 0 in. */
+.wb-zero { font-weight: 700; stroke-width: 0; }
 .wb-hop-count { font-family: var(--font); font-size: 22px; font-weight: 700; fill: var(--focus); }
 body.contrast-high .wb-hop-count { fill: #000000; }
 body.contrast-high .wb-under { border-bottom-color: #000000; }
