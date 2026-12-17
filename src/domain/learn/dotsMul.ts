@@ -18,6 +18,20 @@ export function arrayLesson(r: number, c: number): ChartLesson {
   return { board: 'chart', skillId: 'mul-facts', title: `${r} × ${c}`, steps }
 }
 
+/** Equal groups: r groups filled one at a time with c dots, the count so far written under each. For 5 groups at most. */
+export function equalGroupsLesson(r: number, c: number): ChartLesson {
+  if (!fact(r, c) || r > 5) throw new RangeError(`equal groups needs 2 to 5 groups of 2 to 9, got ${r} × ${c}`)
+  const groups = (k: number): DotBlock[] => Array.from({ length: r }, (_v, g) => ({ cols: 2, outline: true as const, cells: rep('dot', g < k ? c : 0), ...(g < k ? { caption: String(c * (g + 1)) } : {}) }))
+  const steps: ChartStep[] = [
+    { say: `Find ${r} × ${c}. Think of it as ${r} groups with ${c} dots in each group.`, dots: { blocks: groups(0) } },
+    { say: `Fill the first group with ${c} dots. Write ${c} under it.`, dots: { blocks: groups(1) } },
+  ]
+  for (let k = 2; k <= r; k++) steps.push({ say: `Fill group ${k}. ${c * (k - 1)} and ${c} more is ${c * k}.`, dots: { blocks: groups(k) } })
+  steps.push({ say: `That is all ${r} groups. The last number is the total: ${r * c}.`, note: `${r} × ${c} = ${r * c}` })
+  steps.push({ say: `${r} × ${c} is ${r * c}. Counting by ${c}s gets you there: ${skip(c, r).join(', ')}.` })
+  return { board: 'chart', skillId: 'mul-facts', title: `${r} × ${c}`, steps }
+}
+
 /** Break apart: split every row of c into 5 and the rest, work out the two easier facts, then add them. For c from 6 to 9. */
 export function breakApartLesson(r: number, c: number): ChartLesson {
   if (!fact(r, c) || c < 6) throw new RangeError(`break apart needs rows of 6 to 9, got ${r} × ${c}`)

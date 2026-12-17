@@ -155,13 +155,13 @@ export function ChartBoard({ lesson, step, animate }: Props) {
     // A caption wider than its block pushes the blocks apart, so two captions never run together.
     const pad = Math.max(0, (Math.max(0, ...bs.map(b => (b.caption ?? '').length)) * 11.5 - inner) / 2)
     const left = (some(b => b.rowNumbers === true) ? 30 : 0) + pad
-    return { cols, rows: Math.max(...bs.map(rowsOf)), left, inner, width: left + inner + pad + (some(b => b.rowEnds !== undefined) ? 52 : 0), counts: some(b => b.counts !== undefined), caption: some(b => b.caption !== undefined) }
+    return { cols, rows: Math.max(...bs.map(rowsOf)), left, inner, width: left + inner + pad + (some(b => b.rowEnds !== undefined) ? 52 : 0), counts: some(b => b.counts !== undefined), caption: some(b => b.caption !== undefined), outline: some(b => b.outline === true) }
   })
   const total = shape.reduce((w, s) => w + s.width, 0) + GAP * Math.max(0, count - 1)
   const xs: number[] = []
   shape.reduce((x, s, i) => { xs[i] = x; return x + s.width + GAP }, (WIDTH - total) / 2)
   const top = all.some(d => d.arrow) ? 62 : 24
-  const tall = Math.max(0, ...shape.map(s => s.rows * P + (s.counts ? 28 : 0) + (s.caption ? 36 : 0)))
+  const tall = Math.max(0, ...shape.map(s => s.rows * P + (s.counts ? 28 : 0) + (s.caption ? 36 : 0) + (s.outline ? 10 : 0)))
   const height = top + tall + (hasNote ? 56 : 12) + 12
   const before = dots ? shown.slice(0, dots.at).reverse().find(s => s.dots)?.dots : undefined
   const now = dots !== undefined && dots.at === step
@@ -174,7 +174,7 @@ export function ChartBoard({ lesson, step, animate }: Props) {
         const was = before?.blocks[bi]
         const cx = (i: number): number => bx + (i % b.cols) * P + P / 2 + (b.split !== undefined && i % b.cols >= b.split ? SPLIT : 0)
         const cy = (i: number): number => top + Math.floor(i / b.cols) * P + P / 2
-        const under = top + s.rows * P + (s.counts ? 28 : 0)
+        const under = top + s.rows * P + (s.counts ? 28 : 0) + (s.outline ? 10 : 0)
         return (
           <g key={bi} data-block={bi}>
             {b.frame && <path class="wb-ch-frame" data-frame d={`M ${bx} ${top} h ${5 * P} v ${2 * P} h ${-5 * P} z M ${bx} ${top + P} h ${5 * P} ${[1, 2, 3, 4].map(k => `M ${bx + k * P} ${top} v ${2 * P}`).join(' ')}`} />}

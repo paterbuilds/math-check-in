@@ -77,7 +77,7 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
   - `chartDecimal.ts`: `decMeaningLesson(whole, part, places)` (the last word names the column the last digit sits in) and `decGridLesson(hundredths)` (full columns are tenths).
   - `dotsAdd.ts`: `countOnLesson` (adding 1 to 4) and `makeTenLesson` (sums of 11 and up); both start from the bigger number.
   - `dotsSub.ts`: `takeAwayLesson` (10 or fewer), `throughTenLesson` (11 to 18), `thinkAdditionLesson`.
-  - `dotsMul.ts`: `arrayLesson(r, c)` (a step a row, so keep registered examples to 6 rows) and `breakApartLesson(r, c)` (rows split into 5 and the rest).
+  - `dotsMul.ts`: `equalGroupsLesson(r, c)` (5 groups at most, the count so far under each), `arrayLesson(r, c)` (a step a row, so keep registered examples to 6 rows) and `breakApartLesson(r, c)` (rows split into 5 and the rest). `mul-facts` has four examples.
   - `dotsDiv.ts`: `shareLesson(total, groups)` (6 groups at most) and `rowsDivisionLesson(total, size)` (rows of the divisor until the total, then count the rows).
 - `tests/ui/learn.test.tsx` uses `read-table` as its skill with no lesson yet; change it when session 12 gives that skill one.
 

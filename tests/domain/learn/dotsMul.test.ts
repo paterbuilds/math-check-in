@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { arrayLesson, breakApartLesson } from '../../../src/domain/learn/dotsMul'
+import { arrayLesson, breakApartLesson, equalGroupsLesson } from '../../../src/domain/learn/dotsMul'
 import { lessonFor } from '../../../src/domain/learn'
 import { speakMath } from '../../../src/domain/speakMath'
 import { lastDots, lastNote, says, shortSteps, tally } from './chartHelpers'
@@ -23,6 +23,22 @@ test('4 × 6 as an array: a row at a time, counting by 6s', () => {
   expect(speakMath(says(l)[6])).toContain('four times six is twenty-four')
   expect(() => arrayLesson(1, 6)).toThrow()
   expect(() => arrayLesson(4, 10)).toThrow()
+})
+
+test('3 × 5 as equal groups: a group at a time, counting by 5s', () => {
+  const l = equalGroupsLesson(3, 5)
+  expect(says(l)).toEqual([
+    'Find 3 × 5. Think of it as 3 groups with 5 dots in each group.',
+    'Fill the first group with 5 dots. Write 5 under it.',
+    'Fill group 2. 5 and 5 more is 10.',
+    'Fill group 3. 10 and 5 more is 15.',
+    'That is all 3 groups. The last number is the total: 15.',
+    '3 × 5 is 15. Counting by 5s gets you there: 5, 10, 15.',
+  ])
+  expect(l.steps[0].dots!.blocks).toEqual([0, 1, 2].map(() => ({ cols: 2, outline: true, cells: [] })))
+  expect(l.steps[2].dots!.blocks.map(b => [b.cells.length, b.caption])).toEqual([[5, '5'], [5, '10'], [0, undefined]])
+  expect(lastNote(l)).toBe('3 × 5 = 15')
+  expect(() => equalGroupsLesson(6, 5)).toThrow()
 })
 
 test('7 × 8 broken apart: rows of 5 and rows of 3, then add', () => {
@@ -54,6 +70,15 @@ test('property: the dots on the board, the last count and the note all give the 
     expect(l.steps.length).toBe(r + 3)
     shortSteps(l)
   }))
+  fc.assert(fc.property(fc.integer({ min: 2, max: 5 }), f, (r, c) => {
+    const l = equalGroupsLesson(r, c)
+    expect(lastDots(l).blocks.length).toBe(r)
+    for (const b of lastDots(l).blocks) expect(b.cells.length).toBe(c)
+    expect(lastDots(l).blocks[r - 1].caption).toBe(String(r * c))
+    expect(tally(lastDots(l), 'dot')).toBe(r * c)
+    expect(lastNote(l)).toBe(`${r} × ${c} = ${r * c}`)
+    shortSteps(l)
+  }))
   fc.assert(fc.property(f, fc.integer({ min: 6, max: 9 }), (r, c) => {
     const l = breakApartLesson(r, c)
     expect(tally(lastDots(l), 'dot')).toBe(r * 5)
@@ -63,6 +88,6 @@ test('property: the dots on the board, the last count and the note all give the 
   }))
 })
 
-test('mul-facts has three registered examples: two arrays, then break apart', () => {
-  expect([0, 1, 2].map(k => [lessonFor('mul-facts', k)?.title, lessonFor('mul-facts', k)?.steps.length])).toEqual([['4 × 6', 7], ['6 × 7', 9], ['7 × 8', 6]])
+test('mul-facts has four registered examples: equal groups, two arrays, then break apart', () => {
+  expect([0, 1, 2, 3].map(k => [lessonFor('mul-facts', k)?.title, lessonFor('mul-facts', k)?.steps.length])).toEqual([['3 × 5', 6], ['4 × 6', 7], ['6 × 7', 9], ['7 × 8', 6]])
 })

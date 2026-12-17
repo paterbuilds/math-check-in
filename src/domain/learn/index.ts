@@ -5,7 +5,7 @@ import { placeValueLesson } from './chartValue'
 import { decGridLesson, decMeaningLesson } from './chartDecimal'
 import { countOnLesson, makeTenLesson } from './dotsAdd'
 import { takeAwayLesson, thinkAdditionLesson, throughTenLesson } from './dotsSub'
-import { arrayLesson, breakApartLesson } from './dotsMul'
+import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
@@ -76,7 +76,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'dec-meaning': [() => decMeaningLesson(0, 35, 2), () => decGridLesson(35), () => decMeaningLesson(0, 7, 2), () => decMeaningLesson(3, 8, 3)],
   'add-facts': [() => countOnLesson(6, 3), () => makeTenLesson(8, 5), () => makeTenLesson(7, 9)],
   'sub-facts': [() => takeAwayLesson(9, 4), () => throughTenLesson(13, 5), () => thinkAdditionLesson(15, 8)],
-  'mul-facts': [() => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
+  'mul-facts': [() => equalGroupsLesson(3, 5), () => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
   'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7)],
 }
 
