@@ -48,3 +48,37 @@ test('property: the note lists the numbers in the order an independent sort give
 test('compare-order has three registered examples, easiest first', () => {
   expect([0, 1, 2].map(k => lessonFor('compare-order', k)?.title)).toEqual(['Compare 58 and 47', 'Compare 4,830 and 4,760', 'Order 420, 385 and 460'])
 })
+
+const signed = { min: -10, max: 10, tick: 1, labelEvery: 2 }
+
+test('neg-compare: two negatives get the warning that the bigger-looking one is smaller', () => {
+  const l = orderOnLineLesson([-3, -7], signed, 'neg-compare')
+  expect(l).toMatchObject({ skillId: 'neg-compare', title: 'Compare −3 and −7' })
+  expect(says(l)).toEqual([
+    'Compare −3 and −7. On a number line, numbers get bigger as you go right.',
+    'Put −3 on the line. It is between −4 and −2.',
+    'Now put −7 on the line. It is between −8 and −6.',
+    '−7 is further left, so it is the smaller number. −3 is further right, so it is greater.',
+    'Careful: 7 is more than 3, but −7 is less than −3. Further below zero means smaller.',
+    '−7 is less than −3.',
+  ])
+  expect(lastNote(l)).toBe('−7 < −3')
+})
+
+test('neg-compare: a negative against a positive or 0, and three numbers in order', () => {
+  expect(says(orderOnLineLesson([2, -5], signed, 'neg-compare'))[4]).toBe('Any negative number is less than any positive number.')
+  expect(says(orderOnLineLesson([0, -5], signed, 'neg-compare'))[4]).toBe('Any negative number is less than 0.')
+  const l = orderOnLineLesson([-4, 1, -9], signed, 'neg-compare')
+  expect(says(l).slice(4)).toEqual([
+    'Read the points from left to right: −9, −4, 1. That is least to greatest.',
+    'Careful: 9 is more than 4, but −9 is less than −4. Further below zero means smaller.',
+    'From least to greatest: −9, −4, 1.',
+  ])
+  // Whole numbers with no negatives get no warning step.
+  expect(orderOnLineLesson([3, 8], signed).steps.length).toBe(5)
+})
+
+test('neg-compare has three registered examples, two negatives first', () => {
+  expect([0, 1, 2].map(k => lessonFor('neg-compare', k)?.title)).toEqual(['Compare −3 and −7', 'Compare 2 and −5', 'Order −4, 1 and −9'])
+  expect(lessonFor('neg-compare', 0)?.skillId).toBe('neg-compare')
+})

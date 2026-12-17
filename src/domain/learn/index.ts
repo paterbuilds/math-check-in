@@ -55,6 +55,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => decCompareLesson('0.41', '0.403', { min: 0.4, max: 0.42, tick: 0.001, labelEvery: 5 }),
   ],
   'neg-meaning': [() => negMeaningLesson('floors', 3), () => negMeaningLesson('temperature', 6), () => negMeaningLesson('money', 9)],
+  'neg-compare': [[-3, -7], [2, -5], [-4, 1, -9]].map(nums => () => orderOnLineLesson(nums, { min: -10, max: 10, tick: 1, labelEvery: 2 }, 'neg-compare')),
 }
 
 /** Skills with a Learn lesson so far. */
