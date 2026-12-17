@@ -33,3 +33,27 @@ export function expMeaningLesson(base: number, exp: number): LinesLesson {
     steps: [...writeOut(base, exp), { say: `${title} means ${times}. It does not mean ${fmt(base)} × ${exp}.` }],
   }
 }
+
+/**
+ * Working a power out: write it as a multiplication, then do one multiplication per line from the left
+ * (3 × 3 × 3 × 3, then 9 × 3 × 3, then 27 × 3, then 81).
+ */
+export function expEvaluateLesson(base: number, exp: number): LinesLesson {
+  check(base, exp)
+  const title = `${fmt(base)}${superText(String(exp))}`
+  const steps = writeOut(base, exp)
+  let sofar = base
+  for (let done = 1; done < exp; done++) {
+    const next = sofar * base
+    const left = exp - done - 1
+    const lead = exp === 2 ? 'Multiply.' : done === 1 ? 'Multiply the first two.' : left === 0 ? 'One more.' : 'Keep going from the left.'
+    steps.push({
+      say: `${lead} ${fmt(sofar)} times ${fmt(base)} is ${fmt(next)}.${done === 1 && left > 0 ? ` Write ${fmt(next)} and copy the rest.` : ''}`,
+      line: row({ text: fmt(next), fresh: true }, ...Array<string[]>(left).fill(['×', fmt(base)]).flat()),
+      under: [0, 4],
+    })
+    sofar = next
+  }
+  steps.push({ say: `${title} is ${fmt(sofar)}.` })
+  return { board: 'lines', skillId: 'exp-evaluate', title, steps }
+}

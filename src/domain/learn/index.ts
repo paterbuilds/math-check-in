@@ -3,7 +3,7 @@ import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { multiplicationLesson } from './multiplication'
 import { orderLesson } from './order'
-import { expMeaningLesson } from './powers'
+import { expEvaluateLesson, expMeaningLesson } from './powers'
 import { subtractionLesson } from './subtraction'
 import type { AnyLesson } from './types'
 
@@ -31,6 +31,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => orderLesson([2, '^', 3, '+', 4, '×', '(', 6, '-', 1, ')', '^', 2], 'exp-order-of-ops'),
   ],
   'exp-meaning': [[3, 4], [7, 2], [10, 5]].map(([b, e]) => () => expMeaningLesson(b, e)),
+  'exp-evaluate': [[3, 4], [2, 5], [6, 3]].map(([b, e]) => () => expEvaluateLesson(b, e)),
 }
 
 /** Skills with a Learn lesson so far. */
