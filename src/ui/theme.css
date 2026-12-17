@@ -364,6 +364,27 @@ body.contrast-high .wb-fresh { color: #000000; }
 .wb-hop-count { font-family: var(--font); font-size: 22px; font-weight: 700; fill: var(--focus); }
 body.contrast-high .wb-hop-count { fill: #000000; }
 body.contrast-high .wb-under { border-bottom-color: #000000; }
+.wb-line.wb-tall { align-items: center; min-height: 2.75em; line-height: 1.15; }
+.wb-mixed { white-space: nowrap; }
+.wb-frac { display: inline-flex; flex-direction: column; vertical-align: middle; margin: 0 0.1em; line-height: 1.15; text-align: center; white-space: nowrap; }
+.wb-frac-num { min-height: 1.15em; padding: 0 0.12em; }
+.wb-frac-den { padding: 0 0.12em; border-top: 0.08em solid currentColor; }
+.wb-bars { margin-bottom: 0.2em; }
+.wb-bar-row { display: flex; align-items: center; gap: 0.4em; padding-bottom: 0.3em; line-height: 1.15; }
+.wb-bar { display: block; flex: 0 1 11em; min-width: 0; height: auto; }
+.wb-bar-part { fill: var(--surface); stroke: var(--text); stroke-width: 3; }
+.wb-bar-part.wb-bar-shaded { fill: var(--accent); }
+.wb-bar-stripe { fill: none; stroke: var(--accent); stroke-width: 5; }
+.wb-bar-cross { stroke: var(--surface); stroke-width: 5; stroke-linecap: round; }
+.wb-bar-num { font-family: var(--font); font-size: 26px; font-weight: 700; fill: var(--text); }
+.wb-bar-num.wb-bar-on { fill: var(--surface); }
+.wb-bar-over { fill: none; stroke: var(--text); stroke-width: 2.5; }
+.wb-bar-over-bg { fill: var(--surface); }
+.wb-bar-frame { fill: none; stroke: var(--text); stroke-width: 3; }
+body.contrast-high .wb-bar-part.wb-bar-shaded { fill: #000000; stroke: #ffffff; stroke-width: 2; }
+body.contrast-high .wb-bar-stripe { stroke: #000000; }
+body.contrast-high .wb-bar-cross { stroke: #ffffff; }
+body.contrast-high .wb-bar-num.wb-bar-on { fill: #ffffff; }
 /* The number line board. Sizes are in the drawing's own units (640 wide). */
 .wb-nl { max-width: 40rem; }
 .wb-nl text { font-family: var(--font); font-variant-numeric: tabular-nums; fill: var(--text); }
@@ -432,5 +453,5 @@ body.contrast-high .wb-ch-group { fill: #ffffff; }
   100% { stroke-dashoffset: 0; fill-opacity: 1; }
 }
 .wb-new { animation: wb-write 700ms ease-out backwards; }
-.wb-line.wb-new { animation: wb-line-write 600ms ease-out backwards; }
-@media (prefers-reduced-motion: reduce) { .wb-new, .wb-line.wb-new { animation: none; } }
+.wb-line.wb-new, .wb-bars.wb-new { animation: wb-line-write 600ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-new, .wb-line.wb-new, .wb-bars.wb-new { animation: none; } }

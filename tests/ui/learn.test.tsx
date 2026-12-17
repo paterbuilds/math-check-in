@@ -376,3 +376,61 @@ test('the chart board draws counters: dots, rings for the second number, a dashe
   click('Next step')
   expect(document.querySelector('[data-note]')?.textContent).toBe('8 + 5 = 10 + 3 = 13')
 })
+
+const barParts = (): string[] => [...document.querySelectorAll('.wb-bar [data-part]')].map(e => e.getAttribute('data-part') ?? '')
+
+test('the lines board draws a bar picture above the working: equal parts, the shaded ones filled, a count in the parts', () => {
+  open('frac-meaning')
+  click('Learn')
+  expect(document.querySelector('.whiteboard')?.classList.contains('wb-lines')).toBe(true)
+  expect(document.querySelectorAll('.wb-bar').length).toBe(1)
+  expect(barParts()).toEqual(Array(8).fill('empty'))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 3 of 8 equal parts. A bar cut into 8 equal parts, 0 shaded.'))
+  // The picture is new on this step, so it is animated; no line of working is written yet.
+  expect(document.querySelectorAll('.wb-bars.wb-new').length).toBe(1)
+  expect(boardLines()).toEqual([])
+
+  click('Next step')
+  // The new picture takes the place of the last one: still one bar.
+  expect(barParts()).toEqual(['shaded', 'shaded', 'shaded', 'empty', 'empty', 'empty', 'empty', 'empty'])
+  expect(document.querySelectorAll('.wb-bar-shaded').length).toBe(3)
+  click('Next step')
+  expect([...document.querySelectorAll('.wb-bar text')].map(e => e.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+  // A number on a shaded part is drawn in the board colour so it shows on the fill.
+  expect(document.querySelectorAll('.wb-bar-num.wb-bar-on').length).toBe(3)
+  click('Next step')
+  expect([...document.querySelectorAll('.wb-bar text')].map(e => e.textContent)).toEqual(['1', '2', '3'])
+  click('Next step')
+  // A step that writes a line keeps the picture, and the picture is no longer new.
+  expect(document.querySelectorAll('.wb-bar').length).toBe(1)
+  expect(document.querySelectorAll('.wb-bars.wb-new').length).toBe(0)
+})
+
+test('a fraction is drawn as a number over a number and read as a fraction, never "slash"', () => {
+  open('frac-meaning')
+  click('Learn')
+  click('Next step'); click('Next step'); click('Next step'); click('Next step')
+  const f = document.querySelector('[data-line="0"] [data-frac]')!
+  expect(f.getAttribute('data-frac')).toBe('3/8')
+  expect(f.querySelector('.wb-frac-num')?.textContent).toBe('3')
+  expect(f.querySelector('.wb-frac-den')?.textContent).toBe('8')
+  // Just worked out: bold as well as coloured. Its line is a tall one.
+  expect(f.classList.contains('wb-fresh')).toBe(true)
+  expect(document.querySelector('[data-line="0"]')?.classList.contains('wb-tall')).toBe(true)
+  const label = screen.getByRole('img').getAttribute('aria-label')!
+  expect(label).toBe(speakMath('Whiteboard. 3 of 8 equal parts. A bar cut into 8 equal parts, 3 shaded. Working so far: 3/8.'))
+  expect(label).toContain('three eighths')
+  expect(label).not.toContain('slash')
+  click('Next step')
+  expect(document.querySelector('[data-say]')?.textContent).toBe('3/8 of the bar is shaded. It means 3 of 8 equal parts.')
+  click('Another example')
+  expect(screen.getByText('5 of 6 equal parts')).toBeTruthy()
+})
+
+test('a lines lesson with no fraction and no bar picture is drawn as before', () => {
+  open('order-of-ops')
+  click('Learn')
+  click('Next step')
+  expect(document.querySelectorAll('.wb-bars, .wb-bar, .wb-tall, [data-frac]').length).toBe(0)
+  expect(document.querySelector('.whiteboard')?.getAttribute('style')).toContain('calc(6.8em + 1.6rem)')
+})

@@ -1,5 +1,5 @@
-import type { Hops, LinesLesson, LinesStep, Span } from '../../domain/learn'
-import { lineText } from '../../domain/learn/lines'
+import type { FracBar, Hops, LinesLesson, LinesStep, Span } from '../../domain/learn'
+import { lineText, spanText } from '../../domain/learn/lines'
 import { speakMath } from '../../domain/speakMath'
 import { hop } from './DivisionBoard'
 
@@ -13,6 +13,18 @@ interface Props {
 
 /** Height of one line of working, in em of the board's text. */
 const LINE_EM = 1.7
+/** A line holding a fraction is taller: a number over a number. */
+const TALL_EM = 2.75
+
+/** A bar picture is a drawing, in SVG units; BAR_W units are BAR_EM em of the board's text. */
+const BAR_W = 480
+const BAR_H = 56
+const BAR_OVER = 36
+const BAR_EM = 11
+const barHeight = (b: FracBar): number => BAR_H + 8 + (b.over === undefined ? 0 : BAR_OVER)
+/** Room one bar takes, in em: its drawing, or the fraction written beside it when that is taller. */
+const barEm = (b: FracBar): number => Math.max((barHeight(b) / (BAR_W + 8)) * BAR_EM, b.label?.num === undefined ? 0 : 2.4) + 0.3
+const isTall = (line: Span[]): boolean => line.some(s => s.num !== undefined)
 
 /** The hops row is a drawing, in SVG units; 56 units are 1 em of the board's text, so its digits match the lines. */
 const UNIT = 56
@@ -22,15 +34,34 @@ const BASE_Y = 58
 const HOPS_HEIGHT = 112
 
 /** What a screen reader hears for the board: the problem and the newest line of working. */
-function boardLabel(lesson: LinesLesson, rows: LinesStep[]): string {
-  const last = rows.length > 1 ? rows[rows.length - 1] : undefined
+function boardLabel(lesson: LinesLesson, rows: LinesStep[], bars: FracBar[] | undefined): string {
+  // The first line is the problem itself, unless the lesson opens with a picture and writes its first line later.
+  const opens = lesson.steps[0].line || lesson.steps[0].hops ? 1 : 0
+  const last = rows.length > opens ? rows[rows.length - 1] : undefined
   const n = last?.hops ? Math.abs(last.hops.to - last.hops.from) : 0
   const working = last?.line ? lineText(last.line) : last?.hops ? `the point hops ${n} ${n === 1 ? 'place' : 'places'} to the ${last.hops.to > last.hops.from ? 'right' : 'left'}` : ''
-  return speakMath(`Whiteboard. ${lesson.title}.${working ? ` Working so far: ${working}.` : ''}`)
+  const picture = (bars ?? []).map(barWords).join(' ')
+  return speakMath(`Whiteboard. ${lesson.title}.${picture ? ` ${picture}` : ''}${working ? ` Working so far: ${working}.` : ''}`)
+}
+
+/** A bar in words, for a screen reader. */
+function barWords(b: FracBar): string {
+  const label = b.label ? ` for ${spanText(b.label)}` : ''
+  const over = b.over === undefined ? '' : ` standing for ${b.over}`
+  const striped = b.striped ? `, ${b.striped} more striped` : ''
+  const crossed = b.crossed ? `, ${b.crossed} of them crossed out` : ''
+  return `A bar${label}${over} cut into ${b.parts} equal parts, ${b.shaded} shaded${striped}${crossed}.`
 }
 
 /** One span: its text, with a power small and raised. A just-worked-out span is bold as well as coloured. */
 function drawSpan(s: Span, key: number) {
+  if (s.num !== undefined && s.den !== undefined) {
+    return (
+      <span key={key} class={`wb-mixed${s.fresh ? ' wb-fresh' : ''}`} data-frac={`${s.num}/${s.den}`}>
+        {s.text}<span class="wb-frac"><span class="wb-frac-num">{s.num}</span><span class="wb-frac-den">{s.den}</span></span>
+      </span>
+    )
+  }
   return (
     <span key={key} class={s.fresh ? 'wb-fresh' : undefined}>
       {s.text}{s.sup !== undefined && <sup>{s.sup.replace('-', '−')}</sup>}
@@ -76,20 +107,69 @@ function HopsRow({ hops, fresh }: { hops: Hops; fresh: boolean }) {
 }
 
 /**
+ * A bar cut into equal parts. Shaded parts are filled solid, parts being added are striped and parts being taken away
+ * have a cross over them, so pattern and shape tell them apart as well as colour.
+ */
+function Bar({ bar }: { bar: FracBar }) {
+  const top = bar.over === undefined ? 4 : BAR_OVER
+  const w = BAR_W / bar.parts
+  const x = (i: number): number => 4 + i * w
+  const striped = bar.striped ?? 0
+  return (
+    <div class="wb-bar-row">
+      <svg class="wb-bar" viewBox={`0 0 ${BAR_W + 8} ${barHeight(bar)}`} data-bar={bar.parts} style={{ flexBasis: `${BAR_EM}em` }}>
+        {bar.over !== undefined && (
+          <g>
+            <path class="wb-bar-over" d={`M4 ${top - 6} v-10 h${BAR_W} v10`} />
+            <rect class="wb-bar-over-bg" x={BAR_W / 2 + 4 - 12 * bar.over.length - 8} y="0" width={24 * bar.over.length + 16} height="30" />
+            <text class="wb-bar-num" data-over x={BAR_W / 2 + 4} y="25" text-anchor="middle">{bar.over}</text>
+          </g>
+        )}
+        {Array.from({ length: bar.parts }, (_v, i) => {
+          const kind = i < bar.shaded ? 'shaded' : i < bar.shaded + striped ? 'striped' : 'empty'
+          const crossed = kind === 'shaded' && i >= bar.shaded - (bar.crossed ?? 0)
+          const cell = bar.cells?.[i]
+          return (
+            <g key={i}>
+              <rect class={`wb-bar-part${kind === 'shaded' ? ' wb-bar-shaded' : ''}`} data-part={crossed ? 'crossed' : kind} x={x(i)} y={top} width={w} height={BAR_H} />
+              {kind === 'striped' && <path class="wb-bar-stripe" d={[0.25, 0.5, 0.75].map(f => `M${x(i) + w * f - 9} ${top + BAR_H - 5} L${x(i) + w * f + 9} ${top + 5}`).join(' ')} />}
+              {crossed && <path class="wb-bar-cross" d={`M${x(i) + w / 2 - 14} ${top + 12} l28 32 M${x(i) + w / 2 + 14} ${top + 12} l-28 32`} />}
+              {cell !== undefined && <text class={`wb-bar-num${kind === 'shaded' ? ' wb-bar-on' : ''}`} x={x(i) + w / 2} y={top + BAR_H / 2 + 9} text-anchor="middle">{cell}</text>}
+            </g>
+          )
+        })}
+        <rect class="wb-bar-frame" x="4" y={top} width={BAR_W} height={BAR_H} />
+      </svg>
+      {bar.label && <span class="wb-bar-label">{drawSpan(bar.label, 0)}</span>}
+    </div>
+  )
+}
+
+/**
  * A whiteboard that writes working one line per step, each line under the last and starting with "=". The part a
  * step works on is underlined in the line above; the number it makes is bold in the new line. It is text, not a
  * drawing, so a long line wraps and the text follows the student's text size.
  */
 export function LinesBoard({ lesson, step, animate }: Props) {
   const all = lesson.steps.map((s, si) => ({ s, si })).filter(r => r.s.line || r.s.hops)
-  const tall = all.reduce((sum, r) => sum + (r.s.hops ? HOPS_HEIGHT / UNIT : LINE_EM), 0)
+  // Room for the tallest bar picture any step draws, so the lines under it do not move when it changes.
+  const barsTall = Math.max(0, ...lesson.steps.map(s => (s.bars ? s.bars.reduce((sum, b) => sum + barEm(b), 0) : 0)))
+  const tall = (barsTall > 0 ? barsTall + 0.2 : 0) + all.reduce((sum, r) => sum + (r.s.hops ? HOPS_HEIGHT / UNIT : isTall(r.s.line!) ? TALL_EM : LINE_EM), 0)
   const rows = all.filter(r => r.si <= step)
+  // The newest bar picture up to this step takes the place of the one before.
+  const barStep = lesson.steps.reduce((found, s, si) => (si <= step && s.bars ? si : found), -1)
+  const bars = barStep < 0 ? undefined : lesson.steps[barStep].bars
   return (
     <div
-      class="whiteboard wb-lines" role="img" aria-label={boardLabel(lesson, rows.map(r => r.s))}
+      class="whiteboard wb-lines" role="img" aria-label={boardLabel(lesson, rows.map(r => r.s), bars)}
       // As tall as the whole lesson from step 1, so the step text under it does not move.
       style={{ minHeight: `calc(${tall.toFixed(1)}em + 1.6rem)` }}
     >
+      {barsTall > 0 && (
+        <div class={`wb-bars${barStep === step && animate ? ' wb-new' : ''}`} style={{ minHeight: `${barsTall.toFixed(2)}em` }}>
+          {(bars ?? []).map((b, i) => <Bar key={i} bar={b} />)}
+        </div>
+      )}
       {rows.map(({ s, si }, k) => {
         if (s.hops) {
           return (
@@ -103,7 +183,7 @@ export function LinesBoard({ lesson, step, animate }: Props) {
         // The step that writes the next line says which part of this one it worked on.
         const under = rows.slice(k + 1).find(r => r.s.line)?.s.under
         return (
-          <div key={si} class={`wb-line${si === step && animate ? ' wb-new' : ''}`} data-line={k}>
+          <div key={si} class={`wb-line${isTall(line) ? ' wb-tall' : ''}${si === step && animate ? ' wb-new' : ''}`} data-line={k}>
             <span class="wb-eq">{k > 0 && !s.note ? '=' : ''}</span>
             <span class="wb-expr">
               {under === undefined ? line.map(drawSpan) : [

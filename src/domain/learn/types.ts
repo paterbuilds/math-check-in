@@ -86,10 +86,19 @@ export interface DivisionLesson {
  * the other, so the writer puts the spaces in.
  * sup: a power, written small and raised (text '3', sup '4' is 3 to the power 4; sup '-4' is a negative power).
  * fresh: just worked out. Drawn bold as well as coloured, so colour is never the only cue.
- * A fraction (a number over a number) will be one more kind of span with its own fields; nothing here assumes a span
- * is plain text except spanText and the board's drawSpan.
+ * num and den: a fraction, num written over den with a bar between. text is then the whole number in front of it
+ * ('' for none), so a mixed number is one span. Both are strings, so a top can be a piece of working ("2 × 5").
  */
-export interface Span { text: string; sup?: string; fresh?: true }
+export interface Span { text: string; sup?: string; fresh?: true; num?: string; den?: string }
+
+/**
+ * A bar cut into equal parts, drawn above the lines of working. The first `shaded` parts are filled. striped: that
+ * many parts after the shaded ones, drawn with stripes (parts being added). crossed: that many of the last shaded
+ * parts, with a cross over each (parts being taken away). Shape and pattern tell them apart, never colour alone.
+ * cells: a number written in each part, from the left. over: what the whole bar stands for, written over a bracket.
+ * label: a fraction or number written beside the bar.
+ */
+export interface FracBar { parts: number; shaded: number; striped?: number; crossed?: number; cells?: string[]; over?: string; label?: Span }
 
 /**
  * A row of digits with the decimal point moving along it, drawn in place of a line: the old point crossed out, an
@@ -109,6 +118,8 @@ export interface LinesStep {
   note?: true
   /** A row of digits with the point hopping, in place of a line. */
   hops?: Hops
+  /** The bar picture as it now stands, one bar under the other; it takes the place of the last one. */
+  bars?: FracBar[]
 }
 
 /** Working written one line per step, each line under the last: order of operations, powers, signs. */

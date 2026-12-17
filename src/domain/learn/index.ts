@@ -9,6 +9,7 @@ import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
+import { fracMeaningLesson } from './fracMeaning'
 import { absLesson } from './lineAbs'
 import { orderOnLineLesson } from './lineCompare'
 import { decCompareLesson } from './lineDecCompare'
@@ -24,7 +25,7 @@ import { fromScientificLesson, toScientificLesson } from './sci'
 import { subtractionLesson } from './subtraction'
 import type { AnyLesson } from './types'
 
-export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
+export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -78,6 +79,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'sub-facts': [() => takeAwayLesson(9, 4), () => throughTenLesson(13, 5), () => thinkAdditionLesson(15, 8)],
   'mul-facts': [() => equalGroupsLesson(3, 5), () => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
   'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7)],
+  'frac-meaning': [[3, 8], [5, 6], [5, 5]].map(([n, d]) => () => fracMeaningLesson(n, d)),
 }
 
 /** Skills with a Learn lesson so far. */
