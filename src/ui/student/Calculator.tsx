@@ -109,7 +109,7 @@ export function calcStep(s: CalcState, key: string): CalcState {
  */
 const KEYS = ['7', '8', '9', '÷', 'Clear', '4', '5', '6', '×', '√', '1', '2', '3', '−', 'x²', '0', '.', '=', '+', 'π']
 const KEY_LABEL: Record<string, string> = {
-  '÷': 'Divide', '×': 'Times', '−': 'Minus', '+': 'Plus', '=': 'Equals', '.': 'Point', '√': 'Square root', 'x²': 'Square', 'π': 'Pi',
+  '÷': 'Divide', '×': 'Times', '−': 'Minus', '+': 'Plus', '=': 'Equals', '.': 'Point', '√': 'Square root', 'x²': 'X squared', 'π': 'Pi',
   Clear: 'Clear',
 }
 const keyName = (k: string): string => KEY_LABEL[k] ? `Calculator ${KEY_LABEL[k].toLowerCase()}` : `Calculator ${k}`

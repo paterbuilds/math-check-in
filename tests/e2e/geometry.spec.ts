@@ -203,7 +203,7 @@ test('a Pythagorean item is worked with x² and √ on the calculator and graded
   const { a, b } = item.geoOperands!.dims
 
   await page.getByRole('button', { name: 'Calculator', exact: true }).click()
-  await calc(page, [...digits(a), 'square', 'plus', ...digits(b), 'square', 'equals', 'square root'])
+  await calc(page, [...digits(a), 'x squared', 'plus', ...digits(b), 'x squared', 'equals', 'square root'])
   const shown = Number(await page.locator('[data-calc-display]').innerText())
   expect(shown).toBeCloseTo(Math.sqrt(a * a + b * b), 6)
   const answer = shown.toFixed(1)

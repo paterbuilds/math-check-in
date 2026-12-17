@@ -211,13 +211,13 @@ describe('the calculator keypad', () => {
   const tap = (name: string): boolean => fireEvent.click(screen.getByRole('button', { name }))
   const shown = (): string => document.querySelector('[data-calc-display]')!.textContent ?? ''
 
-  test('four rows of five keys: Clear, √, x² and π form the fifth column, named "clear", "square root", "square" and "pi" (U5-4)', () => {
+  test('four rows of five keys: Clear, √, x² and π form the fifth column, named "clear", "square root", "x squared" and "pi" (U5-4)', () => {
     render(h(Calculator, null))
     const keys = [...document.querySelectorAll('.calc-keys > button')]
     expect(keys).toHaveLength(20)
     const column = [4, 9, 14, 19].map(i => keys[i])
     expect(column.map(b => b.textContent)).toEqual(['Clear', '√', 'x²', 'π'])
-    expect(column.map(b => b.getAttribute('aria-label'))).toEqual(['Calculator clear', 'Calculator square root', 'Calculator square', 'Calculator pi'])
+    expect(column.map(b => b.getAttribute('aria-label'))).toEqual(['Calculator clear', 'Calculator square root', 'Calculator x squared', 'Calculator pi'])
     expect(keys.filter((_, i) => i % 5 !== 4).map(b => b.textContent).join(' ')).toBe('7 8 9 ÷ 4 5 6 × 1 2 3 − 0 . = +')
     expect(keys.every(b => (b as HTMLButtonElement).type === 'button')).toBe(true)
   })
@@ -226,7 +226,7 @@ describe('the calculator keypad', () => {
     render(h(Calculator, null))
     for (const k of ['Calculator 4', 'Calculator 9', 'Calculator square root']) tap(k)
     expect(shown()).toBe('7')
-    for (const k of ['Calculator square', 'Calculator times', 'Calculator pi', 'Calculator equals']) tap(k)
+    for (const k of ['Calculator x squared', 'Calculator times', 'Calculator pi', 'Calculator equals']) tap(k)
     expect(shown()).toBe('153.93804003')
     for (const k of ['Calculator clear', 'Calculator 1', 'Calculator minus', 'Calculator 5', 'Calculator equals', 'Calculator square root']) tap(k)
     expect(shown()).toBe('Can’t take the root of a negative')
