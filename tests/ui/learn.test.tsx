@@ -224,3 +224,13 @@ test('reduced motion writes a line of working with no animation', () => {
   click('Next step')
   expect(document.querySelectorAll('.wb-new').length).toBe(0)
 })
+
+test('a power is drawn small and raised on the lines board', () => {
+  open('exp-order-of-ops')
+  click('Learn')
+  expect(document.querySelector('[data-line="0"] sup')?.textContent).toBe('2')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 5 + 3² × 2.'))
+  click('Next step')
+  expect(document.querySelector('[data-line="0"] [data-under]')?.textContent).toBe('32')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('three squared')
+})

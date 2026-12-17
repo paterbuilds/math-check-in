@@ -14,15 +14,17 @@ const isOp = (t: Tok): t is Op => typeof t === 'string' && t in RANK
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1)
 
 /**
- * Tokens as spans, with `at[k]` the span that token k is drawn in. A power is drawn on the span before it, and the
- * spaces are spans of their own.
+ * Tokens as spans, with `at[k]` the span that token k is drawn in. A power is drawn on the span before it (after a
+ * parenthesis it is a span of its own, so the parentheses can be underlined without it), and the spaces are spans of
+ * their own.
  */
 function spansOf(toks: Tok[], freshAt = -1): { spans: Span[]; at: number[] } {
   const spans: Span[] = []
   const at: number[] = []
   toks.forEach((t, k) => {
     if (t === '^' || toks[k - 1] === '^') {
-      if (t !== '^') spans[spans.length - 1] = { ...spans[spans.length - 1], sup: String(t) }
+      if (t !== '^' && toks[k - 2] === ')') spans.push({ text: '', sup: String(t) })
+      else if (t !== '^') spans[spans.length - 1] = { ...spans[spans.length - 1], sup: String(t) }
       at[k] = spans.length - 1
       return
     }

@@ -24,6 +24,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => orderLesson([12, '÷', 3, '×', 5, '-', 6]),
     () => orderLesson(['(', 25, '-', 7, ')', '÷', 6, '+', 4, '×', 9]),
   ],
+  'exp-order-of-ops': [
+    () => orderLesson([5, '+', 3, '^', 2, '×', 2], 'exp-order-of-ops'),
+    () => orderLesson(['(', 9, '-', 5, ')', '^', 2, '÷', 8], 'exp-order-of-ops'),
+    () => orderLesson([2, '^', 3, '+', 4, '×', '(', 6, '-', 1, ')', '^', 2], 'exp-order-of-ops'),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
