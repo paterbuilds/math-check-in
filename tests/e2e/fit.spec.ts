@@ -161,6 +161,24 @@ const promptClear = (page: Page): Promise<boolean> => page.locator('[data-prompt
   return r.top >= 0 && r.bottom <= innerHeight && !covered
 })
 
+/**
+ * The dock over its panels (final review I2 item 7): with both panels open they meet with no gap, so every point along
+ * the seam, from the panels' tops to the bottom of the screen, is a panel's own (no page shows or takes a click there);
+ * with the calculator alone, the dock left of it lets the page through.
+ */
+const dockSeam = (page: Page): Promise<{ gap: number; seamCovered: boolean; leftOfCalcIsPage: boolean | null }> => page.evaluate(() => {
+  const calc = document.querySelector('.calc-panel')!.getBoundingClientRect()
+  const sheet = document.querySelector('.formula-sheet')?.getBoundingClientRect()
+  const inPanel = (x: number, y: number): boolean => !!document.elementFromPoint(x, y)?.closest('.tool-panel')
+  if (!sheet) {
+    const x = calc.left - 4
+    return { gap: 0, seamCovered: true, leftOfCalcIsPage: x > 0 ? !document.elementFromPoint(x, calc.top + calc.height / 2)?.closest('.panel-dock') : null }
+  }
+  const ys = Array.from({ length: 9 }, (_, i) => Math.max(sheet.top, calc.top) + 1 + (i / 8) * (innerHeight - 2 - Math.max(sheet.top, calc.top)))
+  const xs = [sheet.right - 1, (sheet.right + calc.left) / 2, calc.left + 1]
+  return { gap: calc.left - sheet.right, seamCovered: ys.every(y => xs.every(x => inPanel(x, y))), leftOfCalcIsPage: null }
+})
+
 const toTop = (page: Page): Promise<void> => page.evaluate(() => window.scrollTo(0, 0))
 const pageScroll = (page: Page): Promise<number> => page.evaluate(() => Math.round(window.scrollY))
 const shot = async (page: Page, name: string): Promise<void> => { if (env.U5C_SHOTS) await page.screenshot({ path: `${env.U5C_SHOTS}/${name}.png` }) }
@@ -303,6 +321,7 @@ test('the calculator panel and both panels at normal and xl text: nothing moves,
     for (const k of ['clear', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2']) await button(page, `Calculator ${k}`).click()
     await expect(page.locator('[data-calc-display]')).toHaveText('123456789012')
     expect(await page.locator('[data-calc-display]').evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), `${size}: 12 digits fit`).toBe(true)
+    expect((await dockSeam(page)).leftOfCalcIsPage, `${size}: the dock left of the calculator lets the page through`).not.toBe(false)
     const calcBox = (await page.locator('.calc-panel').boundingBox())!
     const key = (await button(page, 'Calculator 5').boundingBox())!
     if (size === 'normal') await shot(page, 'calculator-open')
@@ -314,6 +333,9 @@ test('the calculator panel and both panels at normal and xl text: nothing moves,
     await expect(page.locator('.calc-panel')).toBeInViewport({ ratio: 1 })
     expect((await page.locator('.calc-panel').boundingBox())!, `${size}: the calculator stays put when the sheet opens`).toEqual(calcBox)
     await expect(page.locator('[data-sheet-line]').first()).toBeInViewport({ ratio: 1 })
+    const seam = await dockSeam(page)
+    expect(Math.abs(seam.gap), `${size}: the sheet meets the calculator with no gap`).toBeLessThanOrEqual(0.5)
+    expect(seam.seamCovered, `${size}: nothing of the page shows or is clickable between the panels`).toBe(true)
     const sheetBox = (await page.locator('.formula-sheet').boundingBox())!
     if (size === 'normal') await shot(page, 'both-panels-open')
     if (size === 'xl') await shot(page, 'both-panels-open-xl')
@@ -332,6 +354,37 @@ test('the calculator panel and both panels at normal and xl text: nothing moves,
     expect(await where(page), `${size}: nothing moved after both closed`).toEqual(before)
   }
   log(`${item.id}: "${item.prompt}"\n${report.join('\n')}`)
+})
+
+test('on a short window the calculator keys stay at least 24 px tall and the panel body scrolls to every key (final review I2 item 9)', async ({ page }) => {
+  test.setTimeout(120_000)
+  await fullTower(page)
+  const item = itemsOf(s => s === 'geometry', ['solid'], 6).filter(it => it.skillId === 'formula-sheet' && !it.choices)[0]
+  const report: string[] = []
+  for (const [height, size] of [[360, 'normal'], [360, 'xl'], [650, 'normal'], [650, 'xl']] as const) {
+    await page.setViewportSize({ width: CHROMEBOOK.width, height })
+    await show(page, item, { textSize: size })
+    await button(page, 'Calculator').click()
+    const keys = page.locator('.calc-keys > button')
+    const heights = await keys.evaluateAll(bs => bs.map(b => b.getBoundingClientRect().height))
+    expect(Math.min(...heights), `${height} px, ${size}: every key at least 24 px tall`).toBeGreaterThanOrEqual(24)
+    // The last key is reached by scrolling the panel body, and works.
+    for (const k of ['3', 'times', '2', 'equals']) {
+      const key = button(page, `Calculator ${k}`)
+      await key.scrollIntoViewIfNeeded()
+      expect(await key.evaluate(e => {
+        const r = e.getBoundingClientRect()
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return top !== null && (e === top || e.contains(top))
+      }), `${height} px, ${size}: Calculator ${k} reachable`).toBe(true)
+      await key.click()
+    }
+    await expect(page.locator('[data-calc-display]')).toHaveText('6')
+    report.push(`${height} px, ${size}: keys ${Math.min(...heights).toFixed(1)} px tall`)
+    await button(page, 'Close calculator').click()
+  }
+  await page.setViewportSize(CHROMEBOOK)
+  log(report.join('\n'))
 })
 
 test('a new question and a reload start at the top of the page', async ({ page }) => {

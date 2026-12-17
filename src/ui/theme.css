@@ -145,6 +145,8 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
+/* Not capped to the viewport, unlike the other pictures (Ruling F13): legibility beats fit — its ticks stay at least 8 px
+   apart and its labels at body size, so on a short screen the page scrolls rather than the scale shrinking. */
 .thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
 /* Squares of tiles and cubes of blocks (Stage 4): square drawings 15rem (240 px) wide; the max-height backstop keeps them
    clear of the pad on a short Chromebook screen at larger text sizes. */
@@ -178,7 +180,7 @@ div.worked-line { border: 2px solid transparent; }
 html:has(.question.panel-open) { scroll-padding-bottom: calc(var(--panel-h) + 1rem); }
 .panel-dock {
   position: fixed; z-index: 10; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: min(52rem, 100%); height: var(--panel-h); display: flex; justify-content: flex-end; gap: 0.5rem; pointer-events: none;
+  width: min(52rem, 100%); height: var(--panel-h); display: flex; justify-content: flex-end; gap: 0; pointer-events: none;
 }
 .panel-dock.with-calc { width: min(72rem, 100%); }
 .tool-panel {
@@ -187,6 +189,10 @@ html:has(.question.panel-open) { scroll-padding-bottom: calc(var(--panel-h) + 1r
   box-shadow: 0 -0.25rem 1rem rgba(0, 0, 0, 0.25);
 }
 body.contrast-high .tool-panel { border-width: 3px; border-bottom: none; box-shadow: none; }
+/* Two panels meet with no gap (final review I2 item 7: a gap showed the page, a stray label letter, between them): the
+   calculator's left border is the one between them, the inner corners are square, and neither shadow falls on the other. */
+.panel-dock > .tool-panel:has(+ .tool-panel) { border-right: none; border-top-right-radius: 0; clip-path: inset(-2rem 0 0 -2rem); }
+.panel-dock > .tool-panel + .tool-panel { border-top-left-radius: 0; clip-path: inset(-2rem -2rem 0 0); }
 .panel-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0.5rem 0.25rem 1rem; border-bottom: 2px solid var(--line); }
 .panel-title { font-size: 1.05rem; font-weight: 700; margin: 0; }
 button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
@@ -210,7 +216,8 @@ button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
    are; it keeps its size when a message wraps ("Can’t take the root of a negative"), and the keys sit beside it, so
    nothing shifts (Task G2 minor). */
 .calc-panel { flex: none; }
-.calc-body { padding: 0.4rem 0.75rem; }
+/* The body scrolls if the keys' floor does not fit (a short window). */
+.calc-body { padding: 0.4rem 0.75rem; overflow-y: auto; }
 .calculator { display: flex; gap: 0.75rem; height: 100%; }
 .calc-display {
   flex: none; width: 11.5rem; min-height: 3.5rem; display: flex; align-items: center; justify-content: flex-end;
@@ -218,7 +225,10 @@ button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
 }
 /* A message wraps rather than being cut off. */
 .calc-display[data-message] { font-size: 1rem; }
-.calc-keys { flex: none; display: grid; grid-template-columns: repeat(4, 2.5rem) 3.2rem; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 0.3rem; }
+/* Each key row shares the body's height, with a floor of 1.2rem (24 px at the normal text size, more at larger sizes; final
+   review I2 item 9) so a key never gets too small to tap. 1.2rem, not more: at xl text in a 650 px window the keys are
+   about 40 px tall, and a higher floor would make them scroll there. */
+.calc-keys { flex: none; display: grid; grid-template-columns: repeat(4, 2.5rem) 3.2rem; grid-template-rows: repeat(4, minmax(1.2rem, 1fr)); gap: 0.3rem; }
 .calc-keys button { min-height: 0; padding: 0; line-height: 1; }
 .calc-keys .calc-clear { font-size: 0.85rem; }
 
