@@ -13,7 +13,7 @@ const EXAMPLES: Record<string, (() => Lesson)[]> = {
   'sub-across-zeros': [[503, 268], [800, 356], [3004, 1278]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-across-zeros')),
   'dec-add-sub': [() => decimalLesson('4.5', '12.75', '+', 'dec-add-sub'), () => decimalLesson('12.4', '3.85', '−', 'dec-add-sub'), () => decimalLesson('15', '6.38', '−', 'dec-add-sub')],
   'money-change': [['10.00', '4.27'], ['20.00', '13.65'], ['50.00', '32.89']].map(([a, b]) => () => decimalLesson(a, b, '−', 'money-change')),
-  'mul-multidigit': [() => multiplicationLesson(23, 4), () => multiplicationLesson(68, 7), () => multiplicationLesson(306, 8)],
+  'mul-multidigit': [() => multiplicationLesson(68, 7), () => multiplicationLesson(47, 36), () => multiplicationLesson(253, 48)],
 }
 
 /** Skills with a Learn lesson so far. */

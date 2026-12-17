@@ -3,8 +3,12 @@
  * A lesson is plain data, so it works offline and every step can be tested.
  */
 
-/** Rows of a stacked sum, top to bottom: carried or regrouped digits (small), the two numbers, the answer. */
-export type BoardRow = 'carry' | 'top' | 'bottom' | 'sum'
+/**
+ * Rows of a stacked sum, top to bottom: carried or regrouped digits (small), the two numbers, the answer.
+ * A lesson with partials also has carry2 (small, above carry: the second row's carries), the two partial-product rows
+ * part1 and part2 under the first line, and sumCarry (small, above part1: carries made adding the two rows).
+ */
+export type BoardRow = 'carry2' | 'carry' | 'top' | 'bottom' | 'sumCarry' | 'part1' | 'part2' | 'sum'
 
 /**
  * One thing written on the board. col counts from the right: 0 = ones, 1 = tens.
@@ -33,5 +37,7 @@ export interface Lesson {
   cols: number
   /** Digits after the decimal point, for a decimal or money lesson. Its steps are read aloud through speakMath. */
   decimals?: number
+  /** Multiplying by two digits: two partial-product rows, a + and a second line before the answer. */
+  partials?: true
   steps: LessonStep[]
 }

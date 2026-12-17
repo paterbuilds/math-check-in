@@ -99,3 +99,21 @@ test('a decimal lesson draws the points as dots between the columns and reads th
   for (let i = 0; i < 3; i++) click('Next step')
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 4.50 plus 12.75. Answer so far: 17.25.'))
 })
+
+test('two-digit multiplication writes two rows under the line, a + and a second line, then the answer', () => {
+  open('mul-multidigit')
+  click('Learn')
+  for (let i = 0; i < 3; i++) click('Next step')
+  click('Another example')
+  expect(screen.getByText('47 × 36')).toBeTruthy()
+  expect(document.querySelectorAll('.wb-rule').length).toBe(2)
+  for (let i = 0; i < 4; i++) click('Next step')
+  // The second row's carry sits in its own small row above the first row's carry.
+  const first = document.querySelector('[data-row="carry"][data-col="1"]')!
+  const second = document.querySelector('[data-row="carry2"][data-col="1"]')!
+  expect(second.textContent).toBe('2')
+  expect(Number(second.getAttribute('y'))).toBeLessThan(Number(first.getAttribute('y')))
+  for (let i = 0; i < 6; i++) click('Next step')
+  expect(sumRow()).toBe('1692')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 47 times 36. Rows: 282 and 1410. Answer so far: 1692.')
+})

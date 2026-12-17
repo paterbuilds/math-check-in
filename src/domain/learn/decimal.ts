@@ -69,7 +69,7 @@ export function decimalLesson(a: string, b: string, op: '+' | '−', skillId: st
   const point = (col: number): LessonStep[] =>
     col === d - 1 ? [{ say: 'Put the decimal point in the answer, under the other points.', marks: [{ row: 'sum', col: d, text: '.' }] }] : []
   steps.push(...(op === '+'
-    ? addColumns(da, db, places, point)
+    ? addColumns(da, db, { places, after: point })
     : subtractColumns(da, db, answer.length - 1, places, units, point)))
 
   const said = `${cash(a)} ${op === '+' ? 'plus' : 'minus'} ${cash(b)} is ${cash(answer)}.`
