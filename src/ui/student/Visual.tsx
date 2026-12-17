@@ -2,11 +2,14 @@ import type { Dec, VisualSpec } from '../../domain/types'
 import { dec, decLabel, moneyLabel } from '../../domain/decimals'
 import { formatNumber } from '../../domain/items/distractors'
 import { MathText } from './MathText'
+import { renderDataVisual } from './visuals/data'
+import { renderGeometryVisual } from './visuals/geometry'
 
 /**
  * Pictures that go with a question: base-ten blocks, a number line, dot groups, arrays, worked lines, fraction pictures,
  * measurement pictures (clock, ruler, gauge, measuring cup, money), decimal pictures (hundred grid, decimal line) or
- * ratio and percent pictures (ratio table, percent bar), a thermometer, or a square of tiles or cube of blocks.
+ * ratio and percent pictures (ratio table, percent bar), a thermometer, or a square of tiles or cube of blocks. Stage 5
+ * data and geometry pictures are drawn in visuals/data.tsx and visuals/geometry.tsx.
  * Every SVG draws in currentColor, and its aria-label says what the picture is, never the reading.
  */
 export function Visual({ v }: { v: VisualSpec }) {
@@ -83,6 +86,17 @@ export function Visual({ v }: { v: VisualSpec }) {
       return <Thermometer {...v} />
     case 'tileSquare':
       return v.cube ? <TileCube side={v.side} /> : <TileSquare side={v.side} />
+    case 'dataTable':
+    case 'barGraph':
+    case 'lineGraph':
+    case 'pieChart':
+    case 'dotPlot':
+      return renderDataVisual(v)
+    case 'shape2d':
+    case 'circle':
+    case 'solid':
+    case 'unitGrid':
+      return renderGeometryVisual(v)
   }
 }
 

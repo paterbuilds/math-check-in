@@ -14,7 +14,7 @@ import { diagnosticComplete, nextStep, recordResponse, skillStatuses, statuses }
 import type { EngineState } from '../../src/domain/engine/engine'
 import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
 import { baselineEvidence, pctOf, teacherView } from '../../src/ui/teacher/view'
-import { SKILLS } from '../../src/domain/skillmap'
+import { SKILLS, STRANDS } from '../../src/domain/skillmap'
 import fixture from '../fixtures/stage1-backup.json'
 import { dbName, mkProfile } from '../storage/helpers'
 import { installClock, passAnswerGuard } from './clock'
@@ -534,4 +534,30 @@ describe('fraction skill detail (spec §9)', () => {
     show('mul-facts')
     expect(screen.queryByText(/Answers not simplified/)).toBeNull()
   })
+
+  test('a skill outside Fractions shows the count when its answers carry the unsimplified note (Stage 5 §13.1)', () => {
+    const other = (n: number): Response => {
+      const r = resp(n, { given: '2/4', note: 'unsimplified' })
+      return { ...r, item: { ...r.item, id: `ratio-meaning.symbolic:${n}`, skillId: 'ratio-meaning', templateId: 'ratio-meaning.symbolic' }, itemId: `ratio-meaning.symbolic:${n}` }
+    }
+    const rs2 = [other(10), other(11), other(12)]
+    const p = mkProfile({ settings })
+    render(<SkillDetail profile={p} responses={rs2} view={teacherView(p, rs2, 30_000)} skillId="ratio-meaning" onUpdate={() => {}} onBack={() => {}} />)
+    expect(screen.getByText('Answers not simplified: 3')).toBeTruthy()
+  })
+})
+
+test('profile levels, struggle list and recheck list skip strands with no measurable skills (Stage 5 §13.1)', async () => {
+  expect(STRANDS).toHaveLength(10)
+  const empty = STRANDS.filter(st => !SKILLS.some(s => s.strand === st.id && !s.teacherCheckOnly))
+  const withSkills = STRANDS.filter(st => !empty.includes(st))
+  const repo = await seed()
+  await openTeacher(repo)
+  tab('Profile')
+  const summary = (await screen.findByRole('heading', { name: 'Level' })).closest('section')!
+  for (const st of withSkills) expect(within(summary).getAllByText(new RegExp(`^${st.name}:`))).toHaveLength(2)
+  for (const st of empty) expect(within(summary).queryAllByText(new RegExp(`^${st.name}:`))).toHaveLength(0)
+  tab('Recheck a skill')
+  const legends = [...document.querySelectorAll('.recheck legend')].map(l => l.textContent)
+  expect(legends).toEqual(withSkills.map(st => st.name))
 })

@@ -1,13 +1,13 @@
 import type { SDec } from './signedDec'
 
 export type Format = 'visual' | 'symbolic' | 'word' | 'spotMistake' | 'spokenToTyped' | 'writtenToSpoken'
-export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'sign' | 'unknown'
+export type ErrorType = 'fact' | 'regrouping' | 'placeValue' | 'lostTrack' | 'concept' | 'wholeNumberThinking' | 'unitConversion' | 'sign' | 'formula' | 'misread' | 'unknown'
 /** Every ErrorType value, in teacher display order; the check below fails to compile if ErrorType gains a member missing here. */
-export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'unknown'] as const satisfies readonly ErrorType[]
+export const ERROR_TYPES = ['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'formula', 'misread', 'unknown'] as const satisfies readonly ErrorType[]
 const allErrorTypesListed: [Exclude<ErrorType, (typeof ERROR_TYPES)[number]>] extends [never] ? true : false = true
 void allErrorTypesListed
 export type Op = '+' | '-' | '×' | '÷'
-export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent' | 'negatives' | 'exponents'
+export type StrandId = 'numberSense' | 'wholeOps' | 'fractions' | 'measurement' | 'decimals' | 'ratiosPercent' | 'negatives' | 'exponents' | 'geometry' | 'data'
 
 /** Non-negative; den >= 1. A whole number n is { whole: n, num: 0, den: 1 }. */
 export interface Frac { whole: number; num: number; den: number }
@@ -28,6 +28,14 @@ export interface Skill {
   factOp?: '+' | '-' | '×' | '÷'
   /** Ruling R1: skill is checked by the teacher, not measured (formats is empty). */
   teacherCheckOnly?: boolean
+  /** Stage 5: items of this skill offer the GED formula sheet. */
+  formulaSheet?: true
+  /**
+   * Ruling F10 (U5-1): the student calculator has a key that does this skill's whole operation (sqrt: √). A mastered
+   * calculator-on skill then shows nothing about this prerequisite, so it does not make it assumed (analysis.ts).
+   * Skill-map data only: it never reaches the profile or backups.
+   */
+  calculatorKey?: '√'
 }
 
 export interface Choice { id: string; label: string; error?: ErrorType }
@@ -44,8 +52,9 @@ export type Answer =
   /**
    * The value is units / 10^places (a Dec, inline). percent: the answer is the percent number (12.5 for 12.5%).
    * negative: the value is below zero (Stage 4 signed items only; units stays non-negative).
+   * alsoAccept: Stage 5 (spec §11): other exact values also graded correct (additive; grading lives in answers.ts).
    */
-  | { kind: 'decimal'; units: number; places: number; percent?: true; negative?: true }
+  | { kind: 'decimal'; units: number; places: number; percent?: true; negative?: true; alsoAccept?: Dec[] }
 
 export type VisualSpec =
   | { kind: 'baseTen'; hundreds: number; tens: number; ones: number }
@@ -81,6 +90,61 @@ export type VisualSpec =
   | { kind: 'thermometer'; unit: 'F' | 'C'; min: number; max: number; step: number; labelEvery: number; value: number }
   /** A side × side square of tiles (a cube of side³ when cube). */
   | { kind: 'tileSquare'; side: number; cube?: true }
+  // Stage 5 (spec §8.6). Data pictures, drawn by visuals/data.tsx; labels are display text.
+  /** A table: a header row (`columns`, including the label column) over up to 6 rows × 5 columns. */
+  | { kind: 'dataTable'; title?: string; columns: string[]; rows: string[][] }
+  /** Bars from 0 to `max`, gridlines every `step`; vertical unless `horizontal`. */
+  | { kind: 'barGraph'; title: string; valueLabel: string; categories: string[]; values: number[]; max: number; step: number; horizontal?: true }
+  /** One or two lines over the categories, on a value axis from `min` to `max` with gridlines every `step`. */
+  | { kind: 'lineGraph'; title: string; valueLabel: string; categories: string[]; series: { label: string; values: number[] }[]; min: number; max: number; step: number }
+  /**
+   * Slices whose percents sum to 100; `total` is the whole the percents are of, when shown. show 'fraction' labels each
+   * slice with its percent as a simplified fraction (25 -> 1/4) instead of the percent (default 'percent'); a fraction
+   * pie's percents must each make an exact simple fraction (25, 50, 12.5, 20, 40 …, never 33).
+   */
+  | { kind: 'pieChart'; title: string; slices: { label: string; percent: number }[]; total?: { value: number; unit: string }; show?: 'percent' | 'fraction' }
+  /** A number line from min to max with a stacked dot for each value (≤ 20 values, whole numbers). */
+  | { kind: 'dotPlot'; label: string; min: number; max: number; values: number[] }
+  // Stage 5 geometry pictures, drawn by visuals/geometry.tsx. Labels are display text: a value with its unit, or "?".
+  /** A flat shape with labelled sides; see Shape2d for the label keys each shape uses. */
+  | { kind: 'shape2d'; shape: Shape2d; labels: Partial<Record<Shape2dLabel, string>>; notToScale?: true }
+  /** A circle with its radius or diameter drawn and labelled; optionally a half or quarter circle. */
+  | { kind: 'circle'; show: 'radius' | 'diameter'; label: string; part?: 'half' | 'quarter' }
+  /** A solid in oblique view with its dimensions labelled. */
+  | { kind: 'solid'; solid: 'box' | 'cylinder' | 'cone' | 'pyramid' | 'sphere'; labels: Partial<Record<'length' | 'width' | 'height' | 'radius' | 'diameter' | 'slant', string>>; notToScale?: true }
+  /** cols × rows unit squares, or unit cubes stacked `layers` high when layers is set. */
+  | { kind: 'unitGrid'; cols: number; rows: number; layers?: number }
+
+/**
+ * Label keys per shape (SHAPE2D_LABEL_KEYS lists them):
+ * - rectangle and square: `width`, `height`;
+ * - triangle: `base`, `height`, optional `side`/`slant` (the two other sides);
+ * - rightTriangle: `legA`, `legB`, `hyp`;
+ * - parallelogram: `base`, `height`, `slant`;
+ * - trapezoid: `top`, `bottom`, `height`, optional `side` (left leg) and `slant` (right leg);
+ * - lShape: `a`…`f`, clockwise from the top edge;
+ * - houseShape (a rectangle with a triangle on top): `width`, `height`, plus `slant` for the roof's height;
+ * - rectangleWithHole (a yard with a patio cut out): outer `width`, `height`; the hole's width `a` and height `b`.
+ */
+export type Shape2d = 'rectangle' | 'square' | 'triangle' | 'rightTriangle' | 'parallelogram' | 'trapezoid' | 'lShape' | 'houseShape' | 'rectangleWithHole'
+export type Shape2dLabel = 'width' | 'height' | 'base' | 'side' | 'slant' | 'top' | 'bottom' | 'legA' | 'legB' | 'hyp' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+
+/** The label keys each shape may use (see Shape2d). Templates are tested against it. */
+export const SHAPE2D_LABEL_KEYS: Record<Shape2d, readonly Shape2dLabel[]> = {
+  rectangle: ['width', 'height'],
+  square: ['width', 'height'],
+  triangle: ['base', 'height', 'side', 'slant'],
+  rightTriangle: ['legA', 'legB', 'hyp'],
+  parallelogram: ['base', 'height', 'slant'],
+  trapezoid: ['top', 'bottom', 'height', 'side', 'slant'],
+  lShape: ['a', 'b', 'c', 'd', 'e', 'f'],
+  houseShape: ['width', 'height', 'slant'],
+  rectangleWithHole: ['width', 'height', 'a', 'b'],
+}
+
+/** Ruling P3: the pictures drawn by visuals/data.tsx and by visuals/geometry.tsx. */
+export type DataVisual = Extract<VisualSpec, { kind: 'dataTable' | 'barGraph' | 'lineGraph' | 'pieChart' | 'dotPlot' }>
+export type GeometryVisual = Extract<VisualSpec, { kind: 'shape2d' | 'circle' | 'solid' | 'unitGrid' }>
 
 /** The kind of percent application in a pct-applications item. */
 export type PctAppKind = 'discount' | 'tax' | 'tip' | 'interest'
@@ -160,6 +224,10 @@ export interface Item {
    * items set 6 (fixed for the skill, never taken from the answer). Items without it use 3 for decimals as before.
    */
   padPlaces?: 6
+  /** Geometry items: the figure, what is asked and its dimensions (numbers as given). Vocabulary owned by errors/geometry.ts. */
+  geoOperands?: { figure: string; ask: string; dims: Record<string, number> }
+  /** Data items: what is asked and the values it reads (table cells, bar values, the list). Vocabulary owned by errors/data.ts. */
+  dataOperands?: { ask: string; values: number[]; labels?: string[] }
   seed: number
   templateId: string
 }

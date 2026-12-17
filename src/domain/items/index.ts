@@ -23,6 +23,8 @@ import { NEGATIVE_WORD_TEMPLATES } from './negativeWords'
 import { EXPONENT_TEMPLATES } from './exponents'
 import { SCI_TEMPLATES } from './sciNotation'
 import { EXPONENT_WORD_TEMPLATES } from './exponentWords'
+import { registerGeometry } from './geometry'
+import { registerData } from './data'
 
 export { generateItem, registerTemplates, templatesFor } from './generator'
 export type { ItemTemplate } from './generator'
@@ -88,4 +90,6 @@ export function registerAllTemplates(): void {
   registerRatiosPercent()
   registerNegatives()
   registerExponents()
+  registerGeometry()
+  registerData()
 }

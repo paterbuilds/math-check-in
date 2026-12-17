@@ -65,15 +65,21 @@ body.contrast-high button { border-width: 3px; }
 input { font: inherit; padding: 0.5rem 0.75rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); }
 .quiet { color: var(--muted); }
 
-/* Question */
+/* Question. U5-4: a little less space above the prompt (padding 1rem, prompt margin 1.25rem), so the tallest Data
+   picture (a 403 px pie under a 3-line prompt) ends inside a 650 px Chromebook screen at the top of the question. */
+.question { padding-top: 1rem; }
 .q-top { display: flex; align-items: flex-start; gap: 1rem; }
 .q-tools { display: flex; gap: 0.5rem; margin-left: auto; }
 .tool { min-height: 2.6rem; font-size: 0.9rem; }
 .tower { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 2rem; max-height: 9rem; flex-wrap: wrap-reverse; }
+/* The header tower (user decision U5-4): columns of 4 small blocks, filled bottom up (Question.tsx TOWER_ROWS places
+   each block), so it is never taller than the tool buttons (2.6rem) and the header keeps one height all session. */
+.q-tower { display: grid; grid-template-rows: repeat(4, 0.55rem); grid-auto-columns: 1.2rem; gap: 2px; min-width: 1.2rem; }
+.q-tower .tower-block { width: 1.2rem; height: 0.55rem; border-radius: 2px; }
 .tower-block { display: block; width: 1.6rem; height: 0.7rem; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.35); }
 .tower-big { flex-direction: row; flex-wrap: wrap; max-height: none; max-width: 30rem; margin: 0 auto; }
 .tower-big .tower-block { width: 2.2rem; height: 1.2rem; }
-.prompt { font-size: 1.6rem; margin-top: 1.5rem; }
+.prompt { font-size: 1.6rem; margin-top: 1.25rem; }
 .answers { margin: 1.25rem 0; }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; }
 button.choice { min-height: 4rem; font-size: 1.3rem; text-align: left; padding: 0.75rem 1rem; }
@@ -139,6 +145,8 @@ body.contrast-high .ratio-table th, body.contrast-high .ratio-table td { border-
 .ruler { width: 100%; max-width: 48rem; }
 .gauge { width: 100%; max-width: 24rem; }
 .measuring-cup { height: 17rem; width: auto; max-width: 100%; }
+/* Not capped to the viewport, unlike the other pictures (Ruling F13): legibility beats fit — its ticks stay at least 8 px
+   apart and its labels at body size, so on a short screen the page scrolls rather than the scale shrinking. */
 .thermometer { width: 13rem; max-width: 100%; height: auto; max-height: 29rem; }
 /* Squares of tiles and cubes of blocks (Stage 4): square drawings 15rem (240 px) wide; the max-height backstop keeps them
    clear of the pad on a short Chromebook screen at larger text sizes. */
@@ -161,13 +169,68 @@ div.worked-line { border: 2px solid transparent; }
 .worked-num { color: var(--muted); min-width: 4.5rem; font-size: 0.9rem; }
 .worked-text { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 
-/* Calculator */
-.calculator { border: 2px solid var(--line); border-radius: 0.6rem; padding: 0.75rem; max-width: 17rem; margin: 1rem 0 0 auto; background: var(--surface); }
-.calc-display { display: block; text-align: right; font-size: 1.4rem; padding: 0.25rem 0.5rem; border: 1px solid var(--line); margin-bottom: 0.5rem; overflow: hidden; }
-.calc-display[data-message] { font-size: 1rem; white-space: nowrap; }
-.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
-.calc-keys button { min-height: 2.8rem; padding: 0; }
-.calc-clear { grid-column: span 4; }
+/* Tool panels: the formula sheet (Ruling G31) and the calculator (user decision U5-4). One dock fixed over the bottom
+   of the screen holds the open panels, so opening one moves nothing; the question gets room below it (padding, and
+   scroll-padding so a focused key or answer stops above the dock), so every part can still be scrolled clear of it.
+   The sheet alone is as wide as the question. With the calculator the dock is wider (up to 72rem): the calculator sits
+   at its right end at its own width and never moves; the sheet, when open too, takes the rest on the left. The dock
+   itself lets clicks through; only the panels take them. Body text is var(--text) on var(--surface) in both modes. */
+:root { --panel-h: 45vh; }
+.question.panel-open { padding-bottom: calc(var(--panel-h) + 2rem); }
+html:has(.question.panel-open) { scroll-padding-bottom: calc(var(--panel-h) + 1rem); }
+.panel-dock {
+  position: fixed; z-index: 10; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: min(52rem, 100%); height: var(--panel-h); display: flex; justify-content: flex-end; gap: 0; pointer-events: none;
+}
+.panel-dock.with-calc { width: min(72rem, 100%); }
+.tool-panel {
+  pointer-events: auto; display: flex; flex-direction: column; min-width: 0;
+  border: 2px solid var(--line); border-bottom: none; border-radius: 0.6rem 0.6rem 0 0; background: var(--surface); color: var(--text);
+  box-shadow: 0 -0.25rem 1rem rgba(0, 0, 0, 0.25);
+}
+body.contrast-high .tool-panel { border-width: 3px; border-bottom: none; box-shadow: none; }
+/* Two panels meet with no gap (final review I2 item 7: a gap showed the page, a stray label letter, between them): the
+   calculator's left border is the one between them, the inner corners are square, and neither shadow falls on the other. */
+.panel-dock > .tool-panel:has(+ .tool-panel) { border-right: none; border-top-right-radius: 0; clip-path: inset(-2rem 0 0 -2rem); }
+.panel-dock > .tool-panel + .tool-panel { border-top-left-radius: 0; clip-path: inset(-2rem -2rem 0 0); }
+.panel-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0.5rem 0.25rem 1rem; border-bottom: 2px solid var(--line); }
+.panel-title { font-size: 1.05rem; font-weight: 700; margin: 0; }
+button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
+.panel-body { flex: 1 1 auto; min-height: 0; }
+.panel-body:focus-visible { outline: 3px solid var(--text); outline-offset: -3px; }
+
+/* Formula sheet (Stage 5): each line wraps (shape, then formula, then speaker) rather than scrolling sideways at large
+   text sizes; the lines scroll inside the focusable body. */
+.formula-sheet { flex: 1 1 auto; }
+.sheet-body { overflow-y: auto; padding: 0 1rem 0.75rem; }
+.sheet-heading { font-size: 1rem; font-weight: 700; margin: 0.75rem 0 0.25rem; }
+.sheet-lines { list-style: none; margin: 0; padding: 0; }
+.sheet-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; row-gap: 0.15rem; padding: 0.2rem 0; border-top: 1px solid var(--line); }
+.sheet-line:first-child { border-top: none; }
+.sheet-shape { flex: 0 0 11rem; max-width: 100%; }
+.sheet-formula { flex: 1 1 12rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.sheet-speak { flex: none; min-width: 2.6rem; min-height: 2.6rem; padding: 0.25rem; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Calculator (U5-4): short and wide, to fit the panel's 45vh: the display on the left, four rows of keys on the right
+   (Clear, √, x² and π in a wider fifth column). The keys share the body's height and the display is as tall as they
+   are; it keeps its size when a message wraps ("Can’t take the root of a negative"), and the keys sit beside it, so
+   nothing shifts (Task G2 minor). */
+.calc-panel { flex: none; }
+/* The body scrolls if the keys' floor does not fit (a short window). */
+.calc-body { padding: 0.4rem 0.75rem; overflow-y: auto; }
+.calculator { display: flex; gap: 0.75rem; height: 100%; }
+.calc-display {
+  flex: none; width: 11.5rem; min-height: 3.5rem; display: flex; align-items: center; justify-content: flex-end;
+  text-align: right; font-size: 1.4rem; line-height: 1.25; padding: 0.25rem 0.5rem; border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+/* A message wraps rather than being cut off. */
+.calc-display[data-message] { font-size: 1rem; }
+/* Each key row shares the body's height, with a floor of 1.2rem (24 px at the normal text size, more at larger sizes; final
+   review I2 item 9) so a key never gets too small to tap. 1.2rem, not more: at xl text in a 650 px window the keys are
+   about 40 px tall, and a higher floor would make them scroll there. */
+.calc-keys { flex: none; display: grid; grid-template-columns: repeat(4, 2.5rem) 3.2rem; grid-template-rows: repeat(4, minmax(1.2rem, 1fr)); gap: 0.3rem; }
+.calc-keys button { min-height: 0; padding: 0; line-height: 1; }
+.calc-keys .calc-clear { font-size: 0.85rem; }
 
 /* Blocks: a notch on top, one color per strand, near-black text (4.5:1 on every strand color). */
 .block {

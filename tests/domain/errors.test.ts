@@ -821,3 +821,13 @@ describe('classifyError: exponents and scientific notation (spec §10, Task 10)'
     expect(unmatched.slice(0, 20)).toEqual([])
   })
 })
+
+describe('Stage 5 error types (spec §10)', () => {
+  test('formula and misread sit before unknown, with their teacher labels', async () => {
+    const { ERROR_TYPES } = await import('../../src/domain/types')
+    const { ERROR_LABEL } = await import('../../src/ui/teacher/view')
+    expect(ERROR_TYPES).toEqual(['fact', 'regrouping', 'placeValue', 'lostTrack', 'concept', 'wholeNumberThinking', 'unitConversion', 'sign', 'formula', 'misread', 'unknown'])
+    expect(ERROR_LABEL.formula).toBe('Wrong formula or measure')
+    expect(ERROR_LABEL.misread).toBe('Misread the picture or table')
+  })
+})

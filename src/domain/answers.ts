@@ -183,8 +183,9 @@ export function isCorrect(item: Item, given: string): boolean {
     }
     case 'decimal': {
       // Exact value on scaled integers; trailing zeros never matter ("3.50" for 3.5), and no note is recorded.
+      // Stage 5 rounded answers (spec §8.4): each alsoAccept value (the π = 3.14 rounding) is correct too.
       const d = parseDecimal(given, a.percent)
-      return d !== null && decEq(d, { units: a.units, places: a.places })
+      return d !== null && [{ units: a.units, places: a.places }, ...(a.alsoAccept ?? [])].some(v => decEq(d, v))
     }
   }
 }

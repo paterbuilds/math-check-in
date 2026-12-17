@@ -3,7 +3,8 @@ import { speakFrac, speakMath } from '../../src/domain/speakMath'
 import { speakText } from '../../src/domain/items/wholeOpsCommon'
 import type { Frac } from '../../src/domain/types'
 import speakStage3 from '../fixtures/speak-stage3.hashes.json'
-import { speakHashes } from '../helpers/speakSnapshot'
+import speakStage4 from '../fixtures/speak-stage4.hashes.json'
+import { speakHashes, STAGE4_STRANDS } from '../helpers/speakSnapshot'
 import { expectSpeakClean } from '../helpers/speakClean'
 
 const f = (whole: number, num: number, den: number): Frac => ({ whole, num, den })
@@ -179,13 +180,23 @@ test('(−2)² and −2² read differently: the parenthesis stays when a power f
   expect(speakMath('(−2)²')).not.toBe(speakMath('−2²'))
 })
 
+// Explicit timeout: every template × 200 seeds (about 0.5–1 s alone, over 5 s under full-suite load).
+test('every Stage 4 template reads aloud exactly as before Stage 5 (200 seeds each)', () => {
+  const now = speakHashes(STAGE4_STRANDS)
+  const before = speakStage4 as Record<string, string>
+  expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
+  const changed = Object.keys(before).filter(k => now[k] !== before[k])
+  expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
+}, 30_000)
+
+// Explicit timeout: every template × 200 seeds (about 0.5–1 s alone, over 5 s under full-suite load).
 test('every Stage 1–3 template reads aloud exactly as before Stage 4 (200 seeds each)', () => {
   const now = speakHashes()
   const before = speakStage3 as Record<string, string>
   expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
   const changed = Object.keys(before).filter(k => now[k] !== before[k])
   expect({ count: changed.length, changed }).toEqual({ count: 0, changed: [] })
-})
+}, 30_000)
 
 test.each([
   'forty-two',
@@ -198,4 +209,32 @@ test.each([
 
 test.each(['−5', '3^4', '√49', '|8|', '3²', '10⁻⁴', '-5', '5 - 3', 'forty-', '8-3'])('expectSpeakClean rejects "%s"', s => {
   expect(() => expectSpeakClean(s)).toThrow()
+})
+
+// ---- Stage 5: square and cubic units, π (spec §8.5) ----
+test.each([
+  ['ft²', 'square feet'],
+  ['m²', 'square meters'],
+  ['in³', 'cubic inches'],
+  ['cm³', 'cubic centimeters'],
+  ['π', 'pi'],
+  ['3.14', 'three point one four'],
+  ['The room is 120 ft².', 'The room is one hundred twenty square feet.'],
+  ['The patio is 1 m².', 'The patio is one square meter.'],
+  ['A box holds 1,728 in³.', 'A box holds one thousand seven hundred twenty-eight cubic inches.'],
+  ['The tank holds 2.5 m³ of water.', 'The tank holds two point five cubic meters of water.'],
+  ['A tile is 0.25 ft².', 'A tile is zero point two five square feet.'],
+  ['How many yd² of carpet?', 'How many square yards of carpet?'],
+  // American spelling, as the prompts print it ("meters"; final review I2 item 6)
+  ['A bead is 1 mm³.', 'A bead is one cubic millimeter.'],
+  ['The lot is 3 km².', 'The lot is three square kilometers.'],
+  ['A = πr²', 'A equals pi r squared'],
+  ['C = 2πr', 'C equals two pi r'],
+  ['Use 3.14 for π.', 'Use three point one four for pi.'],
+  ['π × 4²', 'pi times four squared'],
+  // a power that is not on a unit still reads as before
+  ['5²', 'five squared'],
+  ['x³', 'x cubed'],
+])('speakMath("%s") is "%s"', (text, words) => {
+  expect(speakMath(text)).toBe(words)
 })

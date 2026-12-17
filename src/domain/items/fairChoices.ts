@@ -171,17 +171,39 @@ export interface SignedBalance { mirror: true; sizeCap: (c: number) => number }
 export const SIGNED_BALANCE: SignedBalance = { mirror: true, sizeCap: c => (c === 2 ? 0.58 : 0.5) }
 
 /**
+ * A caller's own rules for fairPick (Data Ruling D6: the Data strand's printed-value rules and its required values).
+ * Every field is optional; left out, fairPick behaves as it always has.
+ */
+export interface FairPickRules<T> {
+  /** How many of the pool are used (default 8). */
+  cap?: number
+  /** The fewest choices to show (default 2); when no set of at least this many is fair, null (typed). */
+  min?: number
+  /** Only sets this accepts are shown, beside the rule that every set holds a tagged wrong. */
+  accept?: (wrongs: T[]) => boolean
+  /** More guessing rules for the set [key, ...wrongs]: each rule's chance of finding the key, added to keyScores'. */
+  extra?: (key: CueOpt, wrongs: T[]) => Map<string, number>
+}
+
+/**
  * The wrongs to show beside the key: n − 1 of the pool, or fewer when n − 1 cannot be fair (at least 1); null when no
  * set is fair. With a SignedBalance the sign and size rules are scored as it says (balanced across items). Every set shown holds a tagged wrong. The pool is used in order and capped at 8 (most diagnostic first).
+ * `rules` adds a caller's own rules (FairPickRules).
  */
-export function fairPick<T>(rng: Rng, key: CueOpt, pool: Candidate<T>[], n: number, balance?: SignedBalance): T[] | null {
-  const cands = pool.filter(c => c.opt.v !== key.v && !pool.slice(0, pool.indexOf(c)).some(o => o.opt.v === c.opt.v)).slice(0, 8)
-  for (let c = n; c >= 2; c--) {
-    const sets = subsets(cands, c - 1).filter(s => s.some(w => w.tagged))
+export function fairPick<T>(rng: Rng, key: CueOpt, pool: Candidate<T>[], n: number, balance?: SignedBalance, rules: FairPickRules<T> = {}): T[] | null {
+  const { cap = 8, min = 2, accept, extra } = rules
+  const cands = pool.filter(c => c.opt.v !== key.v && !pool.slice(0, pool.indexOf(c)).some(o => o.opt.v === c.opt.v)).slice(0, cap)
+  const score = (s: Candidate<T>[], c: number): Map<string, number> => {
+    const m = keyScores([key, ...s.map(w => w.opt)])
+    if (extra) for (const [r, v] of extra(key, s.map(w => w.wrong))) m.set(r, v)
+    return balance ? balanced(m, c, balance, fairTarget(c)) : m
+  }
+  for (let c = n; c >= min; c--) {
+    const sets = subsets(cands, c - 1).filter(s => s.some(w => w.tagged) && (!accept || accept(s.map(w => w.wrong))))
     if (!sets.length) continue
-    const scores = sets.map(s => { const m = keyScores([key, ...s.map(w => w.opt)]); return balance ? balanced(m, c, balance, fairTarget(c)) : m })
-    const rules = [...new Set(scores.flatMap(m => [...m.keys()]))]
-    const M = rules.map(r => scores.map(m => m.get(r) ?? 0))
+    const scores = sets.map(s => score(s, c))
+    const names = [...new Set(scores.flatMap(m => [...m.keys()]))]
+    const M = names.map(r => scores.map(m => m.get(r) ?? 0))
     const { value, p: best } = minimaxMix(M)
     if (value > fairTarget(c) + 1e-6) continue
     // The minimax mix is often one set (the key and its opposite). Blend it with every set as evenly as the target

@@ -1,12 +1,11 @@
 import { needsMoreEvidence, strandLevel, struggleBoundary } from '../../domain/profile/derive'
 import type { Zone } from '../../domain/profile/derive'
 import { GRAPH } from '../../domain/engine/analysis'
-import { STRANDS } from '../../domain/skillmap'
 import type { Skill } from '../../domain/types'
 import type { Profile as StudentProfile } from '../../storage/db'
 import { Block } from '../blocks/Block'
 import { moveSkill } from './moves'
-import { displayUnit, MEASURED, pctOf } from './view'
+import { displayUnit, MEASURED, MEASURED_STRANDS, pctOf } from './view'
 import type { TeacherView } from './view'
 
 interface Props {
@@ -81,14 +80,14 @@ export function Profile({ profile, view, onUpdate, onOpen }: Props) {
       <section class="summary">
         <h3>Where struggles start</h3>
         <ul>
-          {STRANDS.map(st => {
+          {MEASURED_STRANDS.map(st => {
             const id = boundary[st.id]
             return <li key={st.id}>{st.name}: {id ? `breaks at ${lowerFirst(GRAPH.get(id).name)}` : 'no break found yet'}</li>
           })}
         </ul>
         <h3>Level</h3>
         <ul>
-          {STRANDS.map(st => {
+          {MEASURED_STRANDS.map(st => {
             const { level, of } = strandLevel(skills, GRAPH, st.id)
             return <li key={st.id}>{st.name}: level {level} of {of}</li>
           })}

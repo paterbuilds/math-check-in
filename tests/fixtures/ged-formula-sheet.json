@@ -1,0 +1,32 @@
+{
+  "source": "https://www.ged.com/wp-content/uploads/math_formula_sheet.pdf",
+  "fetched": "2026-12-12",
+  "title": "2014 GED Test Resources: Mathematics Formula Sheet & Explanation (© 2014 GED Testing Service LLC)",
+  "note": "The geometry part of the sheet as printed (Ruling F5), copied from .superpowers/sdd/2026-12-11-stage5-geometry-and-data/ged-formula-sheet-transcription.md. ½ and ⅓ and (4/3) are stacked fractions on the sheet; the Pythagorean theorem sits in the sheet's Algebra section. The Data definitions and other Algebra lines are left out.",
+  "lines": [
+    { "section": "Area", "shape": "square", "printed": "A = s²" },
+    { "section": "Area", "shape": "rectangle", "printed": "A = lw" },
+    { "section": "Area", "shape": "parallelogram", "printed": "A = bh" },
+    { "section": "Area", "shape": "triangle", "printed": "A = ½bh" },
+    { "section": "Area", "shape": "trapezoid", "printed": "A = ½h(b₁ + b₂)" },
+    { "section": "Area", "shape": "circle", "printed": "A = πr²" },
+    { "section": "Perimeter", "shape": "square", "printed": "P = 4s" },
+    { "section": "Perimeter", "shape": "rectangle", "printed": "P = 2l + 2w" },
+    { "section": "Perimeter", "shape": "triangle", "printed": "P = s₁ + s₂ + s₃" },
+    { "section": "Perimeter", "shape": "Circumference of a circle", "printed": "C = 2πr OR C = πd; π ≈ 3.14" },
+    { "section": "Surface area and volume", "shape": "rectangular prism", "printed": "SA = 2lw + 2lh + 2wh" },
+    { "section": "Surface area and volume", "shape": "rectangular prism", "printed": "V = lwh" },
+    { "section": "Surface area and volume", "shape": "right prism", "printed": "SA = ph + 2B" },
+    { "section": "Surface area and volume", "shape": "right prism", "printed": "V = Bh" },
+    { "section": "Surface area and volume", "shape": "cylinder", "printed": "SA = 2πrh + 2πr²" },
+    { "section": "Surface area and volume", "shape": "cylinder", "printed": "V = πr²h" },
+    { "section": "Surface area and volume", "shape": "pyramid", "printed": "SA = ½ps + B" },
+    { "section": "Surface area and volume", "shape": "pyramid", "printed": "V = ⅓Bh" },
+    { "section": "Surface area and volume", "shape": "cone", "printed": "SA = πrs + πr²" },
+    { "section": "Surface area and volume", "shape": "cone", "printed": "V = ⅓πr²h" },
+    { "section": "Surface area and volume", "shape": "sphere", "printed": "SA = 4πr²" },
+    { "section": "Surface area and volume", "shape": "sphere", "printed": "V = (4/3)πr³" },
+    { "section": "Surface area and volume", "shape": "", "printed": "(p = perimeter of base with area B; π ≈ 3.14)" },
+    { "section": "Pythagorean theorem", "shape": "", "printed": "a² + b² = c²" }
+  ]
+}

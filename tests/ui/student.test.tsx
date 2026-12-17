@@ -5,6 +5,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { ANSWER_GUARD_MS, App } from '../../src/ui/app'
 import { Question } from '../../src/ui/student/Question'
 import { Visual } from '../../src/ui/student/Visual'
+import { renderDataVisual } from '../../src/ui/student/visuals/data'
+import { renderGeometryVisual } from '../../src/ui/student/visuals/geometry'
 import { decimalEntry, moneyEntry, percentEntry } from '../../src/ui/student/NumberPad'
 import { Calculator } from '../../src/ui/student/Calculator'
 import { hasSpokenSymbols, speakMath } from '../../src/domain/speakMath'
@@ -19,7 +21,8 @@ import { nextStep, recordResponse, skillStatuses } from '../../src/domain/engine
 import type { EngineState } from '../../src/domain/engine/engine'
 import { generateItem, registerAllTemplates } from '../../src/domain/items'
 import { SKILLS, STRANDS } from '../../src/domain/skillmap'
-import type { Item, Response } from '../../src/domain/types'
+import type { DataVisual, GeometryVisual, Item, Response, Shape2d } from '../../src/domain/types'
+import { SHAPE2D_LABEL_KEYS } from '../../src/domain/types'
 import { buildResponse, engineState } from '../../src/ui/student/session'
 import { applyImport, parseImport } from '../../src/storage/exportImport'
 import type { ExportFile } from '../../src/storage/exportImport'
@@ -1685,5 +1688,49 @@ describe('superscripts at extra-large text in the dyslexia font (Review Focus #5
     const button = document.querySelector('button[data-choice="c1"]')!
     expect(button.innerHTML).toContain('3<sup class="math-sup">4</sup>')
     expect(screen.getByRole('button', { name: 'three to the fourth power' })).toBe(button)
+  })
+})
+
+describe('Stage 5 pictures go through their strand files (F3)', () => {
+  const data: DataVisual[] = [
+    { kind: 'dataTable', title: 'Bills', columns: ['Bill', 'Jan'], rows: [['Rent', '$1,200']] },
+    { kind: 'barGraph', title: 'Hours worked', valueLabel: 'Hours', categories: ['Mon', 'Tue'], values: [15, 25], max: 30, step: 10 },
+    { kind: 'barGraph', title: 'Hours worked', valueLabel: 'Hours', categories: ['Mon', 'Tue'], values: [15, 25], max: 30, step: 10, horizontal: true },
+    { kind: 'lineGraph', title: 'Sales', valueLabel: 'Cars', categories: ['Week 1', 'Week 2'], series: [{ label: 'Lot A', values: [4, 6] }], min: 0, max: 8, step: 2 },
+    { kind: 'pieChart', title: 'Budget', slices: [{ label: 'Food', percent: 25 }, { label: 'Rent', percent: 75 }] },
+    { kind: 'pieChart', title: 'Budget', slices: [{ label: 'Food', percent: 25 }, { label: 'Rent', percent: 75 }], show: 'fraction' },
+    { kind: 'dotPlot', label: 'Shifts per week', min: 0, max: 5, values: [1, 1, 3] },
+  ]
+  const geometry: GeometryVisual[] = [
+    ...(Object.keys(SHAPE2D_LABEL_KEYS) as Shape2d[])
+      .map(shape => ({ kind: 'shape2d' as const, shape, labels: { width: '12 ft', a: '3 m' } })),
+    { kind: 'circle', show: 'radius', label: '7 in' },
+    { kind: 'circle', show: 'diameter', label: '10 cm', part: 'half' },
+    ...(['box', 'cylinder', 'cone', 'pyramid', 'sphere'] as const).map(solid => ({ kind: 'solid' as const, solid, labels: { height: '4 ft' } })),
+    { kind: 'unitGrid', cols: 4, rows: 3 },
+    { kind: 'unitGrid', cols: 4, rows: 3, layers: 2 },
+  ]
+  const html = (el: preact.JSX.Element): string => { const { container, unmount } = render(el); const s = container.innerHTML; unmount(); return s }
+
+  for (const [v, draw] of [...data.map(v => [v, () => renderDataVisual(v)] as const), ...geometry.map(v => [v, () => renderGeometryVisual(v)] as const)]) {
+    it(`draws ${v.kind} ${JSON.stringify(v).slice(0, 60)} with a digit-free label`, () => {
+      expect(html(<Visual v={v} />)).toBe(html(draw()))
+      const { container, unmount } = render(<Visual v={v} />)
+      const fig = container.querySelector('figure')
+      expect(fig).not.toBeNull()
+      expect(fig!.getAttribute('role')).toBe('img')
+      const label = fig!.getAttribute('aria-label') ?? ''
+      expect(label.length).toBeGreaterThan(0)
+      expect(label).not.toMatch(/\d|half|quarter/i)
+      unmount()
+    })
+  }
+})
+
+describe('shape label keys (F3 fix round 1)', () => {
+  it('lists label keys for every Shape2d', () => {
+    const all: Record<Shape2d, true> = { rectangle: true, square: true, triangle: true, rightTriangle: true, parallelogram: true, trapezoid: true, lShape: true, houseShape: true, rectangleWithHole: true }
+    expect(Object.keys(SHAPE2D_LABEL_KEYS).sort()).toEqual(Object.keys(all).sort())
+    for (const keys of Object.values(SHAPE2D_LABEL_KEYS)) expect(keys.length).toBeGreaterThan(0)
   })
 })

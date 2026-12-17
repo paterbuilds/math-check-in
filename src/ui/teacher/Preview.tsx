@@ -2,11 +2,12 @@ import { useMemo, useState } from 'preact/hooks'
 import { answerText, isCorrect } from '../../domain/answers'
 import { classifyError } from '../../domain/errors/classify'
 import { generateItem, registerAllTemplates, templatesFor } from '../../domain/items'
-import { SKILLS, STRANDS } from '../../domain/skillmap'
+import { SKILLS } from '../../domain/skillmap'
 import type { Format, Item } from '../../domain/types'
 import type { Profile } from '../../storage/db'
 import { speak } from '../speech'
 import { Question } from '../student/Question'
+import { MEASURED_STRANDS } from './view'
 
 interface Props { profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void; now: () => number }
 
@@ -24,8 +25,8 @@ export function correctText(item: Item): string {
  */
 export function Preview({ profile, onUpdate, now }: Props) {
   registerAllTemplates()
-  const [strandId, setStrandId] = useState(STRANDS[0].id)
-  const [skillId, setSkillId] = useState(MEASURABLE.find(s => s.strand === STRANDS[0].id)!.id)
+  const [strandId, setStrandId] = useState(MEASURED_STRANDS[0].id)
+  const [skillId, setSkillId] = useState(MEASURABLE.find(s => s.strand === MEASURED_STRANDS[0].id)!.id)
   const [rungId, setRungId] = useState<string | undefined>(undefined)
   const [format, setFormat] = useState<Format | undefined>(undefined)
   const [seed, setSeed] = useState(1)
@@ -73,7 +74,7 @@ export function Preview({ profile, onUpdate, now }: Props) {
       <div class="form-grid">
         <label>Strand
           <select value={strandId} onChange={e => pickStrand((e.currentTarget as HTMLSelectElement).value as typeof strandId)}>
-            {STRANDS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {MEASURED_STRANDS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         <label>Skill

@@ -315,3 +315,41 @@ describe('signed answers (Stage 4 §8.1)', () => {
     expect(answerText(signedMoney(4250))).toBe('$42.50')
   })
 })
+
+describe('rounded answers with alsoAccept (Stage 5 §8.4)', () => {
+  // A circle of radius 4, area to the nearest tenth: π gives 50.3, π = 3.14 gives 50.2.
+  const rounded = { answer: { kind: 'decimal', units: 503, places: 1, alsoAccept: [{ units: 502, places: 1 }] } } as Item
+
+  test('the key and every alsoAccept value are graded correct, trailing zeros never mattering', () => {
+    expect(isCorrect(rounded, '50.3')).toBe(true)
+    expect(isCorrect(rounded, '50.30')).toBe(true)
+    expect(isCorrect(rounded, '50.2')).toBe(true)
+    expect(isCorrect(rounded, '50.20')).toBe(true)
+  })
+
+  test('the unrounded value, either way, is graded wrong (the item asked for a rounding)', () => {
+    for (const unrounded of ['50.24', '50.27', '50.265', '50.2654', '50.25']) expect(isCorrect(rounded, unrounded)).toBe(false)
+  })
+
+  test('other values and junk are wrong', () => {
+    for (const other of ['50', '50.4', '50.1', '25.1', '', 'abc', '50.2 50.3']) expect(isCorrect(rounded, other)).toBe(false)
+  })
+
+  test('an empty alsoAccept grades exactly as no field', () => {
+    const empty = { answer: { kind: 'decimal', units: 503, places: 1, alsoAccept: [] } } as unknown as Item
+    expect(isCorrect(empty, '50.3')).toBe(true)
+    expect(isCorrect(empty, '50.2')).toBe(false)
+  })
+
+  test('several alsoAccept values are each accepted', () => {
+    const two = { answer: { kind: 'decimal', units: 616, places: 0, alsoAccept: [{ units: 615, places: 0 }, { units: 6150, places: 1 }] } } as Item
+    expect(isCorrect(two, '616')).toBe(true)
+    expect(isCorrect(two, '615')).toBe(true)
+    expect(isCorrect(two, '615.0')).toBe(true)
+    expect(isCorrect(two, '615.4')).toBe(false)
+  })
+
+  test('answerText shows the key', () => {
+    expect(answerText(rounded)).toBe('50.3')
+  })
+})

@@ -57,6 +57,22 @@ function speakPower(sup: string): string {
   return `to the ${neg ? 'negative ' : ''}${n === 0 ? 'zero' : ordinal(n)} power`
 }
 
+/** Stage 5 unit symbols (spec §8.5): one and many, spelled as the prompts print them ("meters", final review I2). */
+const UNIT_WORDS: Record<string, [string, string]> = {
+  in: ['inch', 'inches'], ft: ['foot', 'feet'], yd: ['yard', 'yards'], mi: ['mile', 'miles'],
+  mm: ['millimeter', 'millimeters'], cm: ['centimeter', 'centimeters'], m: ['meter', 'meters'], km: ['kilometer', 'kilometers'],
+}
+/** "ft²", "in³": a unit symbol with a square or cube, not part of a longer word or power. */
+const SQUARE_CUBIC_UNIT = /(?<![A-Za-z])(in|ft|yd|mi|mm|cm|m|km)([²³])(?![⁰¹²³⁴⁵⁶⁷⁸⁹])/g
+
+/** "120 ft²" -> "120 square feet", "1 m²" -> "1 square meter" (one only after the number 1 itself). */
+function speakUnits(text: string): string {
+  return text.replace(SQUARE_CUBIC_UNIT, (_m, u: string, sup: string, at: number, all: string) => {
+    const one = /(?<![\d.,])1\s*$/.test(all.slice(0, at))
+    return `${sup === '²' ? 'square' : 'cubic'} ${UNIT_WORDS[u][one ? 0 : 1]}`
+  })
+}
+
 /**
  * A "−" or "-" written right before a number is a sign ("negative") at the start, after an operator, "(" or a word;
  * after something that ends a number (a digit, ")", "%", "°" or a power) it is the subtraction operator ("minus").
@@ -65,9 +81,13 @@ function speakPower(sup: string): string {
 const SIGN = /[−-](?=\$?\d|\.\d|√)/g
 const ENDS_NUMBER = /[\d)%°⁰¹²³⁴⁵⁶⁷⁸⁹]/
 
-/** Stage 4 symbols as words, before the money, decimal and number readings: |x|, signs, √, powers and degrees. */
+/**
+ * Stage 4 symbols as words, before the money, decimal and number readings: |x|, signs, √, powers and degrees; and
+ * Stage 5's square and cubic units and π.
+ */
 function speakSymbols(text: string): string {
-  return text
+  return speakUnits(text)
+    .replace(/π/g, ' pi ')
     .replace(/\|([^|]+)\|/g, ' the absolute value of $1 ')
     // "5 − (−3)" reads "five minus negative three": a parenthesis holding only a signed number is not read. It stays
     // when a power follows, so "(−2)²" reads differently from "−2²", and after a number ("2(−3)" is a product).
@@ -85,7 +105,7 @@ function speakSymbols(text: string): string {
       `${d} degrees${scale === undefined ? '' : scale === 'F' ? ' Fahrenheit' : ' Celsius'}`)
 }
 
-/** True when the text has a power, root, absolute value, sign or degree that speakMath reads in words. */
+/** True when the text has a power, root, absolute value, sign, degree, square or cubic unit or π that speakMath reads in words. */
 export const hasSpokenSymbols = (text: string): boolean => speakSymbols(text) !== text
 
 /**

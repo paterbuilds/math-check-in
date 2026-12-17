@@ -42,3 +42,34 @@ describe('fairChoices (Ruling T7 sweep)', () => {
     }
   })
 })
+
+describe('fairPick rules hook (Data Ruling D6)', () => {
+  const pool = [3, 14, 25, 41].map(v => ({ opt: { v }, tagged: true, wrong: v }))
+  test('no rules: the same picks as before the hook', () => {
+    for (let seed = 1; seed <= 50; seed++) expect(fairPick(createRng(seed), { v: 21 }, pool, 3, undefined, {})).toEqual(fairPick(createRng(seed), { v: 21 }, pool, 3))
+  })
+  test('cap: only the first `cap` of the pool are used', () => {
+    const got = Array.from({ length: 50 }, (_, i) => fairPick(createRng(i + 1), { v: 21 }, pool, 3, undefined, { cap: 3 }))
+    expect(got.some(g => g !== null)).toBe(true)
+    for (const g of got) if (g) for (const v of g) expect([3, 14, 25]).toContain(v)
+  })
+  test('min: no fewer choices than `min`; null (typed) when that many cannot be shown', () => {
+    expect(fairPick(createRng(1), { v: 21 }, pool, 2)).not.toBeNull()
+    expect(fairPick(createRng(1), { v: 21 }, pool, 2, undefined, { min: 3 })).toBeNull()
+  })
+  test('accept: only sets it accepts are shown', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const got = fairPick(createRng(seed), { v: 21 }, pool, 3, undefined, { accept: s => s.includes(41) })
+      if (got) expect(got).toContain(41)
+    }
+  })
+  test('extra: a caller rule that always finds the key makes every set unfair', () => {
+    expect(fairPick(createRng(1), { v: 21 }, pool, 3)).not.toBeNull()
+    expect(fairPick(createRng(1), { v: 21 }, pool, 3, undefined, { extra: () => new Map([['always the key', 1]]) })).toBeNull()
+  })
+  test('extra: called with the key and the set\'s wrongs', () => {
+    const seen: number[][] = []
+    fairPick(createRng(1), { v: 21 }, pool, 3, undefined, { extra: (key, wrongs) => { seen.push([key.v, ...wrongs]); return new Map() } })
+    expect(seen).toContainEqual([21, 3, 41])
+  })
+})

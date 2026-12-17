@@ -1,0 +1,20 @@
+/* Data pictures (Stage 5 §8.6): tables, bar and line graphs, pie charts, dot plots. */
+
+/* Graphs are 600 units wide and at most 360 tall, drawn at most 36rem (720 px) wide: ≤ 432 px tall at the normal text
+   size. The max-height backstop keeps every graph within 450 px (and clear of the pad on a short Chromebook screen) at
+   any text size; the drawing then shrinks to fit. */
+.data-svg { display: block; width: 100%; max-width: 36rem; height: auto; max-height: min(450px, 62vh); }
+.data-visual { margin: 1rem 0; }
+
+/* High contrast: gridlines and patterns darker; sizes never change. */
+body.contrast-high .data-svg .dv-grid { stroke-opacity: 0.7; }
+body.contrast-high .data-svg .dv-pat { stroke-opacity: 1; }
+body.contrast-high .data-svg .dv-pat-dot { fill-opacity: 1; }
+
+/* Tables: at most 6 body rows, so about 390 px tall with the caption at the normal text size. */
+.data-table { border-collapse: collapse; font-size: 1.1rem; line-height: 1.4; }
+.data-table caption { text-align: left; font-weight: 700; padding-bottom: 0.4rem; }
+.data-table th, .data-table td { border: 2px solid var(--muted); padding: 0.3rem 0.8rem; }
+.data-table th { text-align: left; font-weight: 700; }
+.data-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.dataTable { max-width: 100%; overflow-x: auto; }

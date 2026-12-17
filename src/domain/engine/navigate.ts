@@ -103,12 +103,33 @@ function strandFinished(strand: StrandId, a: Analysis, stack: readonly StrandId[
  * except on a step down from a skill reopened by a failed spot-check (Ruling R17), so the struggle boundary is found.
  * A final sweep picks up skills the walk could not reach whose prerequisites are all mastered or assumed
  * (e.g. subtracting across zeros when multi-digit subtraction is assumed), reopened skills, and continues any walk
- * already started there. Neither the walk nor the sweep enters a skill whose cross-strand prerequisites are not ready,
+ * already started there. Neither the walk nor the sweep enters a skill with a same-strand prerequisite that ended not yet
+ * (U5-2: sameStrandNotYetBelow), nor a skill whose cross-strand prerequisites are not ready,
  * and the sweep does not start any same-strand skill below an entry skill that is waiting on them (it is left for the
  * walk down from that entry, so it can be assumed: money-count below money-change, pct-meaning below pct-of-number).
  */
 export function openUnit(strand: StrandId, a: Analysis): Unit | null {
   return walkStrand(strand, a, []).unit
+}
+
+/**
+ * U5-2 (user decision, 2026-12-16; replaces Ruling G25): a skill is not entered while any measurable same-strand
+ * prerequisite has ended not yet (resolved not yet), even when another of its prerequisites is mastered — the step-down
+ * rule (never test a skill above a not-yet one) for skills with two same-strand prerequisites (formula-sheet waits on
+ * circle-area as well as volume-box). An untested prerequisite does not stop it (it can be assumed from above). This is a
+ * final state, not a wait, so it does not mark the strand blocked (Ruling R15).
+ *
+ * The rule (U5-2, Ruling F12), in every strand: no skill is walked into while a same-strand prerequisite ended not yet.
+ * Consequences, both intended: a reopened skill (Ruling R17) above a resolved not-yet prerequisite is not re-asked; and a
+ * skill the diagnostic tested but left unresolved stays unresolved once a prerequisite of it turns not yet. Neither
+ * stalls the strand: the walk skips the skill and moves on, and the strand can still finish.
+ */
+function sameStrandNotYetBelow(skillId: string, a: Analysis): boolean {
+  const strand = GRAPH.get(skillId).strand
+  return GRAPH.prereqs(skillId).some(p => {
+    const s = GRAPH.get(p)
+    return s.strand === strand && !s.teacherCheckOnly && a.skills.get(p) === 'notYet' && skillDone(p, a)
+  })
 }
 
 /**
@@ -123,6 +144,7 @@ function walkStrand(strand: StrandId, a: Analysis, stack: readonly StrandId[]): 
     if (visited.has(id) || s.strand !== strand || s.teacherCheckOnly) return null
     if (!ready(id, a, stack)) { blocked = true; return null }
     if (a.skipped.has(id) && !rescue) return null
+    if (sameStrandNotYetBelow(id, a)) return null
     visited.add(id)
     const nav = navState(id, a)
     if ('open' in nav) return nav.open
