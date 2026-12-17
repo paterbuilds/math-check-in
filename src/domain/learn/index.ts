@@ -2,6 +2,7 @@ import { additionLesson } from './addition'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { multiplicationLesson } from './multiplication'
+import { negMulDivLesson } from './negatives'
 import { orderLesson } from './order'
 import { expEvaluateLesson, expMeaningLesson } from './powers'
 import { subtractionLesson } from './subtraction'
@@ -32,6 +33,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   ],
   'exp-meaning': [[3, 4], [7, 2], [10, 5]].map(([b, e]) => () => expMeaningLesson(b, e)),
   'exp-evaluate': [[3, 4], [2, 5], [6, 3]].map(([b, e]) => () => expEvaluateLesson(b, e)),
+  'neg-mul-div': [() => negMulDivLesson(-6, '×', 7), () => negMulDivLesson(-8, '×', -5), () => negMulDivLesson(72, '÷', -9)],
 }
 
 /** Skills with a Learn lesson so far. */

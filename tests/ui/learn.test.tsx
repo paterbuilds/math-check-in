@@ -234,3 +234,17 @@ test('a power is drawn small and raised on the lines board', () => {
   expect(document.querySelector('[data-line="0"] [data-under]')?.textContent).toBe('32')
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain('three squared')
 })
+
+test('a side line of working has no = in front, and signs are read as negative', () => {
+  open('neg-mul-div')
+  click('Learn')
+  click('Next step')
+  expect(boardLines()).toEqual(['−6 × 7', '6 × 7 = 42'])
+  click('Next step')
+  // A step that writes nothing leaves the board as it was.
+  expect(boardLines().length).toBe(2)
+  click('Next step')
+  expect(boardLines()).toEqual(['−6 × 7', '6 × 7 = 42', '=−42'])
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. −6 × 7. Working so far: −42.'))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('negative forty-two')
+})
