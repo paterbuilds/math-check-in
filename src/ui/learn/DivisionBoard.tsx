@@ -24,6 +24,15 @@ interface Props {
 
 const rowY = (row: DivisionRow): number => row === 'quotient' ? QUOTIENT_Y : typeof row === 'number' ? DIVIDEND_Y + PITCH * row : DIVIDEND_Y
 
+/** An arrow hopping under the digits from a crossed-out point at x1 to where the point is now, x2, with its head there. */
+function hop(x1: number, x2: number, y: number): string {
+  const dip = 20
+  // The curve ends heading along (x2 - x1) / 2, -dip; the head's two barbs lie either side of that direction.
+  const angle = Math.atan2(-dip, (x2 - x1) / 2)
+  const barb = (turn: number): string => `L ${(x2 - 12 * Math.cos(angle + turn)).toFixed(1)} ${(y - 12 * Math.sin(angle + turn)).toFixed(1)}`
+  return `M ${x1} ${y} Q ${(x1 + x2) / 2} ${y + dip} ${x2} ${y} ${barb(0.5)} M ${x2} ${y} ${barb(-0.5)}`
+}
+
 /** What a screen reader hears for the board: the problem and the answer so far. */
 function boardLabel(lesson: DivisionLesson, step: number): string {
   const at = (m: DivisionMark): number => m.col - (m.text === '.' ? 0.5 : 0)
@@ -79,9 +88,16 @@ export function DivisionBoard({ lesson, step, animate }: Props) {
           // A decimal point: a dot on the line after this digit. A moved point keeps its dot and gets a line through it.
           const cx = markX(m) + CELL / 2
           const cy = rowY(m.row) - 3
-          return m.strike
-            ? <line key={`${si}-${mi}`} class={`wb-strike${fresh ? ' wb-new' : ''}`} data-strike={m.row} data-col={m.col} x1={cx - 16} y1={cy + 17} x2={cx + 16} y2={cy - 23} style={style} />
-            : <circle key={`${si}-${mi}`} class={`wb-point wb-${m.row === 'quotient' ? 'sum' : 'given'}${fresh ? ' wb-new' : ''}`} data-point={m.row} data-col={m.col} cx={cx} cy={cy} r="6" style={style} />
+          if (m.strike) {
+            const to = m.to === undefined ? cx : markX({ ...m, col: m.to }) + CELL / 2
+            return (
+              <g key={`${si}-${mi}`}>
+                <line class={`wb-strike${fresh ? ' wb-new' : ''}`} data-strike={m.row} data-col={m.col} x1={cx - 16} y1={cy + 17} x2={cx + 16} y2={cy - 23} style={style} />
+                {m.to !== undefined && <path class={`wb-strike wb-hop${fresh ? ' wb-new' : ''}`} data-hop={m.row} data-to={m.to} data-x2={to} d={hop(cx + 6, to, cy + 13)} style={style} />}
+              </g>
+            )
+          }
+          return (<circle key={`${si}-${mi}`} class={`wb-point wb-${m.row === 'quotient' ? 'sum' : 'given'}${fresh ? ' wb-new' : ''}`} data-point={m.row} data-col={m.col} cx={cx} cy={cy} r="6" style={style} />)
         }
         return (
           <text

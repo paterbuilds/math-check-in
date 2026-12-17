@@ -167,8 +167,8 @@ export function decimalDivisionLesson(a: string, b: string): DivisionLesson {
     steps.push({
       say: `${b} is not a whole number. Move the point ${shift} ${shift === 1 ? 'place' : 'places'} right in both numbers. ${b} becomes ${divisor} and ${a} becomes ${shown}.`,
       marks: [
-        { row: 'divisor', col: shift, text: '.', strike: true },
-        ...(aFrac ? [{ row: 'dividend', col: col(aInt.length - 1), text: '.', strike: true } as DivisionMark] : []),
+        { row: 'divisor', col: shift, text: '.', strike: true, to: 0 },
+        ...(aFrac ? [{ row: 'dividend', col: col(aInt.length - 1), text: '.', strike: true, to: col(P - 1) } as DivisionMark] : []),
         ...D.slice(given.length).map((_, j): DivisionMark => ({ row: 'dividend', col: col(given.length + j), text: '0' })),
         ...(P < D.length ? [{ row: 'dividend', col: col(P - 1), text: '.' } as DivisionMark] : []),
       ],

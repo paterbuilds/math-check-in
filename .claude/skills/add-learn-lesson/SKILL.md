@@ -26,7 +26,7 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 
 ## The division board
 - A lesson with `board: 'division'` is a `DivisionLesson` (`types.ts`), drawn by `src/ui/learn/DivisionBoard.tsx`; `Learn.tsx` picks the board by `lesson.board`. `lessonFor` returns `AnyLesson`; `Lesson` is still the stacked one. A new board kind follows the same shape: its own lesson type with a `board` name, added to `AnyLesson`, its own component, one more branch in `Learn.tsx`.
-- Rows are `divisor` (left of the bracket, its own cols), `quotient` (above), `dividend`, then working rows numbered 1, 2, 3… going down. `sub: true` on a number's digits makes the board draw the minus sign and the line under it. `text: '.'` is a point after the digit in col; with `strike` it is a line through a point that has moved.
+- Rows are `divisor` (left of the bracket, its own cols), `quotient` (above), `dividend`, then working rows numbered 1, 2, 3… going down. `sub: true` on a number's digits makes the board draw the minus sign and the line under it. `text: '.'` is a point after the digit in col; with `strike` it is a line through a point that has moved, and `to` (the col of the digit the point now follows) draws an arrow hopping there.
 - The board is as tall as the lesson's last working row from step 1, and is never drawn taller than 470 px.
 - Writers in `division.ts`: `divisionLesson(a, b)` (`div-long`) and `decimalDivisionLesson(a, b)` (`dec-divide`, strings) share `divideSteps`. Method is standard bring-down (Michael, 2026-12-17). Both refuse numbers that leave a remainder, because the questions always divide evenly; a decimal keeps going by writing 0s after the dividend. Dividing by 10, 100 or 1000 (moving the point) is not taught yet.
 

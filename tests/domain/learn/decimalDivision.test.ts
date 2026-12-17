@@ -29,9 +29,9 @@ test('4.56 ÷ 1.2 moves the point in both numbers, then divides and puts the poi
     { row: 'dividend', col: 2, text: '.' },
     { row: 'divisor', col: 1, text: '1' }, { row: 'divisor', col: 0, text: '2' }, { row: 'divisor', col: 1, text: '.' },
   ])
-  // The old points are crossed out and the dividend's new point is written one place to the right.
+  // The old points are crossed out, each with an arrow to where the point is now (to: the digit it now follows), and the dividend's new point is written one place to the right.
   expect(l.steps[1].marks).toEqual([
-    { row: 'divisor', col: 1, text: '.', strike: true }, { row: 'dividend', col: 2, text: '.', strike: true }, { row: 'dividend', col: 1, text: '.' },
+    { row: 'divisor', col: 1, text: '.', strike: true, to: 0 }, { row: 'dividend', col: 2, text: '.', strike: true, to: 1 }, { row: 'dividend', col: 1, text: '.' },
   ])
   expect(l.steps[5].marks).toEqual([{ row: 'quotient', col: 1, text: '.' }])
   expect(rowText(l, 'quotient')).toBe('3.8')
@@ -80,7 +80,7 @@ test('moving the point can use up the decimals or need 0s written on the end', (
   expect(says(decimalDivisionLesson('4.5', '0.5'))[1]).toBe('0.5 is not a whole number. Move the point 1 place right in both numbers. 0.5 becomes 5 and 4.5 becomes 45.')
   const l = decimalDivisionLesson('6', '0.25')
   expect(says(l)[1]).toBe('0.25 is not a whole number. Move the point 2 places right in both numbers. 0.25 becomes 25 and 6 becomes 600.')
-  expect(l.steps[1].marks).toEqual([{ row: 'divisor', col: 2, text: '.', strike: true }, { row: 'dividend', col: 1, text: '0' }, { row: 'dividend', col: 0, text: '0' }])
+  expect(l.steps[1].marks).toEqual([{ row: 'divisor', col: 2, text: '.', strike: true, to: 0 }, { row: 'dividend', col: 1, text: '0' }, { row: 'dividend', col: 0, text: '0' }])
   expect(rowText(l, 'quotient')).toBe('24')
   expect(says(decimalDivisionLesson('0.96', '0.4')).slice(1, 3)).toEqual([
     '0.4 is not a whole number. Move the point 1 place right in both numbers. 0.4 becomes 4 and 0.96 becomes 9.6.',

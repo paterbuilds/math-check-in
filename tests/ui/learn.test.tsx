@@ -181,4 +181,8 @@ test('decimal division crosses out the moved points, writes the new one and puts
   // The crossed-out points stay on the board; the dividend has a new one a place to the right.
   expect([...document.querySelectorAll('[data-point="dividend"]')].map(e => e.getAttribute('data-col'))).toEqual(['2', '1'])
   expect(document.querySelectorAll('[data-point="divisor"]').length).toBe(1)
+  // An arrow hops from each crossed-out point to where the point is now.
+  expect([...document.querySelectorAll('[data-hop]')].map(e => `${e.getAttribute('data-hop')} ${e.getAttribute('data-to')}`)).toEqual(['divisor 0', 'dividend 1'])
+  const newPoint = document.querySelector('[data-point="dividend"][data-col="1"]')!
+  expect(document.querySelector('[data-hop="dividend"]')!.getAttribute('data-x2')).toBe(newPoint.getAttribute('cx'))
 })
