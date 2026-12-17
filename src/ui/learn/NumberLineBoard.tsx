@@ -86,7 +86,7 @@ export function NumberLineBoard({ lesson, step, animate }: Props) {
         const v = lesson.min + i * lesson.tick
         const big = i % lesson.labelEvery === 0
         const zero = lesson.min < 0 && Math.abs(v) < 1e-9
-        const half = zero ? 18 : big ? 12 : 7
+        const half = zero ? 16 : big ? 12 : 7
         return (
           <g key={i}>
             <line class={`wb-nl-tick${zero ? ' wb-nl-zero' : ''}`} x1={x(v)} y1={lineY - half} x2={x(v)} y2={lineY + half} />

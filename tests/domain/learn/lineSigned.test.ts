@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { negAddLesson, negSubLesson } from '../../../src/domain/learn/lineSigned'
+import { negAddLesson, negDecLesson, negSubLesson } from '../../../src/domain/learn/lineSigned'
 import { lessonFor } from '../../../src/domain/learn'
 import { num } from '../../../src/domain/learn/numberline'
 import { speakMath } from '../../../src/domain/speakMath'
@@ -124,4 +124,60 @@ test('property: the point the hops land on is the difference', () => {
 
 test('neg-subtract has three registered examples, taking away a negative first', () => {
   expect([0, 1, 2].map(k => lessonFor('neg-subtract', k)?.title)).toEqual(['5 − (−3)', '3 − 7', '−6 − (−4)'])
+})
+
+test('−2.5 + 4: one jump split at 0, on a line marked in halves', () => {
+  const l = negDecLesson('−2.5', '+', '4')
+  expect(l).toMatchObject({ board: 'numberline', skillId: 'neg-dec-add-sub', title: '−2.5 + 4', min: -4, max: 3, tick: 0.5, labelEvery: 2 })
+  expect(says(l)).toEqual([
+    'Add −2.5 and 4 on a number line. Start at the first number, −2.5.',
+    'Adding a positive number moves right. Adding a negative number moves left. 4 is positive, so move right.',
+    '2.5 of the 4 gets you to 0.',
+    '4 minus 2.5 leaves 1.5 more, so you land on 1.5.',
+    '−2.5 + 4 is 1.5.',
+  ])
+  expect(l.steps.flatMap(s => s.hops ?? [])).toEqual([{ from: -2.5, to: 0, label: '2.5 to reach 0' }, { from: 0, to: 1.5, label: '1.5 more' }])
+  expect(answerPoint(l)).toEqual({ at: 1.5, label: '1.5', answer: true })
+  expect(speakMath(says(l)[4])).toBe('negative two point five plus four is one point five.')
+})
+
+test('signed decimals: taking away crosses 0 to the left; taking away a negative is rewritten and is one jump', () => {
+  expect(says(negDecLesson('2.75', '−', '4.5'))).toEqual([
+    'Work out 2.75 − 4.5. Taking away a positive number moves left on the line.',
+    'Put 2.75 on the line.',
+    '2.75 of the 4.5 gets you to 0.',
+    '4.5 minus 2.75 leaves 1.75 more, so you land on −1.75.',
+    '2.75 − 4.5 is −1.75.',
+  ])
+  const l = negDecLesson('1.5', '−', '-2.25')
+  expect(l.title).toBe('1.5 − (−2.25)')
+  expect(says(l).slice(1, 4)).toEqual([
+    'The opposite of −2.25 is 2.25. So write 1.5 + 2.25.',
+    'Put 1.5 on the line. Adding 2.25 moves right.',
+    'Jump 2.25 to the right. That takes you further from 0: 1.5 plus 2.25 is 3.75, so you land on 3.75.',
+  ])
+  expect(lastNote(l)).toBe('1.5 − (−2.25) = 3.75')
+  // A line of decimals is marked in halves, with a number under each whole.
+  expect(negDecLesson('−0.4', '+', '0.9')).toMatchObject({ min: -2, max: 2, tick: 0.5 })
+  expect(() => negDecLesson('2.755', '+', '1')).toThrow()
+  expect(() => negDecLesson('two', '+', '1')).toThrow()
+})
+
+test('property: signed decimals land on the answer worked out in whole tenths', () => {
+  const tenths = fc.integer({ min: -60, max: 60 })
+  fc.assert(fc.property(tenths, tenths.filter(n => n !== 0), fc.constantFrom('+', '−') as fc.Arbitrary<'+' | '−'>, (a, b, op) => {
+    const l = negDecLesson((a / 10).toFixed(1), op, (b / 10).toFixed(1))
+    const want = (op === '+' ? a + b : a - b) / 10
+    const hops = l.steps.flatMap(s => s.hops ?? [])
+    expect(hops[0].from).toBe(a / 10)
+    expect(hops[hops.length - 1].to).toBe(want)
+    expect(answerPoint(l)).toEqual({ at: want, label: num(want), answer: true })
+    expect(says(l)[l.steps.length - 1]).toBe(`${l.title} is ${num(want)}.`)
+    expect(l.min).toBeLessThan(0); expect(l.max).toBeGreaterThan(0)
+    shortSteps(l)
+  }))
+})
+
+test('neg-dec-add-sub has three registered examples, the approved one first', () => {
+  expect([0, 1, 2].map(k => lessonFor('neg-dec-add-sub', k)?.title)).toEqual(['−2.5 + 4', '2.75 − 4.5', '1.5 − (−2.25)'])
 })

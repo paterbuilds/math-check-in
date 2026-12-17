@@ -13,7 +13,7 @@ function lineFor(values: number[]): LineSpec {
   let min = Math.floor(Math.min(...values, 0)) - 1
   const max = Math.ceil(Math.max(...values, 0)) + 1
   if (max - min > 24) throw new Error('the numbers are too far apart for one line')
-  const tick = whole || max - min > 10 ? 1 : max - min > 2 ? 0.5 : 0.1
+  const tick = whole || max - min > 10 ? 1 : 0.5
   const every = max - min > 12 ? 2 : 1
   // Labels count from min, so with a label on every second whole number min must be even for 0 to get one.
   if (every === 2 && min % 2 !== 0) min -= 1
