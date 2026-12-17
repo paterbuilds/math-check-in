@@ -1,0 +1,92 @@
+# Learn whiteboard rollout: all 80 skills
+
+Goal: every skill in `src/domain/skillmap/` has a Learn lesson. Done so far: `add-multidigit` (1 of 80).
+
+Each session below is **one new chat**, on branch `learn-whiteboard`, using the `add-learn-lesson` skill. A session ends with: full suite, typecheck, build, screenshots shown, one commit per skill, push. No merge, no deploy.
+
+The cost driver is the **board**, not the skill. Six boards cover everything. A session that builds a new board builds it for its first skill, then reuses it.
+
+## Boards
+
+| Board | Shows | Status |
+|---|---|---|
+| Stacked | Right-aligned columns, carry row | Built. Session 1 adds cross-out; session 2 adds a decimal point and extra rows |
+| Division | Long-division bracket, working going down | New, session 3 |
+| Lines | One line of working per step, with a fraction token (number over number) | New, session 4. The big one: 40 skills use it |
+| Number line | Ticks, labels, a point, hops | New, session 5 |
+| Chart | Place-value chart; dot groups and arrays for facts | New, session 6 |
+| Figure + lines | The question's own picture (shape, graph, clock, ruler) beside lines of working | New, session 10, reused in 11 and 12 |
+
+## Sessions
+
+| # | Board work | Skills | Count |
+|---|---|---|---|
+| 1 | Stacked + cross-out | `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier). Prompt already written | 3 |
+| 2 | Stacked + decimal point, partial-product rows | `mul-multidigit` (two-digit multiplier), `dec-add-sub`, `dec-multiply`, `money-change` | 3 new + 1 extended |
+| 3 | Division (new) | `div-long`, `dec-divide` | 2 |
+| 4 | Lines (new) | `order-of-ops`, `exp-meaning`, `exp-evaluate`, `exp-order-of-ops`, `sci-notation`, `neg-mul-div` | 6 |
+| 5 | Number line (new) | `number-line`, `compare-order`, `rounding`, `dec-compare`, `dec-round`, `neg-meaning`, `neg-compare`, `abs-value`, `neg-add`, `neg-subtract`, `neg-dec-add-sub` | 11 |
+| 6 | Chart (new) | `read-numbers`, `type-spoken-numbers`, `place-value`, `dec-meaning`, `add-facts`, `sub-facts`, `mul-facts`, `div-facts` | 8 |
+| 7 | Lines + fraction bar picture | `frac-meaning`, `frac-of-amount`, `frac-equivalent`, `frac-simplify`, `frac-compare`, `frac-add-sub-like`, `frac-mixed-improper` | 7 |
+| 8 | Lines (no new board) | `frac-add-sub-unlike`, `frac-add-sub-mixed`, `frac-multiply`, `frac-divide`, `dec-frac-convert` | 5 |
+| 9 | Lines (no new board) | `ratio-meaning`, `unit-rate`, `proportion`, `pct-meaning`, `pct-convert`, `pct-of-number`, `pct-find`, `pct-applications`, `pct-change` | 9 |
+| 10 | Figure + lines (new) | `time-read`, `time-elapsed`, `money-count`, `units-choose`, `units-customary`, `units-metric`, `read-ruler`, `read-scale-gauge` | 8 |
+| 11 | Figure + lines | `perimeter`, `area-rect`, `area-triangle`, `area-composite`, `circumference`, `circle-area`, `volume-box`, `formula-sheet`, `pythagorean` | 9 |
+| 12 | Figure + lines | `read-table`, `read-bar-graph`, `read-line-graph`, `read-pie-chart`, `mode-range`, `median`, `mean`, `probability` | 8 |
+
+Total: 79 new + the 1 done = 80.
+
+Order matters only here: 1 before 2 and 3; 4 before 7, 8, 9; 10 before 11 and 12. Sessions 5 and 6 can go any time.
+
+Split a session in two if it runs long (5, 9 and 11 are the likely ones). Never join two.
+
+## Keeping each session cheap
+
+- **Start a new chat for every session.** Paste the prompt below; do not carry history across.
+- **Method questions first, all in one message.** The session asks them before any code, then does not stop again until screenshots.
+- **One step writer serves several skills** where the method is the same (the percent writers, the area formulas, the three graph readers). Write it once, register examples per skill.
+- **Only the first skill on a new board gets the wording shown for sign-off.** The rest follow its pattern and are checked from the screenshots.
+- **Screenshots: one contact sheet per session**, not four images per skill.
+- **Fix the skill file when a session learns something**, so the next chat does not relearn it.
+
+## Method choices to settle (asked at the start of the session shown)
+
+| Session | Choice |
+|---|---|
+| 3 | Long division: standard bring-down, or partial quotients |
+| 5 | Subtracting a negative: "add the opposite" rule, or hops on the line |
+| 6 | Facts: which strategy per operation (count on, make ten, arrays, skip-count) |
+| 7 | Compare fractions: common denominator, or cross-multiply |
+| 8 | Unlike denominators: lowest common denominator, or multiply the two |
+| 9 | Percent of a number: change to a decimal, or build from 10% and 1% |
+| 10 | Unit conversions: multiply or divide by the fact, or set up a proportion |
+
+## Not checked yet
+
+- Whether the pictures the questions draw (shapes, graphs, clock, ruler, gauge) are components Learn can reuse as they are. Session 10 finds out first; if they are not, it only does that refactor and the 8 skills move to a session 10b.
+## Session S: Learn on the student's progress screen (decided 2026-12-16)
+
+Michael's ruling: the student gets the Learn button on "My progress" (`src/ui/student/Progress.tsx`). It stays on the teacher's skill page too. Small session, own chat, any time after session 1.
+
+- A block in "Learning now" or "Can do" whose skill has a lesson shows a Learn button. Blocks without a lesson show none, so the screen fills in as sessions land.
+- That screen already lists only Can do and Learning now, so no Not yet skill is ever named. Learn itself shows a worked example only: nothing right or wrong, nothing saved or scored.
+- Not on the question screen during a check-in.
+- Back from Learn returns to My progress. Learn follows the student's read-aloud, contrast, text size and motion settings (already true).
+- Tests: button shows only for skills in `LESSON_SKILLS`; opens Learn and returns; nothing written to the profile; Playwright check on the built app. Record the ruling in the ledger.
+
+## Prompt for sessions 2 to 12
+
+```
+Use the add-learn-lesson project skill. Work on the learn-whiteboard branch.
+Read docs/superpowers/plans/2026-12-16-learn-whiteboard-rollout.md, session N only.
+
+Before code: ask me the method choices for this session in one message. If the
+session builds a new board, show me the board design and the exact step wording
+for one example of the first skill, and wait for my OK.
+
+Then, per skill: TDD as the skill file says, three examples easiest first, one commit.
+At the end: one contact sheet of screenshots (step 2 and last step, normal and
+high contrast, every skill), full suite, typecheck, build, push.
+Tick the session off in the plan file. Do not merge, do not deploy, do not start
+the next session.
+```

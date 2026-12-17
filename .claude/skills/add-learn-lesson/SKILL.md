@@ -39,7 +39,7 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 Tests do not show a crooked board. Render `<Learn skillId="…">` on a scratch page under `vite`, open it with Playwright (`channel: 'chrome'`), and screenshot step 2 and the last step in normal and high contrast. Delete the scratch files afterwards.
 
 ## Rules that bind
-- Learn opens from the teacher's skill page. Do not put it on the student check-in screen unless Michael says so: that screen never shows right or wrong.
+- Learn opens from the teacher's skill page and (ruling 2026-12-16, built in rollout session S) from the student's My progress screen, on Can do and Learning now blocks. Never on the question screen during a check-in: that screen never shows right or wrong.
 - Nothing in Learn is saved or scored. No network. No profile or backup changes.
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
