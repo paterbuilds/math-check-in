@@ -222,7 +222,7 @@ test('Review Focus #4: calculator and formula sheet both open at 1366 × 650; an
   await show(page, item)
   const calcButton = page.getByRole('button', { name: 'Calculator', exact: true })
   const sheetButton = page.getByRole('button', { name: 'Formula sheet', exact: true })
-  const calcPanel = page.getByRole('group', { name: 'Calculator', exact: true })
+  const calcPanel = page.getByRole('region', { name: 'Calculator', exact: true })
   const sheetPanel = page.getByRole('region', { name: 'Formula sheet' })
 
   await calcButton.click()

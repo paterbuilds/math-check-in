@@ -235,7 +235,7 @@ describe('the Formula sheet panel', () => {
       const done = screen.getByRole('button', { name: 'Done' })
       expect(prompt.compareDocumentPosition(panel()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(done.compareDocumentPosition(panel()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(document.querySelector('main.question')!.classList.contains('sheet-open')).toBe(true)
+      expect(document.querySelector('main.question')!.classList.contains('panel-open')).toBe(true)
     })
   })
 
@@ -244,14 +244,14 @@ describe('the Formula sheet panel', () => {
       show(decimalItem)
       fireEvent.click(screen.getByRole('button', { name: 'Calculator' }))
       fireEvent.click(sheetButton())
-      expect(screen.getByRole('group', { name: 'Calculator' })).not.toBeNull()
+      expect(screen.getByRole('region', { name: 'Calculator' })).not.toBeNull()
       expect(panel()).not.toBeNull()
       fireEvent.keyDown(document.body, { key: 'Escape' })
       expect(panel()).toBeNull()
-      expect(screen.getByRole('group', { name: 'Calculator' })).not.toBeNull()
+      expect(screen.getByRole('region', { name: 'Calculator' })).not.toBeNull()
       fireEvent.click(sheetButton())
       fireEvent.click(screen.getByRole('button', { name: 'Calculator' }))
-      expect(screen.queryByRole('group', { name: 'Calculator' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Calculator' })).toBeNull()
       expect(panel()).not.toBeNull()
     })
   })
@@ -314,7 +314,7 @@ describe('opening the sheet records nothing', () => {
 })
 
 describe('one Escape closes exactly one panel (Ruling G9)', () => {
-  const calcPanel = () => screen.queryByRole('group', { name: 'Calculator' })
+  const calcPanel = () => screen.queryByRole('region', { name: 'Calculator' })
   const calcButton = () => screen.getByRole('button', { name: 'Calculator' })
   const escape = (on: Element = document.body) => fireEvent.keyDown(on, { key: 'Escape' })
 

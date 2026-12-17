@@ -103,29 +103,31 @@ export function calcStep(s: CalcState, key: string): CalcState {
   return s
 }
 
-/** Stage 5's one-touch keys, one row above the digits. */
-const FN_KEYS = ['√', 'x²', 'π']
-const KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '=', '+']
+/**
+ * The keys as laid out, four rows of five (user decision U5-4: the calculator is a short, wide bottom panel): the digits
+ * and operators as before, with Clear, √, x² and π in a fifth column on the right.
+ */
+const KEYS = ['7', '8', '9', '÷', 'Clear', '4', '5', '6', '×', '√', '1', '2', '3', '−', 'x²', '0', '.', '=', '+', 'π']
 const KEY_LABEL: Record<string, string> = {
   '÷': 'Divide', '×': 'Times', '−': 'Minus', '+': 'Plus', '=': 'Equals', '.': 'Point', '√': 'Square root', 'x²': 'Square', 'π': 'Pi',
+  Clear: 'Clear',
 }
 const keyName = (k: string): string => KEY_LABEL[k] ? `Calculator ${KEY_LABEL[k].toLowerCase()}` : `Calculator ${k}`
 
-/** A basic calculator (four functions, √, x² and π), shown only for skills where the GED allows one. */
+/**
+ * A basic calculator (four functions, √, x² and π), shown only for skills where the GED allows one. Question shows it in
+ * the Calculator panel (ToolPanel): the display on the left, the keys on the right.
+ */
 export function Calculator() {
   const [state, setState] = useState<CalcState>(CALC_START)
   const press = (k: string): void => setState(s => calcStep(s, k))
   return (
-    <div class="calculator" role="group" aria-label="Calculator">
+    <div class="calculator">
       <output class="calc-display" aria-live="polite" data-calc-display data-message={state.message === null ? undefined : ''}>{calcShown(state)}</output>
       <div class="calc-keys">
-        <div class="calc-fn-row">
-          {FN_KEYS.map(k => <button key={k} type="button" aria-label={keyName(k)} onClick={() => press(k)}>{k}</button>)}
-        </div>
         {KEYS.map(k => (
-          <button key={k} type="button" aria-label={keyName(k)} onClick={() => press(k)}>{k}</button>
+          <button key={k} type="button" class={k === 'Clear' ? 'calc-clear' : undefined} aria-label={keyName(k)} onClick={() => press(k)}>{k}</button>
         ))}
-        <button type="button" class="calc-clear" aria-label="Calculator clear" onClick={() => press('Clear')}>Clear</button>
       </div>
     </div>
   )

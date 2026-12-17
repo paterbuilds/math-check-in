@@ -211,14 +211,15 @@ describe('the calculator keypad', () => {
   const tap = (name: string): boolean => fireEvent.click(screen.getByRole('button', { name }))
   const shown = (): string => document.querySelector('[data-calc-display]')!.textContent ?? ''
 
-  test('√, x² and π form one row of buttons named "square root", "square" and "pi"', () => {
+  test('four rows of five keys: Clear, √, x² and π form the fifth column, named "clear", "square root", "square" and "pi" (U5-4)', () => {
     render(h(Calculator, null))
-    const row = document.querySelector('.calc-fn-row')
-    expect(row).not.toBeNull()
-    const buttons = [...row!.querySelectorAll('button')]
-    expect(buttons.map(b => b.textContent)).toEqual(['√', 'x²', 'π'])
-    expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Calculator square root', 'Calculator square', 'Calculator pi'])
-    expect(buttons.every(b => b.type === 'button')).toBe(true)
+    const keys = [...document.querySelectorAll('.calc-keys > button')]
+    expect(keys).toHaveLength(20)
+    const column = [4, 9, 14, 19].map(i => keys[i])
+    expect(column.map(b => b.textContent)).toEqual(['Clear', '√', 'x²', 'π'])
+    expect(column.map(b => b.getAttribute('aria-label'))).toEqual(['Calculator clear', 'Calculator square root', 'Calculator square', 'Calculator pi'])
+    expect(keys.filter((_, i) => i % 5 !== 4).map(b => b.textContent).join(' ')).toBe('7 8 9 ÷ 4 5 6 × 1 2 3 − 0 . = +')
+    expect(keys.every(b => (b as HTMLButtonElement).type === 'button')).toBe(true)
   })
 
   test('the buttons are wired to calcStep, and the root of a negative shows in the message slot', () => {
@@ -247,7 +248,7 @@ describe('the calculator panel closes with Escape (Review Focus #4, Ruling G9)',
     onSpeak: () => {}, onAnswer, onStop: () => {},
   }))
   const calcButton = () => screen.getByRole('button', { name: 'Calculator' })
-  const panel = () => screen.queryByRole('group', { name: 'Calculator' })
+  const panel = () => screen.queryByRole('region', { name: 'Calculator' })
   const tap = (name: string): boolean => fireEvent.click(screen.getByRole('button', { name }))
 
   test('Escape with focus on a calculator key closes it and puts focus back on the Calculator button', () => {

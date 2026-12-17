@@ -1,7 +1,7 @@
-import { useRef } from 'preact/hooks'
 import { GED_FORMULA_SHEET } from '../../domain/formulaSheet'
 import type { SheetLine, SheetSection } from '../../domain/formulaSheet'
 import { MathText } from './MathText'
+import { ToolPanel } from './ToolPanel'
 
 const SECTIONS: SheetSection[] = ['Area', 'Perimeter', 'Surface area and volume', 'Pythagorean theorem']
 /** Headings as the sheet prints them ("Area of a:"). */
@@ -35,23 +35,12 @@ export const speakerName = (line: SheetLine): string =>
  * which hear the line’s plain words instead; each line has a speaker. Question opens and closes it (Escape: Ruling G9);
  * opening it records nothing. Ruling G31: it opens as a panel fixed to the bottom of the screen, over the page, so the
  * question never moves; its lines scroll inside a focusable body (keyboard-scrollable with no speakers), which takes
- * focus when the sheet opens; a Close formula sheet button closes it.
+ * focus when the sheet opens; a Close formula sheet button closes it. The panel itself is the shared ToolPanel.
  */
 export function FormulaSheet({ onSpeak, onClose }: Props) {
-  /** Focus goes into the body once, when it is first attached (a ref callback: the body exists by then). */
-  const focused = useRef(false)
-  const takeFocus = (el: HTMLDivElement | null): void => {
-    if (el === null || focused.current) return
-    focused.current = true
-    el.focus({ preventScroll: true })
-  }
   return (
-    <section class="formula-sheet" aria-label="Formula sheet">
-      <div class="sheet-bar">
-        <h2 class="sheet-title">Formula sheet</h2>
-        <button type="button" class="tool sheet-close" onClick={onClose}>Close formula sheet</button>
-      </div>
-      <div ref={takeFocus} class="sheet-body" data-sheet-body tabindex={0} role="group" aria-label="Formulas">
+    <ToolPanel name="Formula sheet" closeName="Close formula sheet" onClose={onClose} kind="formula-sheet"
+      body={{ class: 'sheet-body', 'data-sheet-body': true, tabIndex: 0, role: 'group', 'aria-label': 'Formulas' }}>
       {SECTIONS.map(section => {
         const lines = GED_FORMULA_SHEET.map((line, i) => ({ line, i })).filter(({ line }) => line.section === section)
         return (
@@ -76,7 +65,6 @@ export function FormulaSheet({ onSpeak, onClose }: Props) {
           </div>
         )
       })}
-      </div>
-    </section>
+    </ToolPanel>
   )
 }
