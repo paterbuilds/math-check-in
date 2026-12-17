@@ -46,6 +46,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => orderOnLineLesson([420, 385, 460], { min: 350, max: 500, tick: 10, labelEvery: 5 }),
   ],
   'rounding': [() => roundLesson('4680', 3), () => roundLesson('352', 1), () => roundLesson('7450', 2)],
+  'dec-round': [() => roundLesson('3.27', -1), () => roundLesson('12.6', 0), () => roundLesson('0.845', -2)],
 }
 
 /** Skills with a Learn lesson so far. */

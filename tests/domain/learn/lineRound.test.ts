@@ -52,3 +52,47 @@ test('property: the answer point is the number an independent rounding gives', (
 test('rounding has three registered examples, the approved one first', () => {
   expect([0, 1, 2].map(k => lessonFor('rounding', k)?.title)).toEqual(['Round 4,680 to the nearest thousand', 'Round 352 to the nearest ten', 'Round 7,450 to the nearest hundred'])
 })
+
+test('dec-round: 3.27 to the nearest tenth, with the line cut into hundredths', () => {
+  const l = roundLesson('3.27', -1)
+  expect(l).toMatchObject({ skillId: 'dec-round', title: 'Round 3.27 to the nearest tenth', labelEvery: 5, decimals: 2 })
+  expect([l.min, l.max, l.tick].map(v => num(v, 2))).toEqual(['3.20', '3.30', '0.01'])
+  expect(says(l)).toEqual([
+    'Round 3.27 to the nearest tenth. First find the tenths on each side of it: 3.2 and 3.3.',
+    'Halfway between 3.2 and 3.3 is 3.25. Mark it.',
+    'Put 3.27 on the line. It is past the halfway mark, so it is closer to 3.3.',
+    'The shortcut gives the same answer. The digit after the tenths place is 7. It is 5 or more, so round up.',
+    '3.27 rounded to the nearest tenth is 3.3.',
+  ])
+  expect(answerPoint(l)).toEqual({ at: 3.3, label: '3.3', answer: true })
+})
+
+test('dec-round: to a whole number, to hundredths, and an answer that ends in 0 keeps the place', () => {
+  expect(says(roundLesson('12.6', 0)).slice(0, 2)).toEqual([
+    'Round 12.6 to the nearest whole number. First find the whole numbers on each side of it: 12 and 13.',
+    'Halfway between 12 and 13 is 12.5. Mark it.',
+  ])
+  expect(says(roundLesson('12.6', 0))[3]).toContain('The digit after the ones place is 6.')
+  const h = roundLesson('0.845', -2)
+  expect(says(h)[2]).toBe('Put 0.845 on the line. It is right on the halfway mark. A number exactly halfway rounds up.')
+  expect(says(h)[4]).toBe('0.845 rounded to the nearest hundredth is 0.85.')
+  expect(says(roundLesson('3.96', -1))[4]).toBe('3.96 rounded to the nearest tenth is 4.0.')
+})
+
+test('property: a decimal rounds to what whole-number arithmetic gives', () => {
+  fc.assert(fc.property(fc.constantFrom(0, -1, -2), fc.integer({ min: 1, max: 3 }), fc.integer({ min: 1, max: 99_999 }), (e, extra, digits) => {
+    // digits is the number written with no point; it has extra more places than the place rounded to.
+    const dp = extra - e
+    fc.pre(digits % 10 ** extra !== 0)
+    const text = (digits / 10 ** dp).toFixed(dp)
+    const l = roundLesson(text, e)
+    const want = Math.floor(digits / 10 ** extra + 0.5) / 10 ** -e
+    expect(answerPoint(l)?.label).toBe(num(want, -e))
+    expect(Math.abs(answerPoint(l)!.at - want)).toBeLessThan(1e-9)
+    shortSteps(l)
+  }))
+})
+
+test('dec-round has three registered examples, easiest first', () => {
+  expect([0, 1, 2].map(k => lessonFor('dec-round', k)?.title)).toEqual(['Round 3.27 to the nearest tenth', 'Round 12.6 to the nearest whole number', 'Round 0.845 to the nearest hundredth'])
+})
