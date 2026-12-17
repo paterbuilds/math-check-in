@@ -24,6 +24,12 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 - Small digits lean left for `+` and `×` (carries) and sit centred above the digit for `−`. The sign also sets what the screen reader says (`SIGN_WORDS` in `Whiteboard.tsx`): add a new sign there.
 - Shared helpers (`PLACES`, `digits`, `placeList`) are exported from `addition.ts`. `subtractionLesson(a, b, skillId)` serves two skills; pass the skill id when one writer does.
 
+## The division board
+- A lesson with `board: 'division'` is a `DivisionLesson` (`types.ts`), drawn by `src/ui/learn/DivisionBoard.tsx`; `Learn.tsx` picks the board by `lesson.board`. `lessonFor` returns `AnyLesson`; `Lesson` is still the stacked one. A new board kind follows the same shape: its own lesson type with a `board` name, added to `AnyLesson`, its own component, one more branch in `Learn.tsx`.
+- Rows are `divisor` (left of the bracket, its own cols), `quotient` (above), `dividend`, then working rows numbered 1, 2, 3… going down. `sub: true` on a number's digits makes the board draw the minus sign and the line under it. `text: '.'` is a point after the digit in col; with `strike` it is a line through a point that has moved.
+- The board is as tall as the lesson's last working row from step 1, and is never drawn taller than 470 px.
+- Writers in `division.ts`: `divisionLesson(a, b)` (`div-long`) and `decimalDivisionLesson(a, b)` (`dec-divide`, strings) share `divideSteps`. Method is standard bring-down (Michael, 2026-12-17). Both refuse numbers that leave a remainder, because the questions always divide evenly; a decimal keeps going by writing 0s after the dividend. Dividing by 10, 100 or 1000 (moving the point) is not taught yet.
+
 ## Steps
 1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
 2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
@@ -50,6 +56,8 @@ Tests do not show a crooked board. Render `<Learn skillId="…">` on a scratch p
 
 What worked: a root-level `scratch-learn.html` + `scratch-learn.tsx` (import the two Atkinson font css files and `src/ui/theme.css`, render `<Learn>` with `{ readAloud: 'off', reducedMotion: true }`, add `contrast-high` to `body` from a query parameter), served by the `math-check-in-fresh` preview (port 5174). In Playwright click "Next step" to reach a step; on the last step that button is gone. To make one contact sheet, write an HTML file next to the PNGs and open it by file URL (`setContent` will not load local images).
 
+Over Remote Control the preview server does not get its approval. Then use one node script, run from the repo root, that starts vite itself (`createServer` from `vite`, a spare port, `server.listen()`), opens the scratch page with `chromium.launch({ channel: 'chrome' })` from `playwright`, takes the screenshots and closes both. Session 3 did this; its script may still be in the sessions' shared notes folder as `learn-shots.mjs`.
+
 `npm test` takes about 3 minutes. The Negatives property tests (`tests/domain/errors.test.ts`, `tests/domain/items/negatives.test.ts`) can time out at 5 s when the machine is busy with something else (a dev server, Playwright); rerun those files alone before treating it as a real failure.
 
 ## Rules that bind
@@ -58,7 +66,7 @@ What worked: a root-level `scratch-learn.html` + `scratch-learn.tsx` (import the
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Next is session 3, the division board. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
+Stacked board first, because it is already built: sessions 1 and 2 are done (subtraction, multiplying by one and two digits, decimals add, subtract and multiply, making change). Session 3 is done too (the division board: `div-long`, `dec-divide`). Next is session 4, the lines board. Then one new board per session, as the rollout plan lists them. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).
