@@ -10,6 +10,7 @@ import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { fracOfAmountLesson } from './fracAmount'
+import { compareBarsLesson, compareCommonLesson, compareCrossLesson } from './fracCompare'
 import { fracEquivalentLesson } from './fracEquivalent'
 import { fracMeaningLesson } from './fracMeaning'
 import { fracSimplifyLesson } from './fracSimplify'
@@ -86,6 +87,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'frac-of-amount': [[3, 4, 20], [2, 5, 60], [5, 8, 240]].map(([n, d, total]) => () => fracOfAmountLesson(n, d, total)),
   'frac-equivalent': [[3, 4, 12], [2, 5, 10], [5, 8, 40]].map(([n, d, newDen]) => () => fracEquivalentLesson(n, d, newDen)),
   'frac-simplify': [() => fracSimplifyLesson(12, 18), () => fracSimplifyLesson(18, 24), () => fracSimplifyLesson(16, 40, [8])],
+  'frac-compare': [() => compareBarsLesson([2, 3], [3, 5]), () => compareCommonLesson([3, 4], [5, 8]), () => compareCommonLesson([2, 5], [3, 7]), () => compareCrossLesson([5, 6], [7, 9])],
 }
 
 /** Skills with a Learn lesson so far. */
