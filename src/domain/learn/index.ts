@@ -1,4 +1,5 @@
 import { additionLesson } from './addition'
+import { decimalLesson } from './decimal'
 import { multiplicationLesson } from './multiplication'
 import { subtractionLesson } from './subtraction'
 import type { Lesson } from './types'
@@ -10,6 +11,7 @@ const EXAMPLES: Record<string, (() => Lesson)[]> = {
   'add-multidigit': [() => additionLesson(478, 256), () => additionLesson(85, 47), () => additionLesson(3649, 1273)],
   'sub-multidigit': [[82, 47], [635, 281], [1526, 378]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-multidigit')),
   'sub-across-zeros': [[503, 268], [800, 356], [3004, 1278]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-across-zeros')),
+  'dec-add-sub': [() => decimalLesson('4.5', '12.75', '+', 'dec-add-sub'), () => decimalLesson('12.4', '3.85', '−', 'dec-add-sub'), () => decimalLesson('15', '6.38', '−', 'dec-add-sub')],
   'mul-multidigit': [() => multiplicationLesson(23, 4), () => multiplicationLesson(68, 7), () => multiplicationLesson(306, 8)],
 }
 

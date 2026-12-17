@@ -10,6 +10,7 @@ export type BoardRow = 'carry' | 'top' | 'bottom' | 'sum'
  * One thing written on the board. col counts from the right: 0 = ones, 1 = tens.
  * strike: a line through what is already written at this row and col (text is then ''), for crossing out a digit.
  * A second 'carry' mark in the same col is written in front of the first: a small 2 becomes 12.
+ * text '.': a decimal point after the digit in col (between col and col - 1), taking no column of its own.
  */
 export interface Mark { row: BoardRow; col: number; text: string; strike?: true }
 
@@ -30,5 +31,7 @@ export interface Lesson {
   sign: string
   /** Digit columns the board needs. */
   cols: number
+  /** Digits after the decimal point, for a decimal or money lesson. Its steps are read aloud through speakMath. */
+  decimals?: number
   steps: LessonStep[]
 }

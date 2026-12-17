@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { lessonFor } from '../../domain/learn'
 import { GRAPH } from '../../domain/engine/analysis'
 import type { StudentSettings } from '../../domain/types'
+import { speakMath } from '../../domain/speakMath'
 import { speak } from '../speech'
 import { Whiteboard } from './Whiteboard'
 
@@ -21,7 +22,8 @@ export function Learn({ skillId, settings, onBack }: Props) {
   const [speechOff, setSpeechOff] = useState(false)
   const lesson = lessonFor(skillId, example)
   const say = lesson?.steps[step].say ?? ''
-  const readAloud = (text: string): void => { void speak(text).then(r => { if (r === 'unavailable') setSpeechOff(true) }) }
+  // Decimal and money steps are read through speakMath, so 12.75 is "12 point 7 5" and $6.35 is dollars and cents.
+  const readAloud = (text: string): void => { void speak(lesson?.decimals === undefined ? text : speakMath(text)).then(r => { if (r === 'unavailable') setSpeechOff(true) }) }
 
   useEffect(() => {
     if (settings.readAloud === 'auto' && say) readAloud(say)

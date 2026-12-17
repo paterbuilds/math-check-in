@@ -1,4 +1,5 @@
 import type { BoardRow, Lesson } from '../../domain/learn'
+import { speakMath } from '../../domain/speakMath'
 
 /** Board geometry, in SVG units. Carried digits are smaller and sit above the top number. */
 const CELL = 64
@@ -20,10 +21,13 @@ interface Props {
 
 /** What a screen reader hears for the board: the working so far, row by row. */
 function boardLabel(lesson: Lesson, step: number): string {
+  // A point sits after the digit in its col, so it sorts half a column to the right.
+  const at = (m: { col: number; text: string }): number => m.col - (m.text === '.' ? 0.5 : 0)
   const read = (row: BoardRow): string =>
-    lesson.steps.slice(0, step + 1).flatMap(s => s.marks).filter(m => m.row === row).sort((a, b) => b.col - a.col).map(m => m.text).join('')
+    lesson.steps.slice(0, step + 1).flatMap(s => s.marks).filter(m => m.row === row).sort((a, b) => at(b) - at(a)).map(m => m.text).join('')
   const sum = read('sum')
-  return `Whiteboard. ${read('top')} ${SIGN_WORDS[lesson.sign] ?? lesson.sign} ${read('bottom')}.${sum ? ` Answer so far: ${sum}.` : ''}`
+  const label = `Whiteboard. ${read('top')} ${SIGN_WORDS[lesson.sign] ?? lesson.sign} ${read('bottom')}.${sum ? ` Answer so far: ${sum}.` : ''}`
+  return lesson.decimals === undefined ? label : speakMath(label)
 }
 
 /**
@@ -53,6 +57,15 @@ export function Whiteboard({ lesson, step, animate }: Props) {
             <line
               key={`${si}-${mi}`} class={`wb-strike${fresh ? ' wb-new' : ''}`} data-strike={m.row} data-col={m.col}
               x1={x(m.col) - 22} y1={ROW_Y[m.row] + 4} x2={x(m.col) + 22} y2={ROW_Y[m.row] - 44} style={style}
+            />
+          )
+        }
+        if (m.text === '.') {
+          // A decimal point: a dot on the line, between this column and the one to its right.
+          return (
+            <circle
+              key={`${si}-${mi}`} class={`wb-point wb-${m.row === 'sum' ? 'sum' : 'given'}${fresh ? ' wb-new' : ''}`}
+              data-point={m.row} data-col={m.col} cx={x(m.col) + CELL / 2} cy={ROW_Y[m.row] - 3} r="6" style={style}
             />
           )
         }

@@ -4,6 +4,7 @@ import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
 import { teacherView } from '../../src/ui/teacher/view'
 import { registerAllTemplates } from '../../src/domain/items'
 import { mkProfile } from '../storage/helpers'
+import { speakMath } from '../../src/domain/speakMath'
 
 registerAllTemplates()
 afterEach(cleanup)
@@ -87,4 +88,14 @@ test('subtraction crosses out a digit with a line and writes the new one small a
   expect(document.querySelectorAll('.wb-new').length).toBe(4)
   click('Next step'); click('Next step'); click('Next step')
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 82 minus 47. Answer so far: 35.')
+})
+
+test('a decimal lesson draws the points as dots between the columns and reads the board with speakMath', () => {
+  open('dec-add-sub')
+  click('Learn')
+  expect([...document.querySelectorAll('[data-point]')].map(e => `${e.getAttribute('data-point')} ${e.getAttribute('data-col')}`)).toEqual(['top 2', 'bottom 2'])
+  for (let i = 0; i < 4; i++) click('Next step')
+  expect(document.querySelectorAll('[data-point="sum"]').length).toBe(1)
+  for (let i = 0; i < 3; i++) click('Next step')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 4.50 plus 12.75. Answer so far: 17.25.'))
 })
