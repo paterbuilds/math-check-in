@@ -28,6 +28,8 @@ export interface LessonStep {
 }
 
 export interface Lesson {
+  /** The stacked board is the default; another kind of board has its own lesson type. */
+  board?: undefined
   skillId: string
   /** The example as a heading: "478 + 256". */
   title: string
@@ -41,3 +43,40 @@ export interface Lesson {
   partials?: true
   steps: LessonStep[]
 }
+
+/**
+ * Rows of a long division: the divisor left of the bracket, the quotient above it, the dividend under it, then the
+ * working going down, numbered from 1 (a subtracted number, what is left, the next subtracted number, …).
+ */
+export type DivisionRow = 'divisor' | 'quotient' | 'dividend' | number
+
+/**
+ * One thing written on the division board. col counts from the right of the dividend (0 = its last digit); the
+ * divisor's cols count from its own last digit. The quotient shares the dividend's cols, so each answer digit sits
+ * above the digit it came from.
+ * sub: part of a number being subtracted; the board draws the minus sign in front of the row and a line under it.
+ */
+export interface DivisionMark { row: DivisionRow; col: number; text: string; sub?: true }
+
+export interface DivisionStep {
+  say: string
+  marks: DivisionMark[]
+  focusCol?: number
+}
+
+/** Long division by bring-down, written under a bracket. */
+export interface DivisionLesson {
+  board: 'division'
+  skillId: string
+  /** "824 ÷ 4" */
+  title: string
+  /** Digit columns under the bracket. */
+  cols: number
+  /** Digit columns left of the bracket. */
+  divisorCols: number
+  /** Set for a decimal lesson: its steps are read aloud through speakMath. */
+  decimals?: number
+  steps: DivisionStep[]
+}
+
+export type AnyLesson = Lesson | DivisionLesson

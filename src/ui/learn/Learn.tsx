@@ -4,6 +4,7 @@ import { GRAPH } from '../../domain/engine/analysis'
 import type { StudentSettings } from '../../domain/types'
 import { speakMath } from '../../domain/speakMath'
 import { speak } from '../speech'
+import { DivisionBoard } from './DivisionBoard'
 import { Whiteboard } from './Whiteboard'
 
 interface Props {
@@ -38,7 +39,9 @@ export function Learn({ skillId, settings, onBack }: Props) {
       <button type="button" class="secondary" onClick={onBack}>Back to skill</button>
       <h2>Learn: {GRAPH.get(skillId).name}</h2>
       <p class="learn-title">{lesson.title}</p>
-      <Whiteboard lesson={lesson} step={step} animate={!settings.reducedMotion} />
+      {lesson.board === 'division'
+        ? <DivisionBoard lesson={lesson} step={step} animate={!settings.reducedMotion} />
+        : <Whiteboard lesson={lesson} step={step} animate={!settings.reducedMotion} />}
       <p class="learn-say" role="status" data-say>{say}</p>
       <p class="quiet">Step {step + 1} of {lesson.steps.length}</p>
       <div class="row">

@@ -342,6 +342,7 @@ button.block-button { padding: 0; border: none; background: none; min-height: 0;
 .wb-rule { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
 .wb-mark { font-family: var(--font); font-size: 56px; font-weight: 400; font-variant-numeric: tabular-nums; fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 260; }
 .wb-point { fill: var(--text); }
+.wb-bracket { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .wb-sum { fill: var(--accent); stroke: var(--accent); }
 .wb-carry { font-size: 30px; fill: var(--focus); stroke: var(--focus); }
 .wb-strike { stroke: var(--focus); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 260; }

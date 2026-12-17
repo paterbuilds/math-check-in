@@ -117,3 +117,43 @@ test('two-digit multiplication writes two rows under the line, a + and a second 
   expect(sumRow()).toBe('1692')
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 47 times 36. Rows: 282 and 1410. Answer so far: 1692.')
 })
+
+const divRow = (row: string): string => [...document.querySelectorAll(`[data-row="${row}"]`)]
+  .sort((a, b) => Number(b.getAttribute('data-col')) - Number(a.getAttribute('data-col'))).map(e => e.textContent).join('')
+
+test('long division is written under a bracket: answer on top, working going down', () => {
+  open('div-long')
+  click('Learn')
+  expect(screen.getByText('824 ÷ 4')).toBeTruthy()
+  expect(screen.getByText('Step 1 of 9')).toBeTruthy()
+  expect(document.querySelectorAll('.wb-bracket').length).toBe(1)
+  expect(divRow('dividend')).toBe('824')
+  expect(divRow('divisor')).toBe('4')
+  // The divisor is left of the bracket's first digit.
+  const eight = document.querySelector('[data-row="dividend"][data-col="2"]')!
+  expect(Number(document.querySelector('[data-row="divisor"]')!.getAttribute('x'))).toBeLessThan(Number(eight.getAttribute('x')))
+  expect(document.querySelectorAll('[data-minus]').length).toBe(0)
+
+  click('Next step')
+  // The answer digit sits straight above the digit it came from.
+  const two = document.querySelector('[data-row="quotient"][data-col="2"]')!
+  expect(two.textContent).toBe('2')
+  expect(two.getAttribute('x')).toBe(eight.getAttribute('x'))
+  expect(Number(two.getAttribute('y'))).toBeLessThan(Number(eight.getAttribute('y')))
+  expect(document.querySelector('[data-focus-col]')?.getAttribute('data-focus-col')).toBe('2')
+  expect(document.querySelectorAll('.wb-new').length).toBe(1)
+
+  click('Next step')
+  // The subtracted number has a minus sign in front and a line under it; what is left is written below.
+  expect(document.querySelectorAll('[data-minus="1"]').length).toBe(1)
+  expect(document.querySelectorAll('[data-rule="1"]').length).toBe(1)
+  expect(Number(document.querySelector('[data-row="2"]')!.getAttribute('y'))).toBeGreaterThan(Number(document.querySelector('[data-row="1"]')!.getAttribute('y')))
+
+  for (let i = 0; i < 6; i++) click('Next step')
+  expect(divRow('quotient')).toBe('206')
+  expect(divRow('4')).toBe('0')
+  expect(document.querySelector('[data-say]')?.textContent).toBe('Nothing is left over. 824 divided by 4 is 206.')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Whiteboard. 824 divided by 4. Answer so far: 206.')
+  click('Another example')
+  expect(screen.getByText('1512 ÷ 6')).toBeTruthy()
+})
