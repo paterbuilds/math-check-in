@@ -1,4 +1,5 @@
 import { additionLesson } from './addition'
+import { readNumberLesson } from './chart'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { absLesson } from './lineAbs'
@@ -16,7 +17,7 @@ import { fromScientificLesson, toScientificLesson } from './sci'
 import { subtractionLesson } from './subtraction'
 import type { AnyLesson } from './types'
 
-export type { AnyLesson, BoardRow, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
+export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -62,6 +63,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'neg-add': [[-4, 7], [-3, -6], [-8, 13]].map(([a, b]) => () => negAddLesson(a, b)),
   'neg-subtract': [[5, -3], [3, 7], [-6, -4]].map(([a, b]) => () => negSubLesson(a, b)),
   'neg-dec-add-sub': [() => negDecLesson('−2.5', '+', '4'), () => negDecLesson('2.75', '−', '4.5'), () => negDecLesson('1.5', '−', '−2.25')],
+  'read-numbers': [47385, 306412, 2050008].map(n => () => readNumberLesson(n)),
 }
 
 /** Skills with a Learn lesson so far. */

@@ -168,4 +168,69 @@ export interface NumberLineLesson {
   steps: NumberLineStep[]
 }
 
-export type AnyLesson = Lesson | DivisionLesson | LinesLesson | NumberLineLesson
+/**
+ * A counter in a dot picture. dot: filled (the first number). ring: hollow (the second number), so the two are told
+ * apart by shape as well as colour. gap: the dashed place a counter moved away from. cross: a counter crossed out.
+ */
+export type Counter = 'dot' | 'ring' | 'gap' | 'cross'
+
+/** One block of counters, filled row by row. */
+export interface DotBlock {
+  /** Counters in a row. */
+  cols: number
+  cells: Counter[]
+  /** A ten frame: a box of 2 rows of 5 places drawn round the counters (cols is then 5). */
+  frame?: true
+  /** A plain box round the block (a group being shared into). */
+  outline?: true
+  /** A word or number under the block. */
+  caption?: string
+  /** A number written at the end of each row: the count so far. */
+  rowEnds?: string[]
+  /** Number the rows in front: 1, 2, 3. */
+  rowNumbers?: true
+  /** A number under each counter of a one-row block (counting on). */
+  counts?: string[]
+  /** A gap after this many columns: the rows are split in two parts. */
+  split?: number
+}
+
+/** The dot picture at one step. arrow: counters moving from one block to another (block numbers from 0), with a count. */
+export interface ChartDots { blocks: DotBlock[]; arrow?: { from: number; to: number; label: string } }
+
+export interface ChartStep {
+  say: string
+  /** Digits this step writes into chart columns (col counts from the left, from 0). zero: a 0 written in to hold a place, drawn underlined. Earlier digits stay. */
+  digits?: { col: number; text: string; zero?: true }[]
+  /** From this step on the group headings are shown over the chart. */
+  groups?: true
+  /** A box round these chart columns (first to last), on this step only. */
+  box?: [number, number]
+  /** Words written under a group of columns. Earlier words stay. */
+  words?: { cols: [number, number]; text: string }[]
+  /** The dot picture as it now stands; it takes the place of the last one. */
+  dots?: ChartDots
+  /** A square cut into 100 small squares with this many shaded, column by column. */
+  grid?: number
+  /** One line under the chart or the picture; a new note takes the place of the last one. */
+  note?: string
+}
+
+/**
+ * A place value chart (columns, with the digits written in) or a picture of counters (ten frames, rows, groups) or a
+ * hundred grid. A lesson with columns draws the chart; one without draws its steps' dots or grid.
+ */
+export interface ChartLesson {
+  board: 'chart'
+  skillId: string
+  title: string
+  /** Column names of the place value chart, left to right. */
+  columns?: string[]
+  /** Group headings over the columns: "Thousands" over cols 0 to 1. */
+  groups?: { name: string; cols: [number, number] }[]
+  /** The decimal point sits in front of this column. */
+  point?: number
+  steps: ChartStep[]
+}
+
+export type AnyLesson = Lesson | DivisionLesson | LinesLesson | NumberLineLesson | ChartLesson
