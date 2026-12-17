@@ -1,6 +1,7 @@
 import { additionLesson } from './addition'
 import { readNumberLesson } from './chart'
 import { writeNumberLesson } from './chartWrite'
+import { placeValueLesson } from './chartValue'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { absLesson } from './lineAbs'
@@ -66,6 +67,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'neg-dec-add-sub': [() => negDecLesson('−2.5', '+', '4'), () => negDecLesson('2.75', '−', '4.5'), () => negDecLesson('1.5', '−', '−2.25')],
   'read-numbers': [47385, 306412, 2050008].map(n => () => readNumberLesson(n)),
   'type-spoken-numbers': [60408, 7052, 3005090].map(n => () => writeNumberLesson(n)),
+  'place-value': [[7260, 2], [345812, 4], [1583964, 6]].map(([n, place]) => () => placeValueLesson(n, place)),
 }
 
 /** Skills with a Learn lesson so far. */
