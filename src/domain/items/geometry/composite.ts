@@ -176,7 +176,10 @@ const ENDS: { thing: string; cover: string; long: string; wide: string }[] = [
   { thing: 'patio', cover: 'pavers', long: 'long', wide: 'wide' },
 ]
 
-/** A rectangle with a right triangle at each end (a trapezoid as a rectangle plus two triangles), in words. */
+/**
+ * A rectangle with a right triangle at each end (a trapezoid as a rectangle plus two triangles), in words. Each triangle
+ * shares the rectangle's whole end (h) and reaches t out from it; the numbers stay in the order w, h, t, h (Final review I2).
+ */
 const storyEnds = tpl('word', 'ends', (rng, { choices }) => {
   const { thing, cover, long, wide } = rng.pick(ENDS)
   for (;;) {
@@ -184,7 +187,7 @@ const storyEnds = tpl('word', 'ends', (rng, { choices }) => {
     if (t === h) continue
     return made(rng, choices, {
       skillId: SKILL, format: 'word',
-      prompt: `A ${thing} is a rectangle ${w} feet ${long} and ${h} feet ${wide}, with a right triangle at each end. Each triangle is ${t} feet ${long} and ${h} feet ${wide}. How many square feet of ${cover} cover it?`,
+      prompt: `A ${thing} is a rectangle ${w} feet ${long} and ${h} feet ${wide}, with right triangles at both ends. Each one reaches ${t} feet out and runs ${h} feet along the end. How many square feet of ${cover} cover it?`,
     }, { figure: 'rectTris', ask: 'area', dims: { w, h, t } })
   }
 }, item => {

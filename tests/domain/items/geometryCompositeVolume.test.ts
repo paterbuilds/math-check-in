@@ -233,6 +233,10 @@ describe('G5 other composite shapes', () => {
       const d = i.geoOperands!.dims
       expect(keyValue(i), where(i)).toBeCloseTo(d.w * d.h + d.t * d.h, 6)
       expect(i.prompt, where(i)).toMatch(/triangle/)
+      // Final review I2 item 5: the triangle's sides are named by where they lie, so the shape can be pictured — it runs
+      // the rectangle's full end (h) and reaches t out from it (numbers in the order w, h, t, h, as the classifier reads).
+      const fmt = (n: number): string => n.toLocaleString('en-US')
+      expect(i.prompt, where(i)).toContain(`Each one reaches ${fmt(d.t)} feet out and runs ${fmt(d.h)} feet along the end.`)
     }
   })
 })
