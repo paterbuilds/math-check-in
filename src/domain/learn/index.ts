@@ -1,5 +1,5 @@
 import { additionLesson } from './addition'
-import { divisionLesson } from './division'
+import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { multiplicationLesson } from './multiplication'
 import { subtractionLesson } from './subtraction'
@@ -17,6 +17,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'mul-multidigit': [() => multiplicationLesson(68, 7), () => multiplicationLesson(47, 36), () => multiplicationLesson(253, 48)],
   'div-long': [[824, 4], [1512, 6], [966, 23]].map(([a, b]) => () => divisionLesson(a, b)),
   'dec-multiply': [['1.2', '4'], ['3.4', '2.6'], ['2.35', '1.8']].map(([a, b]) => () => decimalMultiplyLesson(a, b)),
+  'dec-divide': [['9.36', '4'], ['7.4', '4'], ['4.56', '1.2']].map(([a, b]) => () => decimalDivisionLesson(a, b)),
 }
 
 /** Skills with a Learn lesson so far. */

@@ -27,7 +27,7 @@ const rowY = (row: DivisionRow): number => row === 'quotient' ? QUOTIENT_Y : typ
 /** What a screen reader hears for the board: the problem and the answer so far. */
 function boardLabel(lesson: DivisionLesson, step: number): string {
   const at = (m: DivisionMark): number => m.col - (m.text === '.' ? 0.5 : 0)
-  const answer = lesson.steps.slice(0, step + 1).flatMap(s => s.marks).filter(m => m.row === 'quotient').sort((a, b) => at(b) - at(a)).map(m => m.text).join('')
+  const answer = lesson.steps.slice(0, step + 1).flatMap(s => s.marks).filter(m => m.row === 'quotient' && !m.strike).sort((a, b) => at(b) - at(a)).map(m => m.text).join('')
   const label = `Whiteboard. ${lesson.title.replace('÷', 'divided by')}.${answer ? ` Answer so far: ${answer}.` : ''}`
   return lesson.decimals === undefined ? label : speakMath(label)
 }
@@ -74,11 +74,20 @@ export function DivisionBoard({ lesson, step, animate }: Props) {
       ))}
       {shown.flatMap((s, si) => s.marks.map((m, mi) => {
         const fresh = si === step && animate
+        const style = fresh ? { animationDelay: `${order++ * 260}ms` } : undefined
+        if (m.text === '.') {
+          // A decimal point: a dot on the line after this digit. A moved point keeps its dot and gets a line through it.
+          const cx = markX(m) + CELL / 2
+          const cy = rowY(m.row) - 3
+          return m.strike
+            ? <line key={`${si}-${mi}`} class={`wb-strike${fresh ? ' wb-new' : ''}`} data-strike={m.row} data-col={m.col} x1={cx - 16} y1={cy + 17} x2={cx + 16} y2={cy - 23} style={style} />
+            : <circle key={`${si}-${mi}`} class={`wb-point wb-${m.row === 'quotient' ? 'sum' : 'given'}${fresh ? ' wb-new' : ''}`} data-point={m.row} data-col={m.col} cx={cx} cy={cy} r="6" style={style} />
+        }
         return (
           <text
             key={`${si}-${mi}`} class={`wb-mark wb-${m.row === 'quotient' ? 'sum' : 'given'}${fresh ? ' wb-new' : ''}`}
             data-row={m.row} data-col={m.col} x={markX(m)} y={rowY(m.row)} text-anchor="middle"
-            style={fresh ? { animationDelay: `${order++ * 260}ms` } : undefined}
+            style={style}
           >{m.text}</text>
         )
       }))}

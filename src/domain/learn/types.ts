@@ -55,8 +55,9 @@ export type DivisionRow = 'divisor' | 'quotient' | 'dividend' | number
  * divisor's cols count from its own last digit. The quotient shares the dividend's cols, so each answer digit sits
  * above the digit it came from.
  * sub: part of a number being subtracted; the board draws the minus sign in front of the row and a line under it.
+ * text '.': a decimal point after the digit in col. With strike, a line through the point already there (it has moved).
  */
-export interface DivisionMark { row: DivisionRow; col: number; text: string; sub?: true }
+export interface DivisionMark { row: DivisionRow; col: number; text: string; sub?: true; strike?: true }
 
 export interface DivisionStep {
   say: string

@@ -157,3 +157,28 @@ test('long division is written under a bracket: answer on top, working going dow
   click('Another example')
   expect(screen.getByText('1512 ÷ 6')).toBeTruthy()
 })
+
+test('decimal division crosses out the moved points, writes the new one and puts a point in the answer', () => {
+  open('dec-divide')
+  click('Learn')
+  expect(screen.getByText('9.36 ÷ 4')).toBeTruthy()
+  expect([...document.querySelectorAll('[data-point]')].map(e => `${e.getAttribute('data-point')} ${e.getAttribute('data-col')}`)).toEqual(['dividend 2'])
+  for (let i = 0; i < 3; i++) click('Next step')
+  // The answer's point is straight above the dividend's.
+  const above = document.querySelector('[data-point="quotient"]')!
+  const below = document.querySelector('[data-point="dividend"]')!
+  expect(above.getAttribute('cx')).toBe(below.getAttribute('cx'))
+  expect(Number(above.getAttribute('cy'))).toBeLessThan(Number(below.getAttribute('cy')))
+  for (let i = 0; i < 7; i++) click('Next step')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. 9.36 divided by 4. Answer so far: 2.34.'))
+
+  click('Another example'); for (let i = 0; i < 10; i++) click('Next step')
+  click('Another example')
+  expect(screen.getByText('4.56 ÷ 1.2')).toBeTruthy()
+  expect(document.querySelectorAll('[data-strike]').length).toBe(0)
+  click('Next step')
+  expect([...document.querySelectorAll('[data-strike]')].map(e => `${e.getAttribute('data-strike')} ${e.getAttribute('data-col')}`)).toEqual(['divisor 1', 'dividend 2'])
+  // The crossed-out points stay on the board; the dividend has a new one a place to the right.
+  expect([...document.querySelectorAll('[data-point="dividend"]')].map(e => e.getAttribute('data-col'))).toEqual(['2', '1'])
+  expect(document.querySelectorAll('[data-point="divisor"]').length).toBe(1)
+})
