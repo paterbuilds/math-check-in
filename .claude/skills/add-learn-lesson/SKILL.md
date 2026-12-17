@@ -14,6 +14,13 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 - Screen: `src/ui/learn/Learn.tsx` (steps, buttons, read aloud) and `Whiteboard.tsx` (the stacked board). Styles: `.learn*` and `.wb-*` in `src/ui/theme.css`.
 - Tests: `tests/domain/learn/`, `tests/ui/learn.test.tsx`.
 
+## What the stacked board can write
+- A digit: `{ row, col, text }`. Rows are `carry` (small, above the top number), `top`, `bottom`, `sum`.
+- A cross-out: `{ row, col, text: '', strike: true }` draws a line through what is already at that row and col. The new digit goes in the `carry` row of the same col.
+- A second `carry` mark in the same col is written in front of the first (a small 2 becomes 12). Use it when a digit that was already crossed out changes again; there is no second small row.
+- Small digits lean left for `+` and `×` (carries) and sit centred above the digit for `−`. The sign also sets what the screen reader says (`SIGN_WORDS` in `Whiteboard.tsx`): add a new sign there.
+- Shared helpers (`PLACES`, `digits`, `placeList`) are exported from `addition.ts`. `subtractionLesson(a, b, skillId)` serves two skills; pass the skill id when one writer does.
+
 ## Steps
 1. **Pick one method.** The one a teacher would write on a board for this skill. If two methods are common (borrowing vs counting up, long division vs partial quotients), ask Michael which one before writing anything.
 2. **Check the board fits.** The stacked board has four rows (carry, top, bottom, sum) and right-aligned columns. It fits column addition, subtraction, and multiplying by one digit. Anything else (long division, fractions, number lines, order of operations) needs its own board: add a `board` kind to `Lesson`, a new component beside `Whiteboard`, and a UI test. Do not bend the stacked board to fit.
@@ -38,13 +45,17 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
 ## Look at it
 Tests do not show a crooked board. Render `<Learn skillId="…">` on a scratch page under `vite`, open it with Playwright (`channel: 'chrome'`), and screenshot step 2 and the last step in normal and high contrast. Delete the scratch files afterwards.
 
+What worked: a root-level `scratch-learn.html` + `scratch-learn.tsx` (import the two Atkinson font css files and `src/ui/theme.css`, render `<Learn>` with `{ readAloud: 'off', reducedMotion: true }`, add `contrast-high` to `body` from a query parameter), served by the `math-check-in-fresh` preview (port 5174). In Playwright click "Next step" to reach a step; on the last step that button is gone. To make one contact sheet, write an HTML file next to the PNGs and open it by file URL (`setContent` will not load local images).
+
+`npm test` takes about 3 minutes. The Negatives property tests (`tests/domain/errors.test.ts`, `tests/domain/items/negatives.test.ts`) can time out at 5 s when the machine is busy with something else (a dev server, Playwright); rerun those files alone before treating it as a real failure.
+
 ## Rules that bind
 - Learn opens from the teacher's skill page and (ruling 2026-12-16, built in rollout session S) from the student's My progress screen, on Can do and Learning now blocks. Never on the question screen during a check-in: that screen never shows right or wrong.
 - Nothing in Learn is saved or scored. No network. No profile or backup changes.
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 
 ## Order for the remaining skills
-Stacked board first, because it is already built: `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier), then decimals add and subtract. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
+Stacked board first, because it is already built: `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier) are done; next decimals add and subtract. Then one new board per session: long division, fractions, the rest. One strand per session keeps reviews small.
 
 ## Done check
 Focused tests, then `npm test`, `npm run typecheck` and `npm run build`. The Learn button shows on the new skill and still shows on the earlier ones. Do not deploy (see checkpoint-and-deploy).

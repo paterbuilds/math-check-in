@@ -10,7 +10,7 @@ The cost driver is the **board**, not the skill. Six boards cover everything. A 
 
 | Board | Shows | Status |
 |---|---|---|
-| Stacked | Right-aligned columns, carry row | Built. Session 1 adds cross-out; session 2 adds a decimal point and extra rows |
+| Stacked | Right-aligned columns, carry row | Built. Session 1 added cross-out (done); session 2 adds a decimal point and extra rows |
 | Division | Long-division bracket, working going down | New, session 3 |
 | Lines | One line of working per step, with a fraction token (number over number) | New, session 4. The big one: 40 skills use it |
 | Number line | Ticks, labels, a point, hops | New, session 5 |
@@ -21,7 +21,7 @@ The cost driver is the **board**, not the skill. Six boards cover everything. A 
 
 | # | Board work | Skills | Count |
 |---|---|---|---|
-| 1 | Stacked + cross-out | `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier). Prompt already written | 3 |
+| 1 | Stacked + cross-out | `sub-multidigit`, `sub-across-zeros`, `mul-multidigit` (one-digit multiplier). **Done 2026-12-16** | 3 |
 | 2 | Stacked + decimal point, partial-product rows | `mul-multidigit` (two-digit multiplier), `dec-add-sub`, `dec-multiply`, `money-change` | 3 new + 1 extended |
 | 3 | Division (new) | `div-long`, `dec-divide` | 2 |
 | 4 | Lines (new) | `order-of-ops`, `exp-meaning`, `exp-evaluate`, `exp-order-of-ops`, `sci-notation`, `neg-mul-div` | 6 |
