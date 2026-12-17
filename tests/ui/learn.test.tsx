@@ -450,3 +450,21 @@ test('parts being added are striped and parts taken away are crossed out, so col
   expect(document.querySelectorAll('.wb-bar-cross').length).toBe(3)
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain('seven shaded, three of them crossed out')
 })
+
+test('a mixed number is one span with its whole number in front, and its wholes are narrow bars side by side', () => {
+  open('frac-mixed-improper')
+  click('Learn')
+  expect(document.querySelectorAll('.wb-bar-row.wb-bar-narrow').length).toBe(3)
+  expect(barParts()).toEqual(['shaded', 'shaded', 'shaded', 'shaded', 'shaded', 'empty'])
+  const mixed = document.querySelector('[data-line="0"] [data-frac]')!
+  expect(mixed.textContent).toBe('234')
+  expect(mixed.getAttribute('data-frac')).toBe('3/4')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('two and three fourths as an improper fraction')
+  click('Next step')
+  // Each whole is cut into 4 and the parts are counted.
+  expect(barParts().length).toBe(12)
+  expect([...document.querySelectorAll('.wb-bar text')].map(e => e.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+  click('Next step'); click('Next step')
+  expect(boardLines()).toEqual(['234', '2 × 4 = 8', '8 + 3 = 11', '=114'])
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('Working so far: eleven fourths')
+})

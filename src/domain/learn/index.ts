@@ -14,6 +14,7 @@ import { fracOfAmountLesson } from './fracAmount'
 import { compareBarsLesson, compareCommonLesson, compareCrossLesson } from './fracCompare'
 import { fracEquivalentLesson } from './fracEquivalent'
 import { fracMeaningLesson } from './fracMeaning'
+import { toImproperLesson, toMixedLesson } from './fracMixed'
 import { fracSimplifyLesson } from './fracSimplify'
 import { absLesson } from './lineAbs'
 import { orderOnLineLesson } from './lineCompare'
@@ -90,6 +91,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'frac-simplify': [() => fracSimplifyLesson(12, 18), () => fracSimplifyLesson(18, 24), () => fracSimplifyLesson(16, 40, [8])],
   'frac-compare': [() => compareBarsLesson([2, 3], [3, 5]), () => compareCommonLesson([3, 4], [5, 8]), () => compareCommonLesson([2, 5], [3, 7]), () => compareCrossLesson([5, 6], [7, 9])],
   'frac-add-sub-like': [() => fracLikeLesson(2, 3, 8, '+'), () => fracLikeLesson(7, 3, 10, '−'), () => fracLikeLesson(4, 3, 5, '+')],
+  'frac-mixed-improper': [() => toImproperLesson(2, 3, 4, true), () => toMixedLesson(7, 3, true), () => toImproperLesson(3, 2, 5), () => toMixedLesson(23, 6)],
 }
 
 /** Skills with a Learn lesson so far. */
