@@ -78,7 +78,7 @@ export function subtractColumns(
           focusCol: col,
         })
       } else {
-        const zeros = list(PLACES.slice(col + 1, from).map(p => `0 ${p}`))
+        const zeros = list(places.slice(col + 1, from).map(p => `0 ${p}`))
         steps.push({
           say: `${lead} ${x} is smaller than ${y}, so we need more ${places[col]}. There are ${zeros} to take from, so go to the ${places[from]}.`,
           marks: [],
