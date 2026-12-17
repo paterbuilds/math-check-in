@@ -284,3 +284,42 @@ test('scientific notation hops the point one place at a time: old point crossed 
   expect(cx('new')).toBeLessThan(cx('old'))
   expect(cx('new')).toBeGreaterThan(digitX(0)); expect(cx('new')).toBeLessThan(digitX(1))
 })
+
+test('the number line board draws ticks and labels, then the hop and the answer point with its number', () => {
+  open('number-line')
+  click('Learn')
+  expect(screen.getByText('Step 1 of 6')).toBeTruthy()
+  expect(document.querySelectorAll('.wb-nl-tick').length).toBe(21)
+  expect([...document.querySelectorAll('[data-tick-label]')].map(e => e.textContent)).toEqual(['0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100'])
+  // The point is on the line from step 1 with no number by it.
+  expect(document.querySelectorAll('[data-point="65"]').length).toBe(1)
+  expect(document.querySelector('[data-point="65"] text')).toBeNull()
+  expect(document.querySelectorAll('[data-hop]').length).toBe(0)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. What number is at the point? A number line from 0 to 100.'))
+
+  for (let i = 0; i < 4; i++) click('Next step')
+  expect(document.querySelectorAll('[data-hop]').length).toBe(1)
+  expect(document.querySelector('.wb-nl-hop-label')?.textContent).toBe('+5')
+  // The answer point is larger and ringed, not only coloured, and sits between the 60 and 70 labels.
+  const point = document.querySelector('[data-point="65"][data-answer]')!
+  expect(point.querySelector('text')?.textContent).toBe('65')
+  expect(point.querySelectorAll('circle').length).toBe(2)
+  const labelX = (t: string): number => Number([...document.querySelectorAll('[data-tick-label]')].find(e => e.textContent === t)!.getAttribute('x'))
+  const cx = Number(point.querySelector('.wb-nl-dot')!.getAttribute('cx'))
+  expect(cx).toBeGreaterThan(labelX('60')); expect(cx).toBeLessThan(labelX('70'))
+  // Only what this step drew is animated: the hop, its label, and the point's ring, dot and number.
+  expect(document.querySelectorAll('.wb-new').length).toBe(5)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(speakMath('Whiteboard. What number is at the point? A number line from 0 to 100. Marked: 65.'))
+  click('Next step')
+  expect(document.querySelector('[data-say]')?.textContent).toBe('The point is at 65.')
+  expect(document.querySelectorAll('.wb-new').length).toBe(0)
+  click('Another example')
+  expect(document.querySelectorAll('[data-point="26"]').length).toBe(1)
+})
+
+test('reduced motion draws on the number line with no animation', () => {
+  open('number-line', { reducedMotion: true })
+  click('Learn')
+  for (let i = 0; i < 4; i++) click('Next step')
+  expect(document.querySelectorAll('.wb-new').length).toBe(0)
+})

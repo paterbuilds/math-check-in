@@ -364,6 +364,35 @@ body.contrast-high .wb-fresh { color: #000000; }
 .wb-hop-count { font-family: var(--font); font-size: 22px; font-weight: 700; fill: var(--focus); }
 body.contrast-high .wb-hop-count { fill: #000000; }
 body.contrast-high .wb-under { border-bottom-color: #000000; }
+/* The number line board. Sizes are in the drawing's own units (640 wide). */
+.wb-nl { max-width: 40rem; }
+.wb-nl text { font-family: var(--font); font-variant-numeric: tabular-nums; fill: var(--text); }
+.wb-nl-axis, .wb-nl-tick { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.wb-nl-tick { stroke-width: 2.5; }
+.wb-nl-tick.wb-nl-zero { stroke-width: 5; }
+.wb-nl-end { fill: var(--text); }
+.wb-nl-label { font-size: 21px; }
+.wb-nl-label.wb-nl-zero { font-weight: 700; }
+.wb-nl-note { font-size: 30px; font-weight: 700; }
+.wb-nl-cell { font-size: 42px; font-weight: 700; }
+.wb-nl text.wb-nl-written, .wb-nl text.wb-nl-answer, .wb-nl text.wb-nl-caption { fill: var(--accent); }
+.wb-nl-written { text-decoration: underline; }
+.wb-nl-box { fill: none; stroke: var(--focus); stroke-width: 3.5; }
+.wb-nl-caption { font-size: 22px; font-weight: 700; }
+.wb-nl-dash { stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.wb-nl-word { font-size: 21px; }
+.wb-nl-strong { font-weight: 700; }
+.wb-nl-hop, .wb-nl-bracket { fill: none; stroke: var(--focus); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.wb-nl text.wb-nl-hop-label { font-size: 19px; font-weight: 700; fill: var(--focus); }
+.wb-nl-dot { fill: var(--text); }
+.wb-nl-dot.wb-nl-answer { fill: var(--accent); }
+.wb-nl-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
+.wb-nl-num { font-size: 25px; font-weight: 700; }
+body.contrast-high .wb-nl text, body.contrast-high .wb-nl-dot.wb-nl-answer { fill: #000000; }
+body.contrast-high .wb-nl-hop, body.contrast-high .wb-nl-bracket, body.contrast-high .wb-nl-box, body.contrast-high .wb-nl-ring { stroke: #000000; }
+@keyframes wb-nl-in { from { opacity: 0; } to { opacity: 1; } }
+.wb-nl .wb-new { animation: wb-nl-in 500ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-nl .wb-new { animation: none; } }
 @keyframes wb-line-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* A new mark traces its outline like a marker stroke, then fills in. */
 @keyframes wb-write {

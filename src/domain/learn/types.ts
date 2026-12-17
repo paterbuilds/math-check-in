@@ -120,4 +120,52 @@ export interface LinesLesson {
   steps: LinesStep[]
 }
 
-export type AnyLesson = Lesson | DivisionLesson | LinesLesson
+/**
+ * A dot on the number line. label: the number written by it. answer: the number the lesson was looking for, drawn
+ * larger with a ring as well as coloured. A later point at the same place replaces the earlier one (to give it a label).
+ */
+export interface LinePoint { at: number; label?: string; answer?: true }
+
+/** An arrow hopping along the line from one number to another, with a count or a size written on it. */
+export interface LineHop { from: number; to: number; label?: string }
+
+/**
+ * Numbers written one under the other above the line, lined up cell by cell (one character a cell, so the points
+ * line up). A fresh cell is a 0 written in. box: the cell column being compared, drawn with a box round it.
+ * caption: a few words beside the box.
+ */
+export interface LineStack { rows: Span[][]; box?: number; caption?: string }
+
+export interface NumberLineStep {
+  say: string
+  /** Points this step puts on the line. Earlier points stay. */
+  points?: LinePoint[]
+  /** Hops this step draws. Earlier hops stay. */
+  hops?: LineHop[]
+  /** A dashed upright mark with a word over it (the halfway mark). */
+  mark?: { at: number; label: string }
+  /** A bracket under the line from one number to another with its length written under it. */
+  bracket?: { from: number; to: number; label: string }
+  /** A line of text above the number line; a new note takes the place of the last one. */
+  note?: string
+  /** Numbers lined up above the line; a new stack takes the place of the last one. */
+  stack?: LineStack
+}
+
+/** A number line with ticks and labels, on which the steps put points, hops, a halfway mark or a bracket. */
+export interface NumberLineLesson {
+  board: 'numberline'
+  skillId: string
+  title: string
+  min: number
+  max: number
+  /** The gap between two marks next to each other. */
+  tick: number
+  /** Every nth mark, counting from min, is longer and has its number under it. */
+  labelEvery: number
+  /** Decimal places the labels are written with; left out, a label is written as short as it can be. */
+  decimals?: number
+  steps: NumberLineStep[]
+}
+
+export type AnyLesson = Lesson | DivisionLesson | LinesLesson | NumberLineLesson
