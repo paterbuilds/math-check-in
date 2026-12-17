@@ -9,6 +9,7 @@
  * Task U5b (U5-3 perimeter rectangle, fence, baseboard and trim typed at n = 3, 4): unchanged, seed 17 278, mean 275.85,
  * max 292, min 264; not yet 17 of 1432 (1.19%). The bound stays 312.
  *
- * Provisional: the integration re-measure (Task I1 Step 4, after the U5 decisions) sets the final figure.
+ * Final (Task I1 Step 4, after U5-1..U5-4): seed 17 278, mean 275.85, max 292, min 264; not yet 17 of 1432 (1.19%).
+ * Bound max + 20 = 312.
  */
 export const KNOWS_EVERYTHING_BOUND = 312
