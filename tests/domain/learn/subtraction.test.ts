@@ -111,9 +111,11 @@ test('every lesson writes the right difference and keeps each step short', () =>
   }), { numRuns: 500 })
 })
 
-test('subtraction has three examples, and the first shows the hard part', () => {
+test('both subtraction skills have three examples, and the first shows the hard part', () => {
   expect(lessonFor('sub-multidigit', 0)?.title).toBe('82 − 47')
-  for (const id of ['sub-multidigit']) {
+  expect(lessonFor('sub-across-zeros', 0)?.title).toBe('503 − 268')
+  expect(lessonFor('sub-across-zeros', 1)?.steps[3].say).toBe('Now take 1 ten from the 10 tens. That leaves 9 tens, so cross out 0 and write 9. The 0 ones become 10, so cross out 0 and write 10.')
+  for (const id of ['sub-multidigit', 'sub-across-zeros']) {
     expect(new Set([0, 1, 2].map(n => lessonFor(id, n)?.title)).size).toBe(3)
     expect(lessonFor(id, 0)?.skillId).toBe(id)
   }
