@@ -16,7 +16,7 @@ const checkRate = (p: number): void => {
 /** p% of the price, written as a side line: "25% of $48.00 = 0.25 × $48.00 = $12.00". */
 const findStep = (p: number, price: number, what: string): LinesStep => {
   const [d, P, a] = [pctDec(p), money(price), money(exactCents(price, p))]
-  return { say: `${p}% of ${P} = ${d} × ${P} = ${a}. That is ${what}.`, line: row(`${p}%`, 'of', P, '=', d, '×', P, '=', { text: a, fresh: true }), note: true }
+  return { say: `${p}% of ${P} = ${d} × ${P} = ${a}. That is ${what}.`, line: row(d, '×', P, '=', { text: a, fresh: true }), note: true }
 }
 
 /**

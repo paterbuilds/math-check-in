@@ -16,7 +16,7 @@ test('sale price: find the discount, then take it away', () => {
     'Take the discount away from the price. $48.00 − $12.00 = $36.00.',
     'The sale price is $36.00.',
   ])
-  expect(lines(l)).toEqual(['25% off $48.00', '25% of $48.00 = 0.25 × $48.00 = $12.00', '$48.00 − $12.00 = $36.00'])
+  expect(lines(l)).toEqual(['25% off $48.00', '0.25 × $48.00 = $12.00', '$48.00 − $12.00 = $36.00'])
   expect(l.steps.filter(s => s.line).every(s => s.note)).toBe(true)
   shortSteps(l)
 })
@@ -41,7 +41,7 @@ test('simple interest: 1 year, then times the years, then what you pay back', ()
     'To find what you pay back, add the interest to the amount. $2,000.00 + $240.00 = $2,240.00.',
     'The simple interest is $240.00, so you pay back $2,240.00.',
   ])
-  expect(lines(l)).toEqual(['4% a year on $2,000.00 for 3 years', '4% of $2,000.00 = 0.04 × $2,000.00 = $80.00', '3 × $80.00 = $240.00', '$2,000.00 + $240.00 = $2,240.00'])
+  expect(lines(l)).toEqual(['4% a year on $2,000.00 for 3 years', '0.04 × $2,000.00 = $80.00', '3 × $80.00 = $240.00', '$2,000.00 + $240.00 = $2,240.00'])
   expect(() => appLesson('interest', 4, 200000, 1)).toThrow()
   expect(() => appLesson('tax', 7, 3550)).toThrow()
 })

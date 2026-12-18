@@ -43,7 +43,7 @@ test('a new amount: find the percent of it, then add or take away', () => {
     'It goes up, so add. $50.00 + $10.00 = $60.00.',
     'The new amount is $60.00.',
   ])
-  expect(lines(l)).toEqual(['$50.00 up 20%', '20% of $50.00 = 0.2 × $50.00 = $10.00', '$50.00 + $10.00 = $60.00'])
+  expect(lines(l)).toEqual(['$50.00 up 20%', '0.2 × $50.00 = $10.00', '$50.00 + $10.00 = $60.00'])
   expect(says(newAmountLesson(5000, 20, false, 'A gym membership'))[2]).toBe('It goes down, so take away. $50.00 − $10.00 = $40.00.')
 })
 

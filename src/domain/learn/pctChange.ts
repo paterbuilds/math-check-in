@@ -36,7 +36,7 @@ export function newAmountLesson(from: number, p: number, up: boolean, what: stri
     board: 'lines', skillId: SKILL, title: `${F} ${dir} ${p}%`,
     steps: [
       { say: `${what} is ${F}. It goes ${dir} ${p}%. Find the new amount. First find ${p}% of ${F}.`, line: row(F, dir, `${p}%`), note: true },
-      { say: `${p}% of ${F} = ${d} × ${F} = ${A}.`, line: row(`${p}%`, 'of', F, '=', d, '×', F, '=', { text: A, fresh: true }), note: true },
+      { say: `${p}% of ${F} = ${d} × ${F} = ${A}.`, line: row(d, '×', F, '=', { text: A, fresh: true }), note: true },
       {
         say: up ? `It goes up, so add. ${F} + ${A} = ${N}.` : `It goes down, so take away. ${F} − ${A} = ${N}.`,
         line: row(F, up ? '+' : '−', A, '=', { text: N, fresh: true }), note: true,
