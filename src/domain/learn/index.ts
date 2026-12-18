@@ -72,6 +72,7 @@ import { tableCellLesson, tableTwoLesson } from './dataTable'
 import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
 import { pieAmountLesson, pieLargestLesson, pieTogetherLesson } from './pie'
 import { meanBalanceLesson, meanLesson, medianCountLesson, medianCrossLesson, modeDotLesson, modeListLesson, rangeLesson } from './measures'
+import { probFormsLesson, probStoryLesson, probTableLesson } from './probability'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -87,6 +88,8 @@ const BUDGET = { kind: 'pieChart' as const, title: 'Monthly budget', slices: [{ 
 
 const CAFE = { kind: 'dotPlot' as const, label: 'Hours worked', min: 3, max: 11, values: [3, 4, 4, 4, 7, 7, 7, 7, 8, 10, 10] }
 const CAFE2 = { kind: 'dotPlot' as const, label: 'Hours worked', min: 6, max: 11, values: [7, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11] }
+
+const RAFFLE = { kind: 'dataTable' as const, title: 'Raffle tickets sold', columns: ['Seller', 'Tickets'], rows: [['Ana', '12'], ['Ben', '18'], ['Carla', '10']] }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -297,6 +300,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => meanLesson('Marcus\'s electric bills for the last three months were $96.50, $101.96 and $81.59. What was his mean monthly bill?', [9650, 10196, 8159], true),
     () => meanBalanceLesson('Raj worked 6, 7 and 5 hours on three days. What is the mean number of hours?', [6, 7, 5]),
     () => meanBalanceLesson('Ana worked 8, 5, 6 and 9 hours on four shifts. What is the mean number of hours?', [8, 5, 6, 9]),
+  ],
+  probability: [
+    () => probStoryLesson('A raffle sold 200 tickets. Rosa bought 9 of them. One winning ticket is drawn at random. What is the probability Rosa wins? Answer as a fraction.', 9, 200, 'tickets Rosa bought', 'tickets sold'),
+    () => probTableLesson('The table shows raffle tickets sold. One winning ticket is drawn at random. What is the probability it was sold by Carla? Answer as a fraction.', RAFFLE, 'Carla'),
+    () => probFormsLesson('A store gives a prize on 6 of every 8 scratch cards. What is the probability a card wins, as a fraction, a decimal and a percent?', 6, 8),
   ],
 }
 
