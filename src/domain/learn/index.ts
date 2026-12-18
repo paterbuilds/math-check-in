@@ -9,6 +9,7 @@ import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
 import { breakApartMultiplyLesson, placesAddLesson } from './breakApart'
 import { changeCountUpLesson, countUpLesson } from './countUp'
+import { readClockLesson } from './clockRead'
 import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
@@ -53,7 +54,7 @@ import { takeOneLesson } from './takeOne'
 import { zeroPairsLesson } from './zeroPairs'
 import type { AnyLesson } from './types'
 
-export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
+export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -142,6 +143,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'pct-find': [() => findPctLesson(1800, 6000, false, 'divide'), () => findPctLesson(900, 2500, false, 'hundred'), () => findWholeLesson(20, 1200, true, 'bill', 'back'), () => findWholeLesson(35, 1400, true, 'price', 'divide')],
   'pct-applications': [() => appLesson('discount', 25, 4800), () => appLesson('tax', 6, 3500), () => appLesson('interest', 4, 200000, 3), () => saleOneStepLesson(30, 6500)],
   'pct-change': [() => changePctLesson(4000, 5000, 'A bus pass'), () => changePctLesson(8000, 6800, 'A phone bill'), () => newAmountLesson(5000, 20, true, 'A gym membership')],
+  'time-read': [() => readClockLesson(4, 40), () => readClockLesson(7, 53), () => readClockLesson(2, 45, true)],
 }
 
 /** Skills with a Learn lesson so far. */

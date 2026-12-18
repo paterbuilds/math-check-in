@@ -3,6 +3,8 @@
  * A lesson is plain data, so it works offline and every step can be tested.
  */
 
+import type { VisualSpec } from '../types'
+
 /**
  * Rows of a stacked sum, top to bottom: carried or regrouped digits (small), the two numbers, the answer.
  * A lesson with partials also has carry2 (small, above carry: the second row's carries), the two partial-product rows
@@ -251,4 +253,18 @@ export interface ChartLesson {
   steps: ChartStep[]
 }
 
-export type AnyLesson = Lesson | DivisionLesson | LinesLesson | NumberLineLesson | ChartLesson
+/** A line of working, as on the lines board, that may also put up the question's own picture. */
+export interface FigureStep extends LinesStep {
+  /** The question's picture (a clock, money, a ruler, a gauge) as it now stands; it takes the place of the last one. */
+  figure?: VisualSpec
+}
+
+/** The question's own picture beside lines of working: reading a clock, counting money, reading a ruler or a dial. */
+export interface FigureLesson {
+  board: 'figure'
+  skillId: string
+  title: string
+  steps: FigureStep[]
+}
+
+export type AnyLesson = Lesson | DivisionLesson | LinesLesson | NumberLineLesson | ChartLesson | FigureLesson

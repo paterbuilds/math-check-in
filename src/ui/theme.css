@@ -456,3 +456,12 @@ body.contrast-high .wb-ch-group { fill: #ffffff; }
 .wb-new { animation: wb-write 700ms ease-out backwards; }
 .wb-line.wb-new, .wb-bars.wb-new { animation: wb-line-write 600ms ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .wb-new, .wb-line.wb-new, .wb-bars.wb-new { animation: none; } }
+
+/* Figure + lines board: the question's own picture beside lines of working (a wide picture sits above them). */
+.wb-figure-board { box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; max-width: 46rem; padding: 0.8rem 1.2rem; background: var(--surface); border: 3px solid var(--line); border-radius: 14px; color: var(--text); }
+.wb-figure-board .wb-lines { flex: 1 1 16rem; max-width: none; padding: 0; border: none; background: none; font-size: clamp(1.4rem, 5vw, 1.9rem); }
+.wb-figure { flex: 0 0 14rem; max-width: 100%; }
+.wb-figure-wide .wb-figure { flex: 1 1 100%; }
+.wb-figure .visual { margin: 0; width: 100%; max-height: 17rem; }
+.wb-figure.wb-new { animation: wb-nl-in 500ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-figure.wb-new { animation: none; } }
