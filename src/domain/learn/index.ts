@@ -66,6 +66,7 @@ import { parallelogramAreaLesson, triAreaLesson } from './areaTriangle'
 import { holeLesson, houseLesson, lShapeLesson } from './areaComposite'
 import { circleLesson } from './circles'
 import { boxVolumeLesson, cubesLesson } from './volumeBox'
+import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formulaSheet'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -228,6 +229,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => boxVolumeLesson('This is a wooden crate. What is its volume, in cubic feet?', 6, 4, 3, FEET, 'base'),
     () => boxVolumeLesson('This is a toolbox. What is its volume, in cubic inches?', 20, 8, 10, INCHES, 'lwh'),
     () => boxVolumeLesson('A storage unit is 10 feet long, 8 feet wide and 9 feet tall. How many cubic feet of space does it have?', 10, 8, 9, FEET, 'lwh'),
+  ],
+  'formula-sheet': [
+    () => cylinderVolumeLesson('This paint can is a cylinder. How many cubic inches of paint does it hold?', 3, 8, INCHES, 0),
+    () => trapezoidLesson('This is a garden bed, shaped like a trapezoid. How many square feet of ground does it cover?', 6, 10, 5, FEET),
+    () => boxSurfaceLesson('This gift box is a rectangular prism. How many square inches of wrapping paper cover it, with no overlap?', 10, 6, 4, INCHES, 'faces'),
+    () => boxSurfaceLesson('This shipping box is a rectangular prism. How many square inches of cardboard make it, with no overlap?', 12, 8, 6, INCHES, 'formula'),
   ],
 }
 
