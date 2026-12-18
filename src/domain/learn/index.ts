@@ -292,6 +292,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => medianCountLesson('The dot plot shows how many hours each worker at a cafe worked on Saturday. What is the median?', CAFE2),
     () => medianCountLesson('Find the median: 21, 13, 30, 14, 16', [21, 13, 30, 14, 16]),
   ],
+  mean: [
+    () => meanLesson('Find the mean: 97, 72, 56', [97, 72, 56]),
+    () => meanLesson('Marcus\'s electric bills for the last three months were $96.50, $101.96 and $81.59. What was his mean monthly bill?', [9650, 10196, 8159], true),
+    () => meanBalanceLesson('Raj worked 6, 7 and 5 hours on three days. What is the mean number of hours?', [6, 7, 5]),
+    () => meanBalanceLesson('Ana worked 8, 5, 6 and 9 hours on four shifts. What is the mean number of hours?', [8, 5, 6, 9]),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
