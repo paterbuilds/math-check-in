@@ -15,6 +15,7 @@ import { moneyCountLesson } from './moneyCount'
 import { chooseUnitLesson } from './unitChoose'
 import { convertLesson } from './convert'
 import { rulerLesson } from './ruler'
+import { gaugeLesson } from './gauge'
 import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
@@ -175,6 +176,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'units-customary': [() => convertLesson(5, 'gallons', 'quarts', 'fact'), () => convertLesson(30, 'inches', 'feet', 'fact'), () => convertLesson(48, 'ounces', 'pounds', 'proportion'), () => convertLesson(9, 'feet', 'yards', 'proportion')],
   'units-metric': [() => convertLesson(7, 'kilograms', 'grams', 'fact'), () => convertLesson(3000, 'meters', 'kilometers', 'fact'), () => convertLesson(2500, 'centimeters', 'meters', 'fact'), () => convertLesson(6, 'liters', 'milliliters', 'proportion')],
   'read-ruler': [() => rulerLesson('bolt', 7, 4, 23), () => rulerLesson('nail', 8, 8, 38), () => rulerLesson('screw', 12, 10, 74, 'cm')],
+  'read-scale-gauge': [
+    () => gaugeLesson({ kind: 'gauge', label: 'Thermometer', min: 40, max: 100, step: 2, labelEvery: 10, value: 74, unit: '°F' }),
+    () => gaugeLesson({ kind: 'gauge', label: 'Kitchen scale', min: 0, max: 600, step: 25, labelEvery: 100, value: 375, unit: 'g' }),
+    () => gaugeLesson({ kind: 'gauge', label: 'Gas gauge', min: 0, max: 1, step: 1 / 8, labelEvery: 1 / 2, value: 3 / 8, unit: 'tank' }),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
