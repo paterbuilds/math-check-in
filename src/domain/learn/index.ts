@@ -60,6 +60,8 @@ import { takeOneLesson } from './takeOne'
 import { zeroPairsLesson } from './zeroPairs'
 import { missingSideLesson, rectPerimeterLesson, trianglePerimeterLesson } from './perimeter'
 import { FEET, INCHES, YARDS } from '../items/geometry/geoCommon'
+import { gridAreaLesson, rectAreaLesson } from './areaRect'
+import { METERS } from '../items/geometry/geoCommon'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -188,6 +190,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => rectPerimeterLesson('A rectangular parking lot is 15 yards long and 9 yards wide. How many yards of fencing go around it?', 15, 9, YARDS, 'double'),
     () => trianglePerimeterLesson('A shelf is a triangle with sides of 14, 18 and 21 inches. How many inches of trim go around its edge?', [14, 18, 21], INCHES),
     () => missingSideLesson(50, 15, FEET),
+  ],
+  'area-rect': [
+    () => gridAreaLesson(6, 4, FEET),
+    () => rectAreaLesson('A rectangular patio is 14 feet long and 9 feet wide. How many square feet of pavers will cover it?', 14, 9, FEET),
+    () => rectAreaLesson('A square rug is 7 feet on each side. How many square feet of floor does it cover?', 7, 7, FEET),
+    () => rectAreaLesson('A rectangular lawn is 12.5 meters long and 8 meters wide. How many square meters of sod will cover it?', 12.5, 8, METERS),
   ],
 }
 
