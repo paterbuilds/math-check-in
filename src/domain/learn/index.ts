@@ -286,6 +286,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => modeListLesson('Find the mode: 9, 15, 5, 6, 11, 10, 12, 11', [9, 15, 5, 6, 11, 10, 12, 11]),
     () => rangeLesson('Tia worked 6, 5, 4, 8, 7, 10, 9 and 7 hours on her shifts this week. What is the range of her hours?', [6, 5, 4, 8, 7, 10, 9, 7], 'hours'),
   ],
+  median: [
+    () => medianCrossLesson('Find the median: 21, 13, 30, 14, 16', [21, 13, 30, 14, 16]),
+    () => medianCrossLesson('The four cooks at a diner worked 33, 30, 45 and 38 hours last week. What is the median number of hours?', [33, 30, 45, 38], 'hours'),
+    () => medianCountLesson('The dot plot shows how many hours each worker at a cafe worked on Saturday. What is the median?', CAFE2),
+    () => medianCountLesson('Find the median: 21, 13, 30, 14, 16', [21, 13, 30, 14, 16]),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
