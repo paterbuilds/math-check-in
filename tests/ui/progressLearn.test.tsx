@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
+import { vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { App } from '../../src/ui/app'
 import { openDb } from '../../src/storage/db'
 import { dbName, mkProfile } from '../storage/helpers'
+
+// Every skill has a lesson now (sqrt was the last), so these tests hide sqrt's to check a skill with none.
+vi.mock('../../src/domain/learn', async orig => {
+  const m = await orig<typeof import('../../src/domain/learn')>()
+  return { ...m, LESSON_SKILLS: m.LESSON_SKILLS.filter(s => s !== 'sqrt') }
+})
 
 // Session S (ruling 2026-12-16): the student opens Learn from My progress, on Can do and Learning now blocks.
 
