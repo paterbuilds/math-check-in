@@ -30,7 +30,7 @@ The cost driver is the **board**, not the skill. Six boards cover everything. A 
 | 7 | Lines + fraction bar picture | `frac-meaning`, `frac-of-amount`, `frac-equivalent`, `frac-simplify`, `frac-compare`, `frac-add-sub-like`, `frac-mixed-improper`. **Done 2026-12-17** (a fraction is a kind of span and the bar picture sits above the lines; comparing is shown three ways: bars, a common denominator, cross-multiplying; simplest form in small steps and in one step; mixed numbers each way, with a picture first) | 7 |
 | 8 | Lines (no new board) | `frac-add-sub-unlike`, `frac-add-sub-mixed`, `frac-multiply`, `frac-divide`, `dec-frac-convert`. **Done 2026-12-17** (more than one method each: the smallest common bottom number and multiplying the two; wholes and fractions apart and improper fractions first; multiply then simplify and divide first; a how-many-fit picture then flip and multiply; a decimal by place value, a fraction by making the bottom 10 or 100 and by dividing) | 5 |
 | 9 | Lines (no new board) | `ratio-meaning`, `unit-rate`, `proportion`, `pct-meaning`, `pct-convert`, `pct-of-number`, `pct-find`, `pct-applications`, `pct-change`. **Done 2026-12-17** (every method that suits: a bar, equal ratios and a ratio table; times number, find one first and cross-multiplying; percent of a number built from 10% and 1% and as a decimal; the percent and the whole two ways each; discounts, tax and interest in two steps and a sale price in one) | 9 |
-| 10 | Figure + lines (new) | `time-read`, `time-elapsed`, `money-count`, `units-choose`, `units-customary`, `units-metric`, `read-ruler`, `read-scale-gauge` | 8 |
+| 10 | Figure + lines (new) | `time-read`, `time-elapsed`, `money-count`, `units-choose`, `units-customary`, `units-metric`, `read-ruler`, `read-scale-gauge`. **Done 2026-12-17** (the question's own picture reused as it is; every method that suits: hours then minutes counted by 5s, and past and to; counting up and hours and minutes apart; counting on and grouping coins; what is measured, then size; the fact and a proportion; whole inches then spaces; the numbers either side, then one space) | 8 |
 | 11 | Figure + lines | `perimeter`, `area-rect`, `area-triangle`, `area-composite`, `circumference`, `circle-area`, `volume-box`, `formula-sheet`, `pythagorean` | 9 |
 | 12 | Figure + lines | `read-table`, `read-bar-graph`, `read-line-graph`, `read-pie-chart`, `mode-range`, `median`, `mean`, `probability` | 8 |
 
@@ -59,11 +59,11 @@ Split a session in two if it runs long (5, 9 and 11 are the likely ones). Never 
 | 7 | Compare fractions: common denominator, or cross-multiply |
 | 8 | Unlike denominators: lowest common denominator, or multiply the two |
 | 9 | Percent of a number: change to a decimal, or build from 10% and 1% |
-| 10 | Unit conversions: multiply or divide by the fact, or set up a proportion |
+| 10 | Unit conversions: multiply or divide by the fact, or set up a proportion. Settled 2026-12-17: both, the fact first |
 
 ## Not checked yet
 
-- Whether the pictures the questions draw (shapes, graphs, clock, ruler, gauge) are components Learn can reuse as they are. Session 10 finds out first; if they are not, it only does that refactor and the 8 skills move to a session 10b.
+- Checked in session 10 (2026-12-17): `Visual` in `src/ui/student/Visual.tsx` takes a plain `VisualSpec`, so Learn shows the clock, money, ruler and gauge exactly as the questions draw them. No refactor and no session 10b. Shapes and graphs go through the same `Visual`, so sessions 11 and 12 can reuse them the same way.
 ## Session S: Learn on the student's progress screen (decided 2026-12-16)
 
 Michael's ruling: the student gets the Learn button on "My progress" (`src/ui/student/Progress.tsx`). It stays on the teacher's skill page too. Small session, own chat, any time after session 1.
