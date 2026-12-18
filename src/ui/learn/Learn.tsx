@@ -14,14 +14,16 @@ import { Whiteboard } from './Whiteboard'
 interface Props {
   skillId: string
   settings: StudentSettings
+  /** The back button's words: "Back to skill" on the teacher's skill page, "Back to my progress" for the student. */
+  backLabel?: string
   onBack: () => void
 }
 
 /**
  * Learn: a worked example for one skill, written out on a whiteboard one step at a time. Opened from the skill page
- * in teacher mode, for the teacher and student to go through together. Nothing here is saved or scored.
+ * in teacher mode, for the teacher and student to go through together, or by the student from My progress. Nothing here is saved or scored.
  */
-export function Learn({ skillId, settings, onBack }: Props) {
+export function Learn({ skillId, settings, backLabel = 'Back to skill', onBack }: Props) {
   const [example, setExample] = useState(0)
   const [step, setStep] = useState(0)
   const [speechOff, setSpeechOff] = useState(false)
@@ -42,7 +44,7 @@ export function Learn({ skillId, settings, onBack }: Props) {
 
   return (
     <div class="learn">
-      <button type="button" class="secondary" onClick={onBack}>Back to skill</button>
+      <button type="button" class="secondary" onClick={onBack}>{backLabel}</button>
       <h2>Learn: {GRAPH.get(skillId).name}</h2>
       <p class="learn-title">{lesson.title}</p>
       {lesson.board === 'division'

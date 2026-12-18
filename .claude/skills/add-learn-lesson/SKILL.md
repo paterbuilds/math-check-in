@@ -175,7 +175,7 @@ Over Remote Control the preview server does not get its approval. Then use one n
 `npm test` takes about 3 minutes. The Negatives property tests (`tests/domain/errors.test.ts`, `tests/domain/items/negatives.test.ts`) can time out at 5 s when the machine is busy with something else (a dev server, Playwright); rerun those files alone before treating it as a real failure.
 
 ## Rules that bind
-- Learn opens from the teacher's skill page and (ruling 2026-12-16, built in rollout session S) from the student's My progress screen, on Can do and Learning now blocks. Never on the question screen during a check-in: that screen never shows right or wrong.
+- Learn opens from the teacher's skill page and (ruling 2026-12-16, built in rollout session S, 2026-12-18) from the student's My progress screen, on Can do and Learning now blocks whose skill is in `LESSON_SKILLS` (`src/ui/student/Progress.tsx`; Learn's `backLabel` reads "Back to my progress" there). A new lesson needs no wiring for either. Never on the question screen during a check-in: that screen never shows right or wrong.
 - Nothing in Learn is saved or scored. No network. No profile or backup changes.
 - It follows the student's reduced motion, contrast, text size and read-aloud settings.
 

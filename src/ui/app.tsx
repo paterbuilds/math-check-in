@@ -258,7 +258,7 @@ export function App({ repo: given }: Props) {
       const { z, st } = progressZones(profile)
       const canDo = Object.keys(z).filter(id => z[id] === 'canDo')
       return <Progress zones={z} assumed={new Set(canDo.filter(id => st.get(id) === 'assumed'))} newlyCanDo={newlyCanDo}
-        reducedMotion={profile.settings.reducedMotion} onBack={() => setScreen('home')} />
+        reducedMotion={profile.settings.reducedMotion} settings={profile.settings} onBack={() => setScreen('home')} />
     }
     case 'teacher':
       return teacherUnlocked

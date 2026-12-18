@@ -66,6 +66,8 @@ Split a session in two if it runs long (5, 9 and 11 are the likely ones). Never 
 - Checked in session 10 (2026-12-17): `Visual` in `src/ui/student/Visual.tsx` takes a plain `VisualSpec`, so Learn shows the clock, money, ruler and gauge exactly as the questions draw them. No refactor and no session 10b. Shapes and graphs go through the same `Visual`, so sessions 11 and 12 can reuse them the same way.
 ## Session S: Learn on the student's progress screen (decided 2026-12-16)
 
+**Done 2026-12-18.** Ruling (Michael, 2026-12-16), recorded here as the rollout's ledger: the student opens Learn from My progress, on a Can do or Learning now block whose skill has a lesson; the button reads "Learn" (named "Learn <skill>" for screen readers) and Learn's back button reads "Back to my progress". Built in `src/ui/student/Progress.tsx` (Learn's new `backLabel` prop), tested in `tests/ui/progressLearn.test.tsx` and offline on the built app in `tests/e2e/offline.spec.ts`. Blocks snap in on the first view only, not again after coming back from Learn.
+
 Michael's ruling: the student gets the Learn button on "My progress" (`src/ui/student/Progress.tsx`). It stays on the teacher's skill page too. Small session, own chat, any time after session 1.
 
 - A block in "Learning now" or "Can do" whose skill has a lesson shows a Learn button. Blocks without a lesson show none, so the screen fills in as sessions land.

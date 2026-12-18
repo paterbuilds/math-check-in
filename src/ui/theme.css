@@ -262,6 +262,8 @@ button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
 .block-small::before { width: 1rem; height: 0.35rem; top: -0.35rem; }
 body.contrast-high .block { border-color: #000000 !important; border-width: 3px; }
 .block-column { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+/* My progress: a block with its Learn button beside it. */
+.progress-row { display: flex; align-items: center; gap: 0.5rem; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
 
 /* Session end */
