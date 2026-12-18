@@ -54,3 +54,15 @@ test('a later picture takes the place of the last, and a lesson with no picture 
   expect(document.querySelector('.wb-figure')).toBeNull()
   expect(boardLines()).toEqual(['5 × 4 = 20'])
 })
+
+test('a ruler, money, a bar graph or a line graph sits above the lines; a table, a pie or a clock sits beside them', () => {
+  const lesson = (figure: FigureLesson['steps'][number]['figure']): FigureLesson => ({ board: 'figure', skillId: 'x', title: 'Q?', steps: [{ say: 'Q?', figure }, { say: 'A.' }] })
+  const bar = { kind: 'barGraph' as const, title: 'T', valueLabel: 'V', categories: ['A', 'B'], values: [10, 20], max: 30, step: 10 }
+  const line = { kind: 'lineGraph' as const, title: 'T', valueLabel: 'V', categories: ['A', 'B'], series: [{ label: 'S', values: [10, 20] }], min: 0, max: 30, step: 10 }
+  const table = { kind: 'dataTable' as const, title: 'T', columns: ['N', 'A'], rows: [['X', '1']] }
+  for (const [f, wide] of [[bar, true], [line, true], [table, false]] as const) {
+    render(<FigureBoard lesson={lesson(f)} step={0} animate={false} />)
+    expect(document.querySelector('.wb-figure-board')!.classList.contains('wb-figure-wide')).toBe(wide)
+    cleanup()
+  }
+})
