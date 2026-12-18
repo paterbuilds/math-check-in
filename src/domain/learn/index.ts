@@ -12,6 +12,7 @@ import { changeCountUpLesson, countUpLesson } from './countUp'
 import { readClockLesson } from './clockRead'
 import { elapsedBetweenLesson, elapsedEndLesson } from './elapsed'
 import { moneyCountLesson } from './moneyCount'
+import { chooseUnitLesson } from './unitChoose'
 import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
@@ -152,6 +153,22 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => moneyCountLesson([1000, 100, 100], [25, 25, 25, 10, 10, 1, 1, 1], 'count'),
     () => moneyCountLesson([500], [25, 25, 25, 25, 10, 10, 10, 1, 1, 1, 1], 'group'),
     () => moneyCountLesson([500, 500, 500], [25, 25, 25, 25, 25, 25, 10, 10, 10, 10], 'group', true),
+  ],
+  'units-choose': [
+    () => chooseUnitLesson({
+      thing: 'the length of a kitchen table', choices: ['inches', 'feet', 'miles', 'pounds'], right: 'feet',
+      reason: 'A kitchen table is a few feet long. In inches the number is big, and in miles it is a tiny part of 1.',
+    }),
+    () => chooseUnitLesson({
+      thing: 'the weight of a loaded truck', choices: ['tons', 'ounces', 'inches', 'cups'], right: 'tons',
+      reason: 'A loaded truck is much heavier than a car. In ounces the number would be huge, so tons.',
+    }),
+    () => chooseUnitLesson({
+      question: 'A man steps on a bathroom scale. Which unit is the bathroom scale most likely showing?', thing: 'a bathroom scale',
+      choices: ['pounds', 'ounces', 'tons', 'feet'], right: 'pounds',
+      figure: { kind: 'gauge', label: 'Bathroom scale', min: 0, max: 300, step: 10, labelEvery: 50, value: 170, unit: '' },
+      reason: 'The needle is at 170. A man who weighs 170 ounces or 170 tons makes no sense. 170 pounds does.',
+    }),
   ],
 }
 

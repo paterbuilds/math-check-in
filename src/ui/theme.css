@@ -462,6 +462,7 @@ body.contrast-high .wb-ch-group { fill: #ffffff; }
 .wb-figure-board .wb-lines { flex: 1 1 16rem; max-width: none; padding: 0; border: none; background: none; font-size: clamp(1.4rem, 5vw, 1.9rem); }
 .wb-figure { flex: 0 0 14rem; max-width: 100%; }
 .wb-figure-wide .wb-figure { flex: 1 1 100%; }
+.wb-figure[data-figure="gauge"] { flex-basis: 20rem; }
 .wb-figure .visual { margin: 0; width: 100%; max-height: 17rem; }
 .wb-figure.wb-new { animation: wb-nl-in 500ms ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .wb-figure.wb-new { animation: none; } }
