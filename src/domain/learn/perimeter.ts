@@ -1,10 +1,10 @@
 import { shapeVisual, sideLabel } from '../items/geometry/geoCommon'
 import type { Unit } from '../items/geometry/geoCommon'
 import { row } from './lines'
-import type { FigureLesson, FigureStep } from './types'
+import type { FigureLesson, FigureStep, Span } from './types'
 
 const done = (n: number, u: Unit): FigureStep => ({ say: `The perimeter is ${n} ${n === 1 ? u.one : u.many}.` })
-const fresh = (n: number) => [{ text: String(n), fresh: true }]
+const fresh = (n: number): Span[] => [{ text: String(n), fresh: true }]
 
 /** "12 + 8 = 20, 20 + 12 = 32, 32 + 8 = 40": a running total, one side at a time. */
 function runningSum(sides: number[]): string {
