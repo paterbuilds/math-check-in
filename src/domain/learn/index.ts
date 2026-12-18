@@ -63,6 +63,7 @@ import { FEET, INCHES, YARDS } from '../items/geometry/geoCommon'
 import { gridAreaLesson, rectAreaLesson } from './areaRect'
 import { METERS } from '../items/geometry/geoCommon'
 import { parallelogramAreaLesson, triAreaLesson } from './areaTriangle'
+import { holeLesson, houseLesson, lShapeLesson } from './areaComposite'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -203,6 +204,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => triAreaLesson('What is the area of this triangle, in square inches?', 14, 9, INCHES, 'halfFirst'),
     () => triAreaLesson('The triangle under a garage roof is 16 feet wide and 6 feet tall. Each sloped edge is 10 feet long. How many square feet of siding cover it?', 16, 6, FEET, 'half', 10),
     () => parallelogramAreaLesson(16, 9, 10, FEET),
+  ],
+  'area-composite': [
+    () => lShapeLesson('This is the floor plan of an L-shaped room.', { a: 10, b: 8, c: 12, d: 10, e: 22, f: 18 }, 'b', FEET, 'split'),
+    () => lShapeLesson('This drawing shows an L-shaped deck from above.', { a: 8, b: 6, c: 10, d: 8, e: 18, f: 14 }, 'c', FEET, 'subtract'),
+    () => houseLesson('garage', 12, 8, 5),
+    () => holeLesson({ outer: 'yard', inner: 'patio', rest: 'lawn' }, 40, 25, 12, 10, FEET),
   ],
 }
 
