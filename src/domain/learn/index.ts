@@ -71,6 +71,7 @@ import { pythagoreanLesson } from './pythagorean'
 import { tableCellLesson, tableTwoLesson } from './dataTable'
 import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
 import { pieAmountLesson, pieLargestLesson, pieTogetherLesson } from './pie'
+import { meanBalanceLesson, meanLesson, medianCountLesson, medianCrossLesson, modeDotLesson, modeListLesson, rangeLesson } from './measures'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -83,6 +84,9 @@ const BILL = { kind: 'lineGraph' as const, title: 'Electric bill', valueLabel: '
 
 const SALES = { kind: 'pieChart' as const, title: 'Sales by department', slices: [{ label: 'Hats', percent: 30 }, { label: 'Coats', percent: 15 }, { label: 'Jeans', percent: 35 }, { label: 'Shirts', percent: 15 }, { label: 'Socks', percent: 5 }], total: { value: 4000, unit: '$' } }
 const BUDGET = { kind: 'pieChart' as const, title: 'Monthly budget', slices: [{ label: 'Savings', percent: 15 }, { label: 'Utilities', percent: 10 }, { label: 'Clothes', percent: 15 }, { label: 'Rent', percent: 25 }, { label: 'Food', percent: 25 }, { label: 'Gas', percent: 10 }], total: { value: 4000, unit: '$' } }
+
+const CAFE = { kind: 'dotPlot' as const, label: 'Hours worked', min: 3, max: 11, values: [3, 4, 4, 4, 7, 7, 7, 7, 8, 10, 10] }
+const CAFE2 = { kind: 'dotPlot' as const, label: 'Hours worked', min: 6, max: 11, values: [7, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11] }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -276,6 +280,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to rent?', BUDGET, 'Rent', 'tens'),
     () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to gas?', BUDGET, 'Gas', 'decimal'),
     () => pieTogetherLesson('Jordan made a pie chart of his monthly budget. What percent of the budget goes to rent and food together?', BUDGET, 'Rent', 'Food'),
+  ],
+  'mode-range': [
+    () => modeDotLesson('The dot plot shows how many hours each worker at a cafe worked on Saturday. What is the mode?', CAFE),
+    () => modeListLesson('Find the mode: 9, 15, 5, 6, 11, 10, 12, 11', [9, 15, 5, 6, 11, 10, 12, 11]),
+    () => rangeLesson('Tia worked 6, 5, 4, 8, 7, 10, 9 and 7 hours on her shifts this week. What is the range of her hours?', [6, 5, 4, 8, 7, 10, 9, 7], 'hours'),
   ],
 }
 
