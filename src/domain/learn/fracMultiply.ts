@@ -32,11 +32,13 @@ export function productSteps(x: Pair, y: Pair, lead: string, title: string): Lin
 }
 
 /** The step writing a whole number factor over 1, or none. */
-export const overOne = (a: Factor, b: Factor): LinesStep[] => {
+export const overOne = (a: Factor, b: Factor, sign = '×'): LinesStep[] => {
   const k = typeof a === 'number' ? a : typeof b === 'number' ? b : null
   if (k === null) return []
-  return [{ say: `${k} is ${k} wholes, so it is ${k}/1.`, line: row(fsp(asPair(a), { fresh: typeof a === 'number' || undefined }), '×', fsp(asPair(b), { fresh: typeof b === 'number' || undefined })) }]
+  return [{ say: `${k} is ${k} wholes, so it is ${k}/1.`, line: row(fsp(asPair(a), { fresh: typeof a === 'number' || undefined }), sign, fsp(asPair(b), { fresh: typeof b === 'number' || undefined })) }]
 }
+
+export { asPair, checkFactor, fsp, ftxt }
 
 /**
  * Multiplying fractions (or a whole number and a fraction). method 'multiply': top times top, bottom times bottom,
