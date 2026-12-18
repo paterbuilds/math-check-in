@@ -57,7 +57,17 @@ Learn teaches the gap the check-in found. A lesson is plain data built from the 
   - `fracMultiplyLesson(a, b, method)`: `'multiply'` then simplify, a whole number written over 1 first; `'cancel'` divides a top and the other bottom first.
   - `fitLesson(k, d)` in `fracDivide.ts` (k ÷ 1/d as how many parts fit, 3 wholes of 5 parts at most) and `fracDivideLesson(a, b)`: "flip the second fraction and multiply", the check-in questions' own words, not "keep, change, flip".
   - `decFrac.ts`: `decToFracLesson('0.75')` (the last digit's place, then simplest form in one step), `fracToDecByTenLesson(n, d)` (make the bottom 10, 100 or 1000) and `fracToDecDivideLesson(n, d)` (bring down 0s as side lines, ending within 3 places). These draw no bars, so they check the fraction themselves: `checkParts` refuses bottoms over 12.
-- Session 9 needs no board change: build lines with `row` and `frac`, use `note` for side working, and copy the tests in `tests/domain/learn/fracUnlike.test.ts` (fractions) or `order.test.ts` (its `lines` and `unders` helpers).
+- **Ratios and percents** (session 9, no board change; Michael 2026-12-17: every method that suits, easiest first). Amounts are whole hundredths (`money`, `num`, `show`, `pctDec` in `amounts.ts`), so nothing is rounded; a writer refuses numbers that do not come out exactly. Most working is side lines (`note`), because a ratio or a percent is not equal to the line above. Tests: `tests/domain/learn/ratio.test.ts` and `pct*.test.ts`.
+  - `ratio.ts`: `ratioPartsLesson(a, b, mix)` (a bar, solid and striped parts, then each as a fraction of the whole), `equalRatioLesson(a, b, c)` (`a : b = ? : c`, multiply or divide), `ratioTableLesson(a, b, ks, blank, names)` (the times number from the first column).
+  - `rate.ts`: `unitRateLesson(total, n, kind)` (`beef`, `pay`, `miles`: divide, then check by multiplying) and `betterBuyLesson(item, unit, a, b)`.
+  - `proportion.ts`: `proportionLesson(a, b, c, method)`: `'times'`, `'one'` (how many go with 1), `'cross'` (also for decimal answers).
+  - `pctMeaning.ts`: `pctGridLesson(k)` is a chart-board lesson (the hundred grid) registered for this skill: the examples of one skill may use different boards. Also `pctBarLesson` and `pctMoneyLesson` (8% tax is 8 cents on every dollar).
+  - `pctConvert.ts`: percent to decimal and back as point hops (`pctToDecHops`, `decToPctHops`, reused by `pct-find`), percent to fraction, and fraction to percent by making the bottom 100.
+  - `pctOf.ts`: `pctOfLesson(p, whole, isMoney, method)`: `'tens'` builds from 10% (5% as half of it, 1% as 10% ÷ 10), or from 1% under 10%; `'decimal'` multiplies.
+  - `pctFind.ts`: `findPctLesson` (`'divide'` then hops, or `'hundred'`) and `findWholeLesson` (`'back'` to 10% or 1%, or `'divide'` by the decimal).
+  - `pctApps.ts`: `appLesson('discount' | 'tax' | 'interest', …)` in two steps (find it, then take it away or add it; tips are named in the tax example) and `saleOneStepLesson` (pay 100% − p%). `pctChange.ts`: `changePctLesson` (the change ÷ the starting amount) and `newAmountLesson`.
+  - Keep side lines short: "25% of $48.00 = 0.25 × $48.00 = $12.00" wraps on the board, so write "0.25 × $48.00 = $12.00" and say the rest. `speakMath` does not read "<": write "is less than".
+- Another session may be editing `index.ts` or this file at the same time. Stage only your own lines (`git hash-object -w` of HEAD's file plus your edit, then `git update-index --cacheinfo`), never `git add` a shared file whole.
 - Screenshots: the Playwright script waits for `.whiteboard`; the lines board has that class too.
 
 ## The number line board
