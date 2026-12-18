@@ -66,10 +66,11 @@ test('property: counting up and subtracting agree, and every step is short', () 
   fc.assert(fc.property(fc.integer({ min: 0, max: 14 }), fc.integer({ min: 0, max: 14 }), fc.constantFrom(2, 10, 50), (x, y, step) => {
     const vals = [x * step / 2, y * step / 2]
     const g = { ...MEALS, categories: ['A', 'B'], values: vals, max: 7 * step + step, step }
-    const s = graphDiffLesson('Q?', g, 'A', 'B', 'subtract'), c = graphDiffLesson('Q?', g, 'A', 'B', 'count')
+    const s = graphDiffLesson('Q?', g, 'A', 'B', 'subtract')
     const d = String(Math.abs(vals[0] - vals[1]))
     expect(lastFresh(s).replace(/,/g, '')).toBe(d); shortSteps(s)
-    if (vals[0] !== vals[1]) { expect(lastFresh(c).replace(/,/g, '')).toBe(d); shortSteps(c) }
+    if (vals[0] !== vals[1]) { const c = graphDiffLesson('Q?', g, 'A', 'B', 'count'); expect(lastFresh(c).replace(/,/g, '')).toBe(d); shortSteps(c) }
+    else expect(() => graphDiffLesson('Q?', g, 'A', 'B', 'count')).toThrow()
     expect(countUpJumps(Math.min(...vals), Math.max(...vals), 0, step).reduce((a, b) => a + b, 0)).toBe(Math.abs(vals[0] - vals[1]))
   }))
 })
