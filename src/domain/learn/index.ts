@@ -11,6 +11,7 @@ import { breakApartMultiplyLesson, placesAddLesson } from './breakApart'
 import { changeCountUpLesson, countUpLesson } from './countUp'
 import { readClockLesson } from './clockRead'
 import { elapsedBetweenLesson, elapsedEndLesson } from './elapsed'
+import { moneyCountLesson } from './moneyCount'
 import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
@@ -146,6 +147,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'pct-change': [() => changePctLesson(4000, 5000, 'A bus pass'), () => changePctLesson(8000, 6800, 'A phone bill'), () => newAmountLesson(5000, 20, true, 'A gym membership')],
   'time-read': [() => readClockLesson(4, 40), () => readClockLesson(7, 53), () => readClockLesson(2, 45, true)],
   'time-elapsed': [() => elapsedEndLesson(465, 510, 'count'), () => elapsedEndLesson(465, 510, 'apart'), () => elapsedBetweenLesson(580, 795, 'count'), () => elapsedBetweenLesson(580, 795, 'subtract')],
+  'money-count': [
+    () => moneyCountLesson([2000, 500, 100], [25, 25, 10, 5, 1, 1], 'count'),
+    () => moneyCountLesson([1000, 100, 100], [25, 25, 25, 10, 10, 1, 1, 1], 'count'),
+    () => moneyCountLesson([500], [25, 25, 25, 25, 10, 10, 10, 1, 1, 1, 1], 'group'),
+    () => moneyCountLesson([500, 500, 500], [25, 25, 25, 25, 25, 25, 10, 10, 10, 10], 'group', true),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
