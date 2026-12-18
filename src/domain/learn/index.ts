@@ -58,6 +58,8 @@ import { signRuleAddLesson } from './signRule'
 import { subtractionLesson } from './subtraction'
 import { takeOneLesson } from './takeOne'
 import { zeroPairsLesson } from './zeroPairs'
+import { missingSideLesson, rectPerimeterLesson, trianglePerimeterLesson } from './perimeter'
+import { FEET, INCHES, YARDS } from '../items/geometry/geoCommon'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -180,6 +182,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => gaugeLesson({ kind: 'gauge', label: 'Thermometer', min: 40, max: 100, step: 2, labelEvery: 10, value: 74, unit: '°F' }),
     () => gaugeLesson({ kind: 'gauge', label: 'Kitchen scale', min: 0, max: 600, step: 25, labelEvery: 100, value: 375, unit: 'g' }),
     () => gaugeLesson({ kind: 'gauge', label: 'Gas gauge', min: 0, max: 1, step: 1 / 8, labelEvery: 1 / 2, value: 3 / 8, unit: 'tank' }),
+  ],
+  perimeter: [
+    () => rectPerimeterLesson('A rectangular garden is 12 feet long and 8 feet wide. How many feet of fencing go all the way around it?', 12, 8, FEET, 'add'),
+    () => rectPerimeterLesson('A rectangular parking lot is 15 yards long and 9 yards wide. How many yards of fencing go around it?', 15, 9, YARDS, 'double'),
+    () => trianglePerimeterLesson('A shelf is a triangle with sides of 14, 18 and 21 inches. How many inches of trim go around its edge?', [14, 18, 21], INCHES),
+    () => missingSideLesson(50, 15, FEET),
   ],
 }
 
