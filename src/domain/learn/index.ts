@@ -30,6 +30,7 @@ import { negAddLesson, negDecLesson, negSubLesson } from './lineSigned'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
 import { readPointLesson } from './numberline'
+import { decToPctLesson, fracToPctLesson, pctToDecLesson, pctToFracLesson } from './pctConvert'
 import { pctBarLesson, pctGridLesson, pctMoneyLesson } from './pctMeaning'
 import { proportionLesson } from './proportion'
 import { equalRatioLesson, ratioPartsLesson, ratioTableLesson } from './ratio'
@@ -110,6 +111,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'unit-rate': [() => unitRateLesson(1350, 6, 'beef'), () => betterBuyLesson('shampoo', 'ounce', [12, 360], [16, 544]), () => unitRateLesson(23400, 9, 'miles')],
   'proportion': [() => proportionLesson(6, 5, 18, 'times'), () => proportionLesson(4, 12, 9, 'one'), () => proportionLesson(8, 5, 12, 'cross')],
   'pct-meaning': [() => pctGridLesson(35), () => pctBarLesson(2, 5), () => pctMoneyLesson(8, 20)],
+  'pct-convert': [() => pctToDecLesson('35'), () => decToPctLesson('0.6'), () => pctToFracLesson(45), () => fracToPctLesson(3, 4)],
 }
 
 /** Skills with a Learn lesson so far. */
