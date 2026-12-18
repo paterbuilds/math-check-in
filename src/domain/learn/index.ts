@@ -7,6 +7,7 @@ import { countOnLesson, makeTenLesson } from './dotsAdd'
 import { takeAwayLesson, thinkAdditionLesson, throughTenLesson } from './dotsSub'
 import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
+import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
 import { fracLikeLesson } from './fracAddSub'
@@ -100,6 +101,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'frac-add-sub-mixed': [() => mixedAddSubLesson([2, 3, 5], '+', [1, 4, 5]), () => mixedAddSubLesson([1, 1, 2], '+', [2, 2, 3]), () => mixedAddSubLesson([3, 1, 4], '−', [1, 3, 4]), () => mixedAddSubLesson([3, 1, 5], '−', [1, 3, 5], 'improper')],
   'frac-multiply': [() => fracMultiplyLesson([3, 4], [2, 5]), () => fracMultiplyLesson(4, [2, 3]), () => fracMultiplyLesson([2, 3], [9, 10], 'cancel')],
   'frac-divide': [() => fitLesson(3, 4), () => fracDivideLesson([3, 4], [3, 8]), () => fracDivideLesson([5, 6], [2, 3])],
+  'dec-frac-convert': [() => decToFracLesson('0.75'), () => fracToDecByTenLesson(3, 5), () => fracToDecDivideLesson(3, 8)],
 }
 
 /** Skills with a Learn lesson so far. */
