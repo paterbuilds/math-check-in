@@ -73,6 +73,7 @@ import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
 import { pieAmountLesson, pieLargestLesson, pieTogetherLesson } from './pie'
 import { meanBalanceLesson, meanLesson, medianCountLesson, medianCrossLesson, modeDotLesson, modeListLesson, rangeLesson } from './measures'
 import { probFormsLesson, probStoryLesson, probTableLesson } from './probability'
+import { rootBetweenLesson, rootRoundLesson, rootTilesLesson, rootTryLesson } from './roots'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -305,6 +306,15 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => probStoryLesson('A raffle sold 200 tickets. Rosa bought 9 of them. One winning ticket is drawn at random. What is the probability Rosa wins? Answer as a fraction.', 9, 200, 'tickets Rosa bought', 'tickets sold'),
     () => probTableLesson('The table shows raffle tickets sold. One winning ticket is drawn at random. What is the probability it was sold by Carla? Answer as a fraction.', RAFFLE, 'Carla'),
     () => probFormsLesson('A store gives a prize on 6 of every 8 scratch cards. What is the probability a card wins, as a fraction, a decimal and a percent?', 6, 8),
+  ],
+  sqrt: [
+    () => rootTilesLesson(36),
+    () => rootTryLesson('A square patio covers 196 square feet. How many feet long is each side?', 196, {
+      why: 'Each side times itself makes the area, 196 square feet. So each side is the square root of 196.',
+      answer: k => `Each side is ${k} feet long.`,
+    }),
+    () => rootRoundLesson(2500),
+    () => rootBetweenLesson(50),
   ],
 }
 

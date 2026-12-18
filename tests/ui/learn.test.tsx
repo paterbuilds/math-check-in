@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { SkillDetail } from '../../src/ui/teacher/SkillDetail'
 import { teacherView } from '../../src/ui/teacher/view'
@@ -7,6 +8,12 @@ import { mkProfile } from '../storage/helpers'
 import { speakMath } from '../../src/domain/speakMath'
 
 registerAllTemplates()
+
+// Every skill has a lesson now (sqrt was the last), so these tests hide sqrt's to check a skill with none.
+vi.mock('../../src/domain/learn', async orig => {
+  const m = await orig<typeof import('../../src/domain/learn')>()
+  return { ...m, LESSON_SKILLS: m.LESSON_SKILLS.filter(s => s !== 'sqrt') }
+})
 afterEach(cleanup)
 
 const open = (skillId: string, over: Partial<ReturnType<typeof mkProfile>['settings']> = {}): void => {
