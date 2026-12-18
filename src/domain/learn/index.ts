@@ -67,6 +67,7 @@ import { holeLesson, houseLesson, lShapeLesson } from './areaComposite'
 import { circleLesson } from './circles'
 import { boxVolumeLesson, cubesLesson } from './volumeBox'
 import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formulaSheet'
+import { pythagoreanLesson } from './pythagorean'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -235,6 +236,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => trapezoidLesson('This is a garden bed, shaped like a trapezoid. How many square feet of ground does it cover?', 6, 10, 5, FEET),
     () => boxSurfaceLesson('This gift box is a rectangular prism. How many square inches of wrapping paper cover it, with no overlap?', 10, 6, 4, INCHES, 'faces'),
     () => boxSurfaceLesson('This shipping box is a rectangular prism. How many square inches of cardboard make it, with no overlap?', 12, 8, 6, INCHES, 'formula'),
+  ],
+  pythagorean: [
+    () => pythagoreanLesson('This ladder leans against a wall. How long is the ladder, in feet?', { up: 12, across: 5 }, FEET),
+    () => pythagoreanLesson('This is a TV screen with its diagonal. How long is the diagonal, in inches?', { up: 12, across: 20 }, INCHES),
+    () => pythagoreanLesson('This ladder leans against a wall. How high up the wall does it reach, in feet?', { long: 17, across: 8 }, FEET),
   ],
 }
 
