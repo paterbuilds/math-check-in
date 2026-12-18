@@ -262,6 +262,8 @@ button.panel-close { min-height: 2.2rem; padding: 0.25rem 1rem; }
 .block-small::before { width: 1rem; height: 0.35rem; top: -0.35rem; }
 body.contrast-high .block { border-color: #000000 !important; border-width: 3px; }
 .block-column { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+/* My progress: a block with its Learn button beside it. */
+.progress-row { display: flex; align-items: center; gap: 0.5rem; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
 
 /* Session end */
@@ -331,3 +333,138 @@ button.block-button { padding: 0; border: none; background: none; min-height: 0;
 .note-list, .check-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .teacher select { font: inherit; padding: 0.35rem 0.5rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); }
 .backup section { margin: 1rem 0 2rem; }
+
+/* Learn: a whiteboard that writes a worked example one step at a time (teacher mode). */
+.learn { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.learn-title { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.learn-say { font-size: 1.3rem; min-height: 4.5rem; max-width: 36rem; }
+.whiteboard { display: block; width: 100%; height: auto; }
+.wb-surface { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+.wb-focus { fill: #fff3c4; stroke: var(--focus); stroke-width: 2; stroke-dasharray: 6 5; }
+.wb-rule { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.wb-mark { font-family: var(--font); font-size: 56px; font-weight: 400; font-variant-numeric: tabular-nums; fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 260; }
+.wb-point { fill: var(--text); }
+.wb-hop { fill: none; stroke-linejoin: round; }
+.wb-bracket { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wb-sum { fill: var(--accent); stroke: var(--accent); }
+.wb-carry { font-size: 30px; fill: var(--focus); stroke: var(--focus); }
+.wb-strike { stroke: var(--focus); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 260; }
+body.contrast-high .wb-focus { fill: #ffffff; stroke: #000000; stroke-width: 3; }
+body.contrast-high .wb-carry, body.contrast-high .wb-sum { fill: #000000; stroke: #000000; }
+body.contrast-high .wb-strike { stroke: #000000; }
+/* The lines board is text: one line of working under another, "=" in a column of its own so the lines start together. */
+.wb-lines { box-sizing: border-box; max-width: 34rem; padding: 0.8rem 1.2rem; background: var(--surface); border: 3px solid var(--line); border-radius: 14px; font-size: clamp(1.5rem, 6vw, 2.3rem); line-height: 1.7; font-variant-numeric: tabular-nums; color: var(--text); }
+.wb-line { display: grid; grid-template-columns: 1.2em 1fr; }
+.wb-expr { white-space: pre-wrap; }
+.wb-lines sup { font-size: 0.6em; line-height: 0; }
+.wb-fresh { font-weight: 700; color: var(--accent); }
+.wb-under { padding-bottom: 0.04em; border-bottom: 0.1em solid var(--focus); }
+body.contrast-high .wb-fresh { color: #000000; }
+.wb-hops { display: block; width: auto; max-width: 100%; }
+/* Bold already thickens a written-in 0; the marker outline on top of it would fill the 0 in. */
+.wb-zero { font-weight: 700; stroke-width: 0; }
+.wb-hop-count { font-family: var(--font); font-size: 22px; font-weight: 700; fill: var(--focus); }
+body.contrast-high .wb-hop-count { fill: #000000; }
+body.contrast-high .wb-under { border-bottom-color: #000000; }
+.wb-line.wb-tall { align-items: center; min-height: 3em; line-height: 1.15; }
+.wb-mixed { white-space: nowrap; }
+.wb-frac { display: inline-flex; flex-direction: column; vertical-align: middle; margin: 0 0.1em; line-height: 1.15; text-align: center; white-space: nowrap; }
+.wb-frac-num { min-height: 1.15em; padding: 0 0.12em; }
+.wb-frac-den { padding: 0 0.12em; border-top: 0.08em solid currentColor; }
+.wb-bars { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.4em; margin-bottom: 0.2em; }
+.wb-bar-row { display: flex; flex: 0 0 100%; align-items: center; gap: 0.4em; padding-bottom: 0.3em; line-height: 1.15; }
+.wb-bar-row.wb-bar-narrow { flex: 0 0 auto; }
+.wb-bar { display: block; flex: 0 1 auto; min-width: 0; height: auto; }
+.wb-bar-part { fill: var(--surface); stroke: var(--text); stroke-width: 3; }
+.wb-bar-part.wb-bar-shaded { fill: var(--accent); }
+.wb-bar-stripe { fill: none; stroke: var(--accent); stroke-width: 5; }
+.wb-bar-cross { stroke: var(--surface); stroke-width: 5; stroke-linecap: round; }
+.wb-bar-num { font-family: var(--font); font-size: 26px; font-weight: 700; fill: var(--text); }
+.wb-bar-num.wb-bar-on { fill: var(--surface); }
+.wb-bar-over { fill: none; stroke: var(--text); stroke-width: 2.5; }
+.wb-bar-over-bg { fill: var(--surface); }
+.wb-bar-frame { fill: none; stroke: var(--text); stroke-width: 3; }
+body.contrast-high .wb-bar-part.wb-bar-shaded { fill: #000000; stroke: #ffffff; stroke-width: 2; }
+body.contrast-high .wb-bar-stripe { stroke: #000000; }
+body.contrast-high .wb-bar-cross { stroke: #ffffff; }
+body.contrast-high .wb-bar-num.wb-bar-on { fill: #ffffff; }
+/* The number line board. Sizes are in the drawing's own units (640 wide). */
+.wb-nl { max-width: 40rem; }
+.wb-nl text { font-family: var(--font); font-variant-numeric: tabular-nums; fill: var(--text); }
+.wb-nl-axis, .wb-nl-tick { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.wb-nl-tick { stroke-width: 2.5; }
+.wb-nl-tick.wb-nl-zero { stroke-width: 5; }
+.wb-nl-end { fill: var(--text); }
+.wb-nl-label { font-size: 21px; }
+.wb-nl-label.wb-nl-zero { font-weight: 700; }
+.wb-nl-note { font-size: 30px; font-weight: 700; }
+.wb-nl-cell { font-size: 42px; font-weight: 700; }
+.wb-nl text.wb-nl-written, .wb-nl text.wb-nl-answer, .wb-nl text.wb-nl-caption { fill: var(--accent); }
+.wb-nl-written { text-decoration: underline; }
+.wb-nl-box { fill: none; stroke: var(--focus); stroke-width: 3.5; }
+.wb-nl-caption { font-size: 22px; font-weight: 700; }
+.wb-nl-dash { stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.wb-nl-word { font-size: 21px; }
+.wb-nl-strong { font-weight: 700; }
+.wb-nl-hop, .wb-nl-bracket { fill: none; stroke: var(--focus); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.wb-nl text.wb-nl-hop-label { font-size: 19px; font-weight: 700; fill: var(--focus); }
+.wb-nl-dot { fill: var(--text); }
+.wb-nl-dot.wb-nl-answer { fill: var(--accent); }
+.wb-nl-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
+.wb-nl-num { font-size: 25px; font-weight: 700; }
+body.contrast-high .wb-nl text, body.contrast-high .wb-nl-dot.wb-nl-answer { fill: #000000; }
+body.contrast-high .wb-nl-hop, body.contrast-high .wb-nl-bracket, body.contrast-high .wb-nl-box, body.contrast-high .wb-nl-ring { stroke: #000000; }
+@keyframes wb-nl-in { from { opacity: 0; } to { opacity: 1; } }
+.wb-nl .wb-new { animation: wb-nl-in 500ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-nl .wb-new { animation: none; } }
+/* Learn: the chart board (a place value chart, counters, a hundred grid). */
+.wb-ch { max-width: 40rem; }
+.wb-ch text { font-family: var(--font); font-variant-numeric: tabular-nums; fill: var(--text); }
+.wb-ch-cell, .wb-ch-frame { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
+.wb-ch-rule { stroke: var(--text); stroke-width: 1.5; }
+.wb-ch-group { fill: var(--bg); stroke: var(--text); stroke-width: 2.5; }
+.wb-ch-group-name { font-size: 19px; font-weight: 700; }
+.wb-ch-digit { font-size: 46px; font-weight: 700; }
+.wb-ch text.wb-ch-zero { fill: var(--accent); text-decoration: underline; }
+.wb-ch-point { fill: var(--focus); }
+.wb-ch-box { fill: none; stroke: var(--focus); stroke-width: 4.5; }
+.wb-ch-words { font-size: 19px; font-weight: 700; }
+.wb-ch-note { font-size: 28px; font-weight: 700; }
+.wb-ch-dot { fill: var(--text); }
+.wb-ch-ring { fill: var(--surface); stroke: var(--focus); stroke-width: 4.5; }
+.wb-ch-gap { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 4; }
+.wb-ch-gone { fill: var(--text); fill-opacity: 0.22; }
+.wb-ch-x { fill: none; stroke: var(--text); stroke-width: 3.5; stroke-linecap: round; }
+.wb-ch-row, .wb-ch-count { font-size: 21px; }
+.wb-ch-count { font-weight: 700; }
+.wb-ch text.wb-ch-last { font-weight: 700; fill: var(--accent); text-decoration: underline; }
+.wb-ch-caption { font-size: 21px; font-weight: 700; }
+.wb-ch-arrow { fill: none; stroke: var(--focus); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.wb-ch text.wb-ch-arrow-label { font-size: 21px; font-weight: 700; fill: var(--focus); }
+.wb-ch-square { fill: var(--surface); stroke: var(--text); stroke-width: 1; }
+.wb-ch-square.wb-ch-shade { fill: var(--accent); stroke: var(--surface); }
+body.contrast-high .wb-ch text, body.contrast-high .wb-ch-point { fill: #000000; }
+body.contrast-high .wb-ch-box, body.contrast-high .wb-ch-ring, body.contrast-high .wb-ch-arrow { stroke: #000000; }
+body.contrast-high .wb-ch-group { fill: #ffffff; }
+.wb-ch .wb-new { animation: wb-nl-in 500ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-ch .wb-new { animation: none; } }
+@keyframes wb-line-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* A new mark traces its outline like a marker stroke, then fills in. */
+@keyframes wb-write {
+  0% { stroke-dashoffset: 260; fill-opacity: 0; }
+  70% { stroke-dashoffset: 0; fill-opacity: 0; }
+  100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+.wb-new { animation: wb-write 700ms ease-out backwards; }
+.wb-line.wb-new, .wb-bars.wb-new { animation: wb-line-write 600ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-new, .wb-line.wb-new, .wb-bars.wb-new { animation: none; } }
+
+/* Figure + lines board: the question's own picture beside lines of working (a wide picture sits above them). */
+.wb-figure-board { box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; max-width: 46rem; padding: 0.8rem 1.2rem; background: var(--surface); border: 3px solid var(--line); border-radius: 14px; color: var(--text); }
+.wb-figure-board .wb-lines { flex: 1 1 16rem; max-width: none; padding: 0; border: none; background: none; font-size: clamp(1.4rem, 5vw, 1.9rem); }
+.wb-figure { flex: 0 0 14rem; max-width: 100%; }
+.wb-figure-wide .wb-figure { flex: 1 1 100%; }
+.wb-figure[data-figure="gauge"] { flex-basis: 20rem; }
+.wb-figure .visual { margin: 0; width: 100%; max-height: 17rem; }
+.wb-figure.wb-new { animation: wb-nl-in 500ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .wb-figure.wb-new { animation: none; } }

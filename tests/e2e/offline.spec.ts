@@ -46,3 +46,30 @@ test('the built app links an installable manifest', async ({ page, request }) =>
   const sizes = manifest.icons.map((i: { sizes: string }) => i.sizes)
   expect(sizes).toEqual(expect.arrayContaining(['192x192', '512x512']))
 })
+
+// Session S (ruling 2026-12-16): the student opens Learn from My progress, offline, and Back returns there.
+test('a student opens Learn from My progress in the built app, offline', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByLabel('Student’s first name').fill('Sam')
+  await page.getByLabel('Teacher PIN (4 digits)').fill('1234')
+  await page.getByLabel('Type the PIN again').fill('1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await context.setOffline(true)
+
+  await page.getByRole('button', { name: 'Teacher' }).click()
+  await page.getByLabel('Teacher PIN').fill('1234')
+  await page.getByRole('button', { name: 'Unlock' }).click()
+  const move = page.getByRole('button', { name: /^Move .* to Learning now$/ }).first()
+  const name = (await move.getAttribute('aria-label'))!.replace(/^Move (.*) to Learning now$/, '$1')
+  await move.click()
+  await page.getByRole('button', { name: 'Leave teacher mode' }).click()
+
+  await page.getByRole('button', { name: 'My progress' }).click()
+  await page.getByRole('button', { name: `Learn ${name}` }).click()
+  await expect(page.locator('.whiteboard')).toBeVisible()
+  await page.getByRole('button', { name: 'Next step' }).click()
+  await page.getByRole('button', { name: 'Back to my progress' }).click()
+  await expect(page.getByRole('heading', { name: 'My progress' })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Learn ${name}` })).toBeVisible()
+})
