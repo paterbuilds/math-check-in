@@ -62,6 +62,7 @@ import { missingSideLesson, rectPerimeterLesson, trianglePerimeterLesson } from 
 import { FEET, INCHES, YARDS } from '../items/geometry/geoCommon'
 import { gridAreaLesson, rectAreaLesson } from './areaRect'
 import { METERS } from '../items/geometry/geoCommon'
+import { parallelogramAreaLesson, triAreaLesson } from './areaTriangle'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -196,6 +197,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => rectAreaLesson('A rectangular patio is 14 feet long and 9 feet wide. How many square feet of pavers will cover it?', 14, 9, FEET),
     () => rectAreaLesson('A square rug is 7 feet on each side. How many square feet of floor does it cover?', 7, 7, FEET),
     () => rectAreaLesson('A rectangular lawn is 12.5 meters long and 8 meters wide. How many square meters of sod will cover it?', 12.5, 8, METERS),
+  ],
+  'area-triangle': [
+    () => triAreaLesson('A triangular sail has a base of 18 feet and a height of 10 feet. How many square feet does it cover?', 18, 10, FEET, 'half'),
+    () => triAreaLesson('What is the area of this triangle, in square inches?', 14, 9, INCHES, 'halfFirst'),
+    () => triAreaLesson('The triangle under a garage roof is 16 feet wide and 6 feet tall. Each sloped edge is 10 feet long. How many square feet of siding cover it?', 16, 6, FEET, 'half', 10),
+    () => parallelogramAreaLesson(16, 9, 10, FEET),
   ],
 }
 
