@@ -466,5 +466,8 @@ body.contrast-high .wb-ch-group { fill: #ffffff; }
 .wb-figure-wide .wb-figure { flex: 1 1 100%; }
 .wb-figure[data-figure="gauge"] { flex-basis: 20rem; }
 .wb-figure .visual { margin: 0; width: 100%; max-height: 17rem; }
+/* A data picture holds its own svg: the svg gets the height cap, so the picture never runs into the lines under it. */
+.wb-figure .data-visual { max-height: none; }
+.wb-figure .data-svg { max-height: 17rem; }
 .wb-figure.wb-new { animation: wb-nl-in 500ms ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .wb-figure.wb-new { animation: none; } }
