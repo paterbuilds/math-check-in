@@ -69,12 +69,16 @@ import { boxVolumeLesson, cubesLesson } from './volumeBox'
 import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formulaSheet'
 import { pythagoreanLesson } from './pythagorean'
 import { tableCellLesson, tableTwoLesson } from './dataTable'
+import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
 
 const BILLS = { kind: 'dataTable' as const, title: 'Monthly bills', columns: ['Bill', 'March', 'April', 'May'], rows: [['Phone', '$40', '$30', '$80'], ['Internet', '$60', '$35', '$45'], ['Water', '$40', '$60', '$40']] }
 const HOURS = { kind: 'dataTable' as const, title: 'Hours worked', columns: ['Name', 'Friday', 'Saturday', 'Sunday'], rows: [['Ana', '6', '8', '5'], ['Ben', '7', '9', '6'], ['Carla', '4', '7', '8']] }
+
+const MEALS = { kind: 'barGraph' as const, title: 'Meals sold', valueLabel: 'Meals', categories: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], values: [40, 25, 30, 55, 25, 20], max: 70, step: 10 }
+const BILL = { kind: 'lineGraph' as const, title: 'Electric bill', valueLabel: 'Dollars', categories: ['March', 'April', 'May', 'June', 'July'], series: [{ label: 'Bill', values: [130, 90, 140, 190, 90] }], min: 40, max: 220, step: 20 }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -250,6 +254,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => tableCellLesson('The table shows monthly bills. How many dollars was the water bill in April?', BILLS, 'Water', 'April'),
     () => tableTwoLesson('Rosa keeps a table of monthly bills. How many dollars more was the internet bill than the phone bill in March?', BILLS, ['Internet', 'March'], ['Phone', 'March'], '−'),
     () => tableTwoLesson('The table shows hours worked. How many hours did Ben work on Saturday and Sunday together?', HOURS, ['Ben', 'Saturday'], ['Ben', 'Sunday'], '+'),
+  ],
+  'read-bar-graph': [
+    () => graphReadLesson('The graph shows meals sold at a food truck. How many meals were sold on Monday?', MEALS, 'Monday'),
+    () => graphReadLesson('The graph shows meals sold at a food truck. How many meals were sold on Tuesday?', MEALS, 'Tuesday'),
+    () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Thursday than on Saturday?', MEALS, 'Thursday', 'Saturday', 'subtract'),
+    () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Monday than on Friday?', MEALS, 'Monday', 'Friday', 'count'),
   ],
 }
 
