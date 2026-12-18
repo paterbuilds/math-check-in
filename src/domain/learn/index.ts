@@ -171,6 +171,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
       reason: 'The needle is at 170. A man who weighs 170 ounces or 170 tons makes no sense. 170 pounds does.',
     }),
   ],  'units-customary': [() => convertLesson(5, 'gallons', 'quarts', 'fact'), () => convertLesson(30, 'inches', 'feet', 'fact'), () => convertLesson(48, 'ounces', 'pounds', 'proportion'), () => convertLesson(9, 'feet', 'yards', 'proportion')],
+  'units-metric': [() => convertLesson(7, 'kilograms', 'grams', 'fact'), () => convertLesson(3000, 'meters', 'kilometers', 'fact'), () => convertLesson(2500, 'centimeters', 'meters', 'fact'), () => convertLesson(6, 'liters', 'milliliters', 'proportion')],
 
 }
 
