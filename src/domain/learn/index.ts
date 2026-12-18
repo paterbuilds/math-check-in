@@ -64,6 +64,7 @@ import { gridAreaLesson, rectAreaLesson } from './areaRect'
 import { METERS } from '../items/geometry/geoCommon'
 import { parallelogramAreaLesson, triAreaLesson } from './areaTriangle'
 import { holeLesson, houseLesson, lShapeLesson } from './areaComposite'
+import { circleLesson } from './circles'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -210,6 +211,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => lShapeLesson('This drawing shows an L-shaped deck from above.', { a: 8, b: 6, c: 10, d: 8, e: 18, f: 14 }, 'c', FEET, 'subtract'),
     () => houseLesson('garage', 12, 8, 5),
     () => holeLesson({ outer: 'yard', inner: 'patio', rest: 'lawn' }, 40, 25, 12, 10, FEET),
+  ],
+  circumference: [
+    () => circleLesson('circumference', 'This is a round rug. How many feet of binding go around its edge?', 'diameter', 8, FEET, 1, '3.14'),
+    () => circleLesson('circumference', 'This is a pizza seen from above. How many inches long is the crust around its edge?', 'radius', 7, INCHES, 0, '3.14'),
+    () => circleLesson('circumference', 'This is the drum of a garden hose reel. How many inches of hose does one full wrap around the drum take?', 'diameter', 12, INCHES, 1, 'key'),
   ],
 }
 
