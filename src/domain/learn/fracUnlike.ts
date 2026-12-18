@@ -7,6 +7,29 @@ import type { FracBar, LinesLesson, LinesStep } from './types'
 
 const txt = ([n, d]: Pair): string => `${n}/${d}`
 
+/** The common bottom number: the smallest both go into, or the two multiplied. */
+export const commonBottom = (d1: number, d2: number, method: 'lcd' | 'multiply' = 'lcd'): number =>
+  method === 'multiply' ? d1 * d2 : (d1 * d2) / gcd(d1, d2)
+
+/** How the common bottom number D was found: counting by the bigger bottom number, or multiplying the two. */
+export function findSay(d1: number, d2: number, D: number, method: 'lcd' | 'multiply' = 'lcd'): string {
+  const [big, small] = d1 > d2 ? [d1, d2] : [d2, d1]
+  if (method === 'multiply') return `Another way that always works: multiply the two bottom numbers. ${d1} × ${d2} = ${D}. Use ${D} as the common bottom number.`
+  if (D === big) return `Find the smallest number both bottom numbers go into. ${small} goes into ${big}, so the common bottom number is ${big}.`
+  const count = Array.from({ length: D / big }, (_v, i) => big * (i + 1))
+  const said = count.length > 4 ? `${count.slice(0, 3).join(', ')}, and so on up to ${D}` : count.join(', ')
+  return `Find the smallest number both bottom numbers go into. Count by ${big}: ${said}. ${small} goes into ${D}, so the common bottom number is ${D}.`
+}
+
+/** A side line changing f to have the bottom number D: "3/4 = 3 × 2 over 4 × 2 = 6/8". lead starts the sentence. */
+export function changeStep(f: Pair, D: number, lead: string): LinesStep {
+  const k = D / f[1]
+  return {
+    say: `${lead} ${D} is ${f[1]} × ${k}, so multiply its top and bottom by ${k}. ${f[0]} × ${k} = ${f[0] * k} and ${f[1]} × ${k} = ${D}.`,
+    line: row(frac(f[0], f[1]), '=', frac(`${f[0]} × ${k}`, `${f[1]} × ${k}`), '=', frac(f[0] * k, D, { fresh: true })), note: true,
+  }
+}
+
 /** Bars are drawn when the common bottom number is at most this. */
 const MAX_PARTS = 12
 
@@ -21,32 +44,17 @@ export function fracUnlikeLesson(a: Pair, op: '+' | '−', b: Pair, method: 'lcd
   checkParts(b[0], b[1])
   if (a[0] >= a[1] || b[0] >= b[1] || a[1] === b[1]) throw new Error('an unlike-fractions lesson needs two fractions under 1 with different bottom numbers')
   if (op === '−' && a[0] * b[1] <= b[0] * a[1]) throw new Error('the answer must be above 0')
-  const D = method === 'multiply' ? a[1] * b[1] : (a[1] * b[1]) / gcd(a[1], b[1])
-  const [big, small] = a[1] > b[1] ? [a[1], b[1]] : [b[1], a[1]]
+  const D = commonBottom(a[1], b[1], method)
   const title = `${txt(a)} ${op} ${txt(b)}`
   const picture = D <= MAX_PARTS
   const pics = (fa: Pair, fb: Pair): { bars?: FracBar[] } => (picture ? { bars: [{ parts: fa[1], shaded: fa[0] }, { parts: fb[1], shaded: fb[0] }] } : {})
-
-  let find: string
-  if (method === 'multiply') find = `Another way that always works: multiply the two bottom numbers. ${a[1]} × ${b[1]} = ${D}. Use ${D} as the common bottom number.`
-  else if (D === big) find = `Find the smallest number both bottom numbers go into. ${small} goes into ${big}, so the common bottom number is ${big}.`
-  else {
-    const count = Array.from({ length: D / big }, (_v, i) => big * (i + 1))
-    const said = count.length > 4 ? `${count.slice(0, 3).join(', ')}, and so on up to ${D}` : count.join(', ')
-    find = `Find the smallest number both bottom numbers go into. Count by ${big}: ${said}. ${small} goes into ${D}, so the common bottom number is ${D}.`
-  }
 
   const na: Pair = [(a[0] * D) / a[1], D]
   const nb: Pair = [(b[0] * D) / b[1], D]
   const changing = [a, b].filter(f => f[1] !== D)
   const change = (f: Pair, i: number, after: Pair, other: Pair): LinesStep => {
-    const k = D / f[1]
     const lead = changing.length === 1 ? `Only ${txt(f)} has to change.` : i === 0 ? `Change ${txt(f)}.` : `Now ${txt(f)}.`
-    return {
-      say: `${lead} ${D} is ${f[1]} × ${k}, so multiply its top and bottom by ${k}. ${f[0]} × ${k} = ${f[0] * k} and ${f[1]} × ${k} = ${D}.`,
-      line: row(frac(f[0], f[1]), '=', frac(`${f[0]} × ${k}`, `${f[1]} × ${k}`), '=', frac(f[0] * k, D, { fresh: true })), note: true,
-      ...(f === a ? pics(after, other) : pics(other, after)),
-    }
+    return { ...changeStep(f, D, lead), ...(f === a ? pics(after, other) : pics(other, after)) }
   }
   const changeSteps: LinesStep[] = []
   let [ca, cb] = [a, b]
@@ -68,7 +76,7 @@ export function fracUnlikeLesson(a: Pair, op: '+' | '−', b: Pair, method: 'lcd
     board: 'lines', skillId: 'frac-add-sub-unlike', title,
     steps: [
       { say: `What is ${title}? The bottom numbers are different, so the parts are different sizes. Make the bottom numbers match first.`, line: row(frac(a[0], a[1]), op, frac(b[0], b[1])), ...pics(a, b) },
-      { say: find },
+      { say: findSay(a[1], b[1], D, method) },
       ...changeSteps,
       { say: again, line: row(frac(na[0], D), op, frac(nb[0], D)) },
       { ...work, line: [frac(r, D, { fresh: true })] },
