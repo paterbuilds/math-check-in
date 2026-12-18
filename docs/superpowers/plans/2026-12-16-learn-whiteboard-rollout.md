@@ -96,3 +96,4 @@ the next session.
 ## Deploys
 
 - 2026-12-18: sessions 1 to 11 deployed to math-check-in.netlify.app from branch `learn-whiteboard` at caf0cda, asset `assets/index-DhuAGPXh.js`. Live is ahead of master (97 commits): merge `learn-whiteboard` to master.
+- 2026-12-18: session S (Learn on My progress) deployed from `learn-whiteboard` at f48139c, asset `assets/index-DfmBO-92.js`. Live is ahead of master (99 commits): merge `learn-whiteboard` to master.
