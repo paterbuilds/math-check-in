@@ -261,6 +261,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Thursday than on Saturday?', MEALS, 'Thursday', 'Saturday', 'subtract'),
     () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Monday than on Friday?', MEALS, 'Monday', 'Friday', 'count'),
   ],
+  'read-line-graph': [
+    () => graphReadLesson('The graph shows the electric bill each month. How many dollars was the bill in May?', BILL, 'May'),
+    () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'subtract'),
+    () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'count'),
+    () => biggestChangeLesson('Marcus tracks his electric bill. Between which two months did it drop the most? How many dollars did it drop?', BILL, 'drop'),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
