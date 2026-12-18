@@ -65,6 +65,7 @@ import { METERS } from '../items/geometry/geoCommon'
 import { parallelogramAreaLesson, triAreaLesson } from './areaTriangle'
 import { holeLesson, houseLesson, lShapeLesson } from './areaComposite'
 import { circleLesson } from './circles'
+import { boxVolumeLesson, cubesLesson } from './volumeBox'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -221,6 +222,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => circleLesson('area', 'This is a round lid seen from above. What is the area of its top, in square inches?', 'radius', 5, INCHES, 1, '3.14'),
     () => circleLesson('area', 'This is a pizza seen from above. How many square inches of pizza is it?', 'diameter', 12, INCHES, 0, '3.14'),
     () => circleLesson('area', 'This is the circle of lawn a sprinkler waters. How many square feet of lawn does it water?', 'radius', 10, FEET, 0, 'key'),
+  ],
+  'volume-box': [
+    () => cubesLesson(4, 3, 3, FEET),
+    () => boxVolumeLesson('This is a wooden crate. What is its volume, in cubic feet?', 6, 4, 3, FEET, 'base'),
+    () => boxVolumeLesson('This is a toolbox. What is its volume, in cubic inches?', 20, 8, 10, INCHES, 'lwh'),
+    () => boxVolumeLesson('A storage unit is 10 feet long, 8 feet wide and 9 feet tall. How many cubic feet of space does it have?', 10, 8, 9, FEET, 'lwh'),
   ],
 }
 
