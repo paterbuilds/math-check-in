@@ -68,9 +68,13 @@ import { circleLesson } from './circles'
 import { boxVolumeLesson, cubesLesson } from './volumeBox'
 import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formulaSheet'
 import { pythagoreanLesson } from './pythagorean'
+import { tableCellLesson, tableTwoLesson } from './dataTable'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
+
+const BILLS = { kind: 'dataTable' as const, title: 'Monthly bills', columns: ['Bill', 'March', 'April', 'May'], rows: [['Phone', '$40', '$30', '$80'], ['Internet', '$60', '$35', '$45'], ['Water', '$40', '$60', '$40']] }
+const HOURS = { kind: 'dataTable' as const, title: 'Hours worked', columns: ['Name', 'Friday', 'Saturday', 'Sunday'], rows: [['Ana', '6', '8', '5'], ['Ben', '7', '9', '6'], ['Carla', '4', '7', '8']] }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -241,6 +245,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => pythagoreanLesson('This ladder leans against a wall. How long is the ladder, in feet?', { up: 12, across: 5 }, FEET),
     () => pythagoreanLesson('This is a TV screen with its diagonal. How long is the diagonal, in inches?', { up: 12, across: 20 }, INCHES),
     () => pythagoreanLesson('This ladder leans against a wall. How high up the wall does it reach, in feet?', { long: 17, across: 8 }, FEET),
+  ],
+  'read-table': [
+    () => tableCellLesson('The table shows monthly bills. How many dollars was the water bill in April?', BILLS, 'Water', 'April'),
+    () => tableTwoLesson('Rosa keeps a table of monthly bills. How many dollars more was the internet bill than the phone bill in March?', BILLS, ['Internet', 'March'], ['Phone', 'March'], '−'),
+    () => tableTwoLesson('The table shows hours worked. How many hours did Ben work on Saturday and Sunday together?', HOURS, ['Ben', 'Saturday'], ['Ben', 'Sunday'], '+'),
   ],
 }
 
