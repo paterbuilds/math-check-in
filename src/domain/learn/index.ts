@@ -30,6 +30,7 @@ import { negAddLesson, negDecLesson, negSubLesson } from './lineSigned'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
 import { readPointLesson } from './numberline'
+import { changePctLesson, newAmountLesson } from './pctChange'
 import { appLesson, saleOneStepLesson } from './pctApps'
 import { findPctLesson, findWholeLesson } from './pctFind'
 import { decToPctLesson, fracToPctLesson, pctToDecLesson, pctToFracLesson } from './pctConvert'
@@ -118,6 +119,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'pct-of-number': [() => pctOfLesson(30, 8000, true, 'tens'), () => pctOfLesson(15, 6400, true, 'tens'), () => pctOfLesson(6, 25000, true, 'tens'), () => pctOfLesson(35, 24000, false, 'decimal')],
   'pct-find': [() => findPctLesson(1800, 6000, false, 'divide'), () => findPctLesson(900, 2500, false, 'hundred'), () => findWholeLesson(20, 1200, true, 'bill', 'back'), () => findWholeLesson(35, 1400, true, 'price', 'divide')],
   'pct-applications': [() => appLesson('discount', 25, 4800), () => appLesson('tax', 6, 3500), () => appLesson('interest', 4, 200000, 3), () => saleOneStepLesson(30, 6500)],
+  'pct-change': [() => changePctLesson(4000, 5000, 'A bus pass'), () => changePctLesson(8000, 6800, 'A phone bill'), () => newAmountLesson(5000, 20, true, 'A gym membership')],
 }
 
 /** Skills with a Learn lesson so far. */
