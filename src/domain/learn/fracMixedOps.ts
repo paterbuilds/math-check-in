@@ -86,7 +86,7 @@ export function mixedAddSubLesson(a: Mixed, op: '+' | '−', b: Mixed, method: '
   let [wa, na] = [a[0], (a[1] * D) / a[2]]
   const [wb, nb] = [b[0], (b[1] * D) / b[2]]
   const regroup = op === '−' && na < nb
-  const picture = regroup && a[2] === b[2] && wa <= 3 && D <= 4
+  const picture = regroup && a[2] === b[2] && wa <= 2 && D <= 5
   const steps: LinesStep[] = [{
     say: `What is ${title}? Work on the whole numbers and the fractions apart.${a[2] === b[2] ? '' : ' The bottom numbers are different, so make them match first.'}`,
     line: problem, ...(picture ? { bars: wholes(wa, na, D, false) } : {}),

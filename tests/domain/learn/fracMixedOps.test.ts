@@ -33,7 +33,7 @@ test('1 1/2 + 2 2/3: the bottom numbers are matched first', () => {
   expect(says(mixedAddSubLesson([1, 1, 2], '+', [2, 1, 4]))[3]).toBe('Write the problem again with 1 2/4 in place of 1 1/2.')
 })
 
-test('3 1/4 − 1 3/4: take 1 whole from the 3, with bars showing the whole cut into fourths', () => {
+test('3 1/4 − 1 3/4: take 1 whole from the 3 (no bars: 4 narrow bars would wrap)', () => {
   const l = mixedAddSubLesson([3, 1, 4], '−', [1, 3, 4])
   expect(says(l)).toEqual([
     'What is 3 1/4 − 1 3/4? Work on the whole numbers and the fractions apart.',
@@ -44,7 +44,12 @@ test('3 1/4 − 1 3/4: take 1 whole from the 3, with bars showing the whole cut 
   ])
   expect(lines(l)).toEqual(['3 1/4 − 1 3/4', '3 1/4 = 2 5/4', '1 2/4', '1 1/2'])
   expect(l.steps[1].note).toBe(true)
-  expect(l.steps.filter(s => s.bars).map(s => s.bars!.map(b => [b.parts, b.shaded]))).toEqual([[[1, 1], [1, 1], [1, 1], [4, 1]], [[1, 1], [1, 1], [4, 4], [4, 1]]])
+  expect(l.steps.some(s => s.bars)).toBe(false)
+  // 2 1/4 − 1 3/4 has the picture: the second whole is cut into fourths.
+  const p = mixedAddSubLesson([2, 1, 4], '−', [1, 3, 4])
+  expect(p.steps.filter(s => s.bars).map(s => s.bars!.map(b => [b.parts, b.shaded]))).toEqual([[[1, 1], [1, 1], [4, 1]], [[1, 1], [4, 4], [4, 1]]])
+  expect(lines(p)).toEqual(['2 1/4 − 1 3/4', '2 1/4 = 1 5/4', '2/4', '1/2'])
+  expect(says(p)[2]).toBe('Subtract the whole numbers: 1 − 1 = 0. Subtract the fractions: 5/4 − 3/4 = 2/4.')
 })
 
 test('changing to improper fractions first: 3 1/5 − 1 3/5', () => {
@@ -94,6 +99,6 @@ test('property: the answer on the board is right and in simplest form, both ways
 
 test('frac-add-sub-mixed has four examples, the last changing to improper fractions', () => {
   const four = [0, 1, 2, 3].map(k => lessonFor('frac-add-sub-mixed', k) as LinesLesson)
-  expect(four.map(l => l.title)).toEqual(['2 3/5 + 1 4/5', '1 1/2 + 2 2/3', '3 1/4 − 1 3/4', '3 1/5 − 1 3/5'])
+  expect(four.map(l => l.title)).toEqual(['2 3/5 + 1 4/5', '1 1/2 + 2 2/3', '2 1/4 − 1 3/4', '3 1/5 − 1 3/5'])
   four.forEach(shortSteps)
 })
