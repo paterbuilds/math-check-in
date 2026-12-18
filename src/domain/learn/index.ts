@@ -217,6 +217,11 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => circleLesson('circumference', 'This is a pizza seen from above. How many inches long is the crust around its edge?', 'radius', 7, INCHES, 0, '3.14'),
     () => circleLesson('circumference', 'This is the drum of a garden hose reel. How many inches of hose does one full wrap around the drum take?', 'diameter', 12, INCHES, 1, 'key'),
   ],
+  'circle-area': [
+    () => circleLesson('area', 'This is a round lid seen from above. What is the area of its top, in square inches?', 'radius', 5, INCHES, 1, '3.14'),
+    () => circleLesson('area', 'This is a pizza seen from above. How many square inches of pizza is it?', 'diameter', 12, INCHES, 0, '3.14'),
+    () => circleLesson('area', 'This is the circle of lawn a sprinkler waters. How many square feet of lawn does it water?', 'radius', 10, FEET, 0, 'key'),
+  ],
 }
 
 /** Skills with a Learn lesson so far. */
