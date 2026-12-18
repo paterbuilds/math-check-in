@@ -35,6 +35,21 @@ function finish(w: number, r: number, d: number, title: string): LinesStep[] {
 }
 
 /**
+ * The end of a lesson whose answer is the improper fraction r/d: whole numbers by dividing when it is 1 whole or more,
+ * then the simplest form, then the result as a sentence.
+ */
+export function mixedThenSimplest(r: number, d: number, title: string): LinesStep[] {
+  const [q, rem] = [Math.floor(r / d), r % d]
+  const steps: LinesStep[] = []
+  if (r >= d) {
+    steps.push(rem === 0
+      ? { say: `${r}/${d} is ${r} ÷ ${d} = ${q} ${q === 1 ? 'whole' : 'wholes'}.`, line: [{ text: String(q), fresh: true }] }
+      : { say: `${r}/${d} is more than 1 whole. ${r} ÷ ${d} = ${q} with ${rem} left over, so it is ${q} ${rem}/${d}.`, line: [msp(q, rem, d, { fresh: true })] })
+  }
+  return [...steps, ...finish(q, rem, d, title)]
+}
+
+/**
  * Adding or subtracting mixed numbers. method 'apart': the whole numbers and the fractions are worked on apart, after
  * matching the bottom numbers; a sum of fractions over 1 whole adds 1 to the wholes, and a fraction too small to
  * subtract from takes 1 whole from the first number (with a picture when it is small enough). method 'improper': both
@@ -54,7 +69,6 @@ export function mixedAddSubLesson(a: Mixed, op: '+' | '−', b: Mixed, method: '
     if (b[2] !== d) throw new Error('the improper-fraction way is shown with matching bottom numbers')
     const [t1, t2] = [a[0] * d + a[1], b[0] * d + b[1]]
     const r = op === '+' ? t1 + t2 : t1 - t2
-    const [q, rem] = [Math.floor(r / d), r % d]
     const steps: LinesStep[] = [
       { say: `What is ${title}? Another way: change both to improper fractions first.`, line: problem },
       {
@@ -65,12 +79,7 @@ export function mixedAddSubLesson(a: Mixed, op: '+' | '−', b: Mixed, method: '
       { say: 'Write the problem again with the improper fractions.', line: row(frac(t1, d), op, frac(t2, d)) },
       { say: `The bottom numbers match. ${verb} the top numbers. ${t1} ${op} ${t2} = ${r}. The bottom number stays ${d}.`, line: [frac(r, d, { fresh: true })] },
     ]
-    if (r >= d) {
-      steps.push(rem === 0
-        ? { say: `${r}/${d} is ${r} ÷ ${d} = ${q} ${q === 1 ? 'whole' : 'wholes'}.`, line: [{ text: String(q), fresh: true }] }
-        : { say: `${r}/${d} is more than 1 whole. ${r} ÷ ${d} = ${q} with ${rem} left over, so it is ${q} ${rem}/${d}.`, line: [msp(q, rem, d, { fresh: true })] })
-    }
-    return { ...base, steps: [...steps, ...finish(q, rem, d, title)] }
+    return { ...base, steps: [...steps, ...mixedThenSimplest(r, d, title)] }
   }
 
   const D = a[2] === b[2] ? a[2] : commonBottom(a[2], b[2])

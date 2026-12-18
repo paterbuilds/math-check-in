@@ -16,6 +16,7 @@ import { fracEquivalentLesson } from './fracEquivalent'
 import { fracMeaningLesson } from './fracMeaning'
 import { toImproperLesson, toMixedLesson } from './fracMixed'
 import { mixedAddSubLesson } from './fracMixedOps'
+import { fracMultiplyLesson } from './fracMultiply'
 import { fracSimplifyLesson } from './fracSimplify'
 import { fracUnlikeLesson } from './fracUnlike'
 import { absLesson } from './lineAbs'
@@ -96,6 +97,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'frac-mixed-improper': [() => toImproperLesson(2, 3, 4, true), () => toMixedLesson(7, 3, true), () => toImproperLesson(3, 2, 5), () => toMixedLesson(23, 6)],
   'frac-add-sub-unlike': [() => fracUnlikeLesson([3, 4], '+', [1, 8]), () => fracUnlikeLesson([5, 6], '−', [1, 4]), () => fracUnlikeLesson([2, 3], '+', [3, 5]), () => fracUnlikeLesson([3, 4], '+', [1, 6], 'multiply')],
   'frac-add-sub-mixed': [() => mixedAddSubLesson([2, 3, 5], '+', [1, 4, 5]), () => mixedAddSubLesson([1, 1, 2], '+', [2, 2, 3]), () => mixedAddSubLesson([3, 1, 4], '−', [1, 3, 4]), () => mixedAddSubLesson([3, 1, 5], '−', [1, 3, 5], 'improper')],
+  'frac-multiply': [() => fracMultiplyLesson([3, 4], [2, 5]), () => fracMultiplyLesson(4, [2, 3]), () => fracMultiplyLesson([2, 3], [9, 10], 'cancel')],
 }
 
 /** Skills with a Learn lesson so far. */
