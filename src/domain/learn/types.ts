@@ -177,6 +177,12 @@ export interface NumberLineLesson {
   labelEvery: number
   /** Decimal places the labels are written with; left out, a label is written as short as it can be. */
   decimals?: number
+  /**
+   * An open line, the kind drawn for counting up: no marks or numbers of its own, and the places the steps use are
+   * spread evenly in order, not to scale, so a jump of 2 and a jump of 500 can both be seen. min, max and tick are
+   * then only the two ends.
+   */
+  open?: true
   steps: NumberLineStep[]
 }
 

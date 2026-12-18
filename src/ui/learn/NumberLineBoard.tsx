@@ -44,7 +44,11 @@ export function NumberLineBoard({ lesson, step, animate }: Props) {
   const has = (key: 'mark' | 'bracket' | 'note'): boolean => lesson.steps.some(s => s[key] !== undefined)
   const lineY = (below || has('mark') ? 104 : 62) + (has('note') ? 46 : 0) + (hasStack ? 124 : 0)
   const height = lineY + (has('bracket') ? 100 : below ? 86 : 56)
-  const x = (v: number): number => PAD + ((v - lesson.min) / (lesson.max - lesson.min)) * (WIDTH - 2 * PAD)
+  // An open line is not to scale: every place the lesson uses gets the same room, in order.
+  const stops = lesson.open ? [...new Set(lesson.steps.flatMap(s => [...(s.points ?? []).map(p => p.at), ...(s.hops ?? []).flatMap(h => [h.from, h.to])]))].sort((a, b) => a - b) : []
+  const x = (v: number): number => (lesson.open
+    ? PAD + 24 + (stops.findIndex(s => Math.abs(s - v) < 1e-9) / Math.max(1, stops.length - 1)) * (WIDTH - 2 * PAD - 48)
+    : PAD + ((v - lesson.min) / (lesson.max - lesson.min)) * (WIDTH - 2 * PAD))
   const shown = lesson.steps.slice(0, step + 1)
   const last = <K extends 'mark' | 'bracket' | 'note' | 'stack'>(key: K) => {
     for (let i = shown.length - 1; i >= 0; i--) if (shown[i][key] !== undefined) return { v: shown[i][key]!, fresh: i === step && animate }
@@ -58,12 +62,12 @@ export function NumberLineBoard({ lesson, step, animate }: Props) {
   })
   const [mark, bracket, note, stack] = [last('mark'), last('bracket'), last('note'), last('stack')]
   const cls = (base: string, fresh: boolean): string => `${base}${fresh ? ' wb-new' : ''}`
-  const ticks = Math.round((lesson.max - lesson.min) / lesson.tick)
+  const ticks = lesson.open ? -1 : Math.round((lesson.max - lesson.min) / lesson.tick)
   const stackX = (cols: number, i: number): number => WIDTH / 2 - ((cols - 1) * CELL) / 2 + i * CELL
 
   return (
     <svg
-      class="whiteboard wb-nl" viewBox={`0 0 ${WIDTH} ${height}`} role="img"
+      class="whiteboard wb-nl" data-open={lesson.open ? '' : undefined} viewBox={`0 0 ${WIDTH} ${height}`} role="img"
       aria-label={boardLabel(lesson, [...points.values()].map(e => e.p), note?.v)}
     >
       <rect class="wb-surface" x="2" y="2" width={WIDTH - 4} height={height - 4} rx="14" />

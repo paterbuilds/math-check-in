@@ -7,9 +7,12 @@ import { countOnLesson, makeTenLesson } from './dotsAdd'
 import { takeAwayLesson, thinkAdditionLesson, throughTenLesson } from './dotsSub'
 import { arrayLesson, breakApartLesson, equalGroupsLesson } from './dotsMul'
 import { rowsDivisionLesson, shareLesson } from './dotsDiv'
+import { breakApartMultiplyLesson, placesAddLesson } from './breakApart'
+import { changeCountUpLesson, countUpLesson } from './countUp'
 import { decToFracLesson, fracToDecByTenLesson, fracToDecDivideLesson } from './decFrac'
 import { decimalDivisionLesson, divisionLesson } from './division'
 import { decimalLesson, decimalMultiplyLesson } from './decimal'
+import { negTimesHopsLesson, skipCountDivisionLesson } from './equalHops'
 import { fracLikeLesson } from './fracAddSub'
 import { fracOfAmountLesson } from './fracAmount'
 import { fitLesson, fracDivideLesson } from './fracDivide'
@@ -29,6 +32,8 @@ import { roundLesson } from './lineRound'
 import { negAddLesson, negDecLesson, negSubLesson } from './lineSigned'
 import { multiplicationLesson } from './multiplication'
 import { negMulDivLesson } from './negatives'
+import { partialQuotientsLesson } from './partialQuotients'
+import { placeCompareLesson } from './placeCompare'
 import { readPointLesson } from './numberline'
 import { changePctLesson, newAmountLesson } from './pctChange'
 import { appLesson, saleOneStepLesson } from './pctApps'
@@ -42,21 +47,36 @@ import { betterBuyLesson, unitRateLesson } from './rate'
 import { orderLesson } from './order'
 import { expEvaluateLesson, expMeaningLesson } from './powers'
 import { fromScientificLesson, toScientificLesson } from './sci'
+import { signRuleAddLesson } from './signRule'
 import { subtractionLesson } from './subtraction'
+import { takeOneLesson } from './takeOne'
+import { zeroPairsLesson } from './zeroPairs'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
-  'add-multidigit': [() => additionLesson(478, 256), () => additionLesson(85, 47), () => additionLesson(3649, 1273)],
-  'sub-multidigit': [[82, 47], [635, 281], [1526, 378]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-multidigit')),
-  'sub-across-zeros': [[503, 268], [800, 356], [3004, 1278]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-across-zeros')),
+  'add-multidigit': [() => additionLesson(478, 256), () => additionLesson(85, 47), () => additionLesson(3649, 1273), () => placesAddLesson(367, 258), () => placesAddLesson(2745, 1638)],
+  'sub-multidigit': [
+    ...[[82, 47], [635, 281], [1526, 378]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-multidigit')),
+    () => countUpLesson(64, 28, 'sub-multidigit'), () => countUpLesson(725, 368, 'sub-multidigit'),
+  ],
+  'sub-across-zeros': [
+    ...[[503, 268], [800, 356], [3004, 1278]].map(([a, b]) => () => subtractionLesson(a, b, 'sub-across-zeros')),
+    () => takeOneLesson(700, 438), () => takeOneLesson(5000, 2364), () => countUpLesson(900, 365, 'sub-across-zeros'),
+  ],
   'dec-add-sub': [() => decimalLesson('4.5', '12.75', '+', 'dec-add-sub'), () => decimalLesson('12.4', '3.85', '−', 'dec-add-sub'), () => decimalLesson('15', '6.38', '−', 'dec-add-sub')],
-  'money-change': [['10.00', '4.27'], ['20.00', '13.65'], ['50.00', '32.89']].map(([a, b]) => () => decimalLesson(a, b, '−', 'money-change')),
-  'mul-multidigit': [() => multiplicationLesson(68, 7), () => multiplicationLesson(47, 36), () => multiplicationLesson(253, 48)],
-  'div-long': [[824, 4], [1512, 6], [966, 23]].map(([a, b]) => () => divisionLesson(a, b)),
-  'dec-multiply': [['1.2', '4'], ['3.4', '2.6'], ['2.35', '1.8']].map(([a, b]) => () => decimalMultiplyLesson(a, b)),
+  'money-change': [
+    ...[['10.00', '4.27'], ['20.00', '13.65'], ['50.00', '32.89']].map(([a, b]) => () => decimalLesson(a, b, '−', 'money-change')),
+    () => changeCountUpLesson('10.00', '6.35'), () => changeCountUpLesson('20.00', '12.48'),
+  ],
+  'mul-multidigit': [() => multiplicationLesson(68, 7), () => multiplicationLesson(47, 36), () => multiplicationLesson(253, 48), () => breakApartMultiplyLesson(46, 8), () => breakApartMultiplyLesson(327, 6)],
+  'div-long': [...[[824, 4], [1512, 6], [966, 23]].map(([a, b]) => () => divisionLesson(a, b)), () => partialQuotientsLesson(936, 4), () => partialQuotientsLesson(1288, 23)],
+  'dec-multiply': [
+    ...[['1.2', '4'], ['3.4', '2.6'], ['2.35', '1.8']].map(([a, b]) => () => decimalMultiplyLesson(a, b)),
+    () => decimalMultiplyLesson('4.3', '2.8', 'estimate'), () => decimalMultiplyLesson('5.75', '2.4', 'estimate'),
+  ],
   'dec-divide': [['9.36', '4'], ['7.4', '4'], ['4.56', '1.2']].map(([a, b]) => () => decimalDivisionLesson(a, b)),
   'order-of-ops': [
     () => orderLesson([18, '-', 2, '×', '(', 4, '+', 3, ')']),
@@ -70,13 +90,15 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   ],
   'exp-meaning': [[3, 4], [7, 2], [10, 5]].map(([b, e]) => () => expMeaningLesson(b, e)),
   'exp-evaluate': [[3, 4], [2, 5], [6, 3]].map(([b, e]) => () => expEvaluateLesson(b, e)),
-  'neg-mul-div': [() => negMulDivLesson(-6, '×', 7), () => negMulDivLesson(-8, '×', -5), () => negMulDivLesson(72, '÷', -9)],
+  'neg-mul-div': [() => negMulDivLesson(-6, '×', 7), () => negMulDivLesson(-8, '×', -5), () => negMulDivLesson(72, '÷', -9), () => negTimesHopsLesson(-4, 5), () => negTimesHopsLesson(3, -7)],
   'sci-notation': [() => fromScientificLesson('4.5', 6), () => fromScientificLesson('3.2', -4), () => toScientificLesson('4,500,000')],
   'number-line': [() => readPointLesson(0, 100, 10, 2, 65), () => readPointLesson(0, 40, 10, 5, 26), () => readPointLesson(0, 500, 100, 4, 275)],
   'compare-order': [
     () => orderOnLineLesson([58, 47], { min: 40, max: 60, tick: 1, labelEvery: 5 }),
     () => orderOnLineLesson([4830, 4760], { min: 4700, max: 4900, tick: 10, labelEvery: 5 }),
     () => orderOnLineLesson([420, 385, 460], { min: 350, max: 500, tick: 10, labelEvery: 5 }),
+    () => placeCompareLesson(6518, 6581, { min: 6500, max: 6600, tick: 5, labelEvery: 4 }),
+    () => placeCompareLesson(985, 1020, { min: 950, max: 1050, tick: 5, labelEvery: 4 }),
   ],
   'rounding': [() => roundLesson('4680', 3), () => roundLesson('352', 1), () => roundLesson('7450', 2)],
   'dec-round': [() => roundLesson('3.27', -1), () => roundLesson('12.6', 0), () => roundLesson('0.845', -2)],
@@ -88,7 +110,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'neg-meaning': [() => negMeaningLesson('floors', 3), () => negMeaningLesson('temperature', 6), () => negMeaningLesson('money', 9)],
   'neg-compare': [[-3, -7], [2, -5], [-4, 1, -9]].map(nums => () => orderOnLineLesson(nums, { min: -10, max: 10, tick: 1, labelEvery: 2 }, 'neg-compare')),
   'abs-value': [-6, 4, -9].map(n => () => absLesson(n)),
-  'neg-add': [[-4, 7], [-3, -6], [-8, 13]].map(([a, b]) => () => negAddLesson(a, b)),
+  'neg-add': [...[[-4, 7], [-3, -6], [-8, 13]].map(([a, b]) => () => negAddLesson(a, b)), () => zeroPairsLesson(5, -8), () => signRuleAddLesson(-38, 15), () => signRuleAddLesson(-24, -17)],
   'neg-subtract': [[5, -3], [3, 7], [-6, -4]].map(([a, b]) => () => negSubLesson(a, b)),
   'neg-dec-add-sub': [() => negDecLesson('−2.5', '+', '4'), () => negDecLesson('2.75', '−', '4.5'), () => negDecLesson('1.5', '−', '−2.25')],
   'read-numbers': [47385, 306412, 2050008].map(n => () => readNumberLesson(n)),
@@ -98,7 +120,7 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
   'add-facts': [() => countOnLesson(6, 3), () => makeTenLesson(8, 5), () => makeTenLesson(7, 9)],
   'sub-facts': [() => takeAwayLesson(9, 4), () => throughTenLesson(13, 5), () => thinkAdditionLesson(15, 8)],
   'mul-facts': [() => equalGroupsLesson(3, 5), () => arrayLesson(4, 6), () => arrayLesson(6, 7), () => breakApartLesson(7, 8)],
-  'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7)],
+  'div-facts': [() => shareLesson(15, 3), () => rowsDivisionLesson(24, 6), () => rowsDivisionLesson(42, 7), () => skipCountDivisionLesson(56, 8)],
   'frac-meaning': [[3, 8], [5, 6], [5, 5]].map(([n, d]) => () => fracMeaningLesson(n, d)),
   'frac-of-amount': [[3, 4, 20], [2, 5, 60], [5, 8, 240]].map(([n, d, total]) => () => fracOfAmountLesson(n, d, total)),
   'frac-equivalent': [[3, 4, 12], [2, 5, 10], [5, 8, 40]].map(([n, d, newDen]) => () => fracEquivalentLesson(n, d, newDen)),

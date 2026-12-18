@@ -82,8 +82,10 @@ export function decimalLesson(a: string, b: string, op: '+' | '−', skillId: st
  * Multiplying decimals (b at most two digits, its last digit not 0), the way a teacher writes it on a board: line up
  * the last digits, multiply as whole numbers, then count the digits after both points and put the answer's point that
  * many digits from the right. The answer must have more digits than that count (no 0s to write in front).
+ * method 'estimate' (Michael, 2026-12-17: a second way to place the point) rounds both numbers to whole numbers,
+ * multiplies those, and puts the point where the answer comes out near that; both numbers must be 1 or more.
  */
-export function decimalMultiplyLesson(a: string, b: string): Lesson {
+export function decimalMultiplyLesson(a: string, b: string, method: 'count' | 'estimate' = 'count'): Lesson {
   const pa = afterPoint(a)
   const pb = afterPoint(b)
   const d = pa + pb
@@ -105,6 +107,19 @@ export function decimalMultiplyLesson(a: string, b: string): Lesson {
   const zeros = /0+$/.exec(written.split('.')[1] ?? '')?.[0].length ?? 0
   const answer = zeros === d ? written.split('.')[0] : written.slice(0, written.length - zeros)
   const leaveOff = zeros === 0 ? '' : zeros === 1 ? ' The 0 at the end can be left off.' : ' The 0s at the end can be left off.'
+  const [ra, rb] = [a, b].map(n => Math.round(Number(n)))
+  if (method === 'estimate' && (d === 0 || Number(a) < 1 || Number(b) < 1)) throw new Error('estimating needs a decimal and two numbers of 1 or more')
+  const abouts = [[a, ra], [b, rb]].filter(([n]) => String(n).includes('.')).map(([n, r]) => `${n} is about ${r}`)
+  const place: LessonStep[] = method === 'count' ? [{
+    say: `Count the digits after the points. ${a} has ${pa || 'none'} and ${b} has ${pb || 'none'}. That makes ${d}, so put the point ${d} ${d === 1 ? 'digit' : 'digits'} from the right.${leaveOff}`,
+    marks: [{ row: 'sum', col: d, text: '.' }],
+  }] : [
+    { say: `The digits of the answer are ${product}. To place the point, estimate. ${abouts.join(' and ')}, and ${ra} times ${rb} is ${ra * rb}.`, marks: [] },
+    {
+      say: `The answer must be near ${ra * rb}. ${written} is near ${ra * rb}, but ${showDecimal(product, d - 1)} and ${showDecimal(product, d + 1)} are not. So the answer is ${written}.${leaveOff}`,
+      marks: [{ row: 'sum', col: d, text: '.' }],
+    },
+  ]
   return {
     skillId: 'dec-multiply', title: `${a} × ${b}`, sign: '×', decimals: d,
     cols: Math.max(ints(a).length, ints(b).length, String(product).length),
@@ -115,10 +130,7 @@ export function decimalMultiplyLesson(a: string, b: string): Lesson {
         marks: [...given(a, pa, 'top'), ...given(b, pb, 'bottom')],
       },
       ...steps,
-      {
-        say: `Count the digits after the points. ${a} has ${pa || 'none'} and ${b} has ${pb || 'none'}. That makes ${d}, so put the point ${d} ${d === 1 ? 'digit' : 'digits'} from the right.${leaveOff}`,
-        marks: [{ row: 'sum', col: d, text: '.' }],
-      },
+      ...place,
       { say: `${a} times ${b} is ${answer}.`, marks: [] },
     ],
   }
