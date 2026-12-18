@@ -68,9 +68,28 @@ import { circleLesson } from './circles'
 import { boxVolumeLesson, cubesLesson } from './volumeBox'
 import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formulaSheet'
 import { pythagoreanLesson } from './pythagorean'
+import { tableCellLesson, tableTwoLesson } from './dataTable'
+import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
+import { pieAmountLesson, pieLargestLesson, pieTogetherLesson } from './pie'
+import { meanBalanceLesson, meanLesson, medianCountLesson, medianCrossLesson, modeDotLesson, modeListLesson, rangeLesson } from './measures'
+import { probFormsLesson, probStoryLesson, probTableLesson } from './probability'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
+
+const BILLS = { kind: 'dataTable' as const, title: 'Monthly bills', columns: ['Bill', 'March', 'April', 'May'], rows: [['Phone', '$40', '$30', '$80'], ['Internet', '$60', '$35', '$45'], ['Water', '$40', '$60', '$40']] }
+const HOURS = { kind: 'dataTable' as const, title: 'Hours worked', columns: ['Name', 'Friday', 'Saturday', 'Sunday'], rows: [['Ana', '6', '8', '5'], ['Ben', '7', '9', '6'], ['Carla', '4', '7', '8']] }
+
+const MEALS = { kind: 'barGraph' as const, title: 'Meals sold', valueLabel: 'Meals', categories: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], values: [40, 25, 30, 55, 25, 20], max: 70, step: 10 }
+const BILL = { kind: 'lineGraph' as const, title: 'Electric bill', valueLabel: 'Dollars', categories: ['March', 'April', 'May', 'June', 'July'], series: [{ label: 'Bill', values: [130, 90, 140, 190, 90] }], min: 40, max: 220, step: 20 }
+
+const SALES = { kind: 'pieChart' as const, title: 'Sales by department', slices: [{ label: 'Hats', percent: 30 }, { label: 'Coats', percent: 15 }, { label: 'Jeans', percent: 35 }, { label: 'Shirts', percent: 15 }, { label: 'Socks', percent: 5 }], total: { value: 4000, unit: '$' } }
+const BUDGET = { kind: 'pieChart' as const, title: 'Monthly budget', slices: [{ label: 'Savings', percent: 15 }, { label: 'Utilities', percent: 10 }, { label: 'Clothes', percent: 15 }, { label: 'Rent', percent: 25 }, { label: 'Food', percent: 25 }, { label: 'Gas', percent: 10 }], total: { value: 4000, unit: '$' } }
+
+const CAFE = { kind: 'dotPlot' as const, label: 'Hours worked', min: 3, max: 11, values: [3, 4, 4, 4, 7, 7, 7, 7, 8, 10, 10] }
+const CAFE2 = { kind: 'dotPlot' as const, label: 'Hours worked', min: 6, max: 11, values: [7, 8, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11] }
+
+const RAFFLE = { kind: 'dataTable' as const, title: 'Raffle tickets sold', columns: ['Seller', 'Tickets'], rows: [['Ana', '12'], ['Ben', '18'], ['Carla', '10']] }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -241,6 +260,51 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => pythagoreanLesson('This ladder leans against a wall. How long is the ladder, in feet?', { up: 12, across: 5 }, FEET),
     () => pythagoreanLesson('This is a TV screen with its diagonal. How long is the diagonal, in inches?', { up: 12, across: 20 }, INCHES),
     () => pythagoreanLesson('This ladder leans against a wall. How high up the wall does it reach, in feet?', { long: 17, across: 8 }, FEET),
+  ],
+  'read-table': [
+    () => tableCellLesson('The table shows monthly bills. How many dollars was the water bill in April?', BILLS, 'Water', 'April'),
+    () => tableTwoLesson('Rosa keeps a table of monthly bills. How many dollars more was the internet bill than the phone bill in March?', BILLS, ['Internet', 'March'], ['Phone', 'March'], '−'),
+    () => tableTwoLesson('The table shows hours worked. How many hours did Ben work on Saturday and Sunday together?', HOURS, ['Ben', 'Saturday'], ['Ben', 'Sunday'], '+'),
+  ],
+  'read-bar-graph': [
+    () => graphReadLesson('The graph shows meals sold at a food truck. How many meals were sold on Monday?', MEALS, 'Monday'),
+    () => graphReadLesson('The graph shows meals sold at a food truck. How many meals were sold on Tuesday?', MEALS, 'Tuesday'),
+    () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Thursday than on Saturday?', MEALS, 'Thursday', 'Saturday', 'subtract'),
+    () => graphDiffLesson('Lena runs a food truck and graphs her sales. How many more meals were sold on Monday than on Friday?', MEALS, 'Monday', 'Friday', 'count'),
+  ],
+  'read-line-graph': [
+    () => graphReadLesson('The graph shows the electric bill each month. How many dollars was the bill in May?', BILL, 'May'),
+    () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'subtract'),
+    () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'count'),
+    () => biggestChangeLesson('Marcus tracks his electric bill. Between which two months did it drop the most? How many dollars did it drop?', BILL, 'drop'),
+  ],
+  'read-pie-chart': [
+    () => pieLargestLesson('The pie chart shows a clothing store\'s sales last month. Which department had the largest share of sales?', SALES),
+    () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to rent?', BUDGET, 'Rent', 'tens'),
+    () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to gas?', BUDGET, 'Gas', 'decimal'),
+    () => pieTogetherLesson('Jordan made a pie chart of his monthly budget. What percent of the budget goes to rent and food together?', BUDGET, 'Rent', 'Food'),
+  ],
+  'mode-range': [
+    () => modeDotLesson('The dot plot shows how many hours each worker at a cafe worked on Saturday. What is the mode?', CAFE),
+    () => modeListLesson('Find the mode: 9, 15, 5, 6, 11, 10, 12, 11', [9, 15, 5, 6, 11, 10, 12, 11]),
+    () => rangeLesson('Tia worked 6, 5, 4, 8, 7, 10, 9 and 7 hours on her shifts this week. What is the range of her hours?', [6, 5, 4, 8, 7, 10, 9, 7], 'hours'),
+  ],
+  median: [
+    () => medianCrossLesson('Find the median: 21, 13, 30, 14, 16', [21, 13, 30, 14, 16]),
+    () => medianCrossLesson('The four cooks at a diner worked 33, 30, 45 and 38 hours last week. What is the median number of hours?', [33, 30, 45, 38], 'hours'),
+    () => medianCountLesson('The dot plot shows how many hours each worker at a cafe worked on Saturday. What is the median?', CAFE2),
+    () => medianCountLesson('Find the median: 21, 13, 30, 14, 16', [21, 13, 30, 14, 16]),
+  ],
+  mean: [
+    () => meanLesson('Find the mean: 97, 72, 56', [97, 72, 56]),
+    () => meanLesson('Marcus\'s electric bills for the last three months were $96.50, $101.96 and $81.59. What was his mean monthly bill?', [9650, 10196, 8159], true),
+    () => meanBalanceLesson('Raj worked 6, 7 and 5 hours on three days. What is the mean number of hours?', [6, 7, 5]),
+    () => meanBalanceLesson('Ana worked 8, 5, 6 and 9 hours on four shifts. What is the mean number of hours?', [8, 5, 6, 9]),
+  ],
+  probability: [
+    () => probStoryLesson('A raffle sold 200 tickets. Rosa bought 9 of them. One winning ticket is drawn at random. What is the probability Rosa wins? Answer as a fraction.', 9, 200, 'tickets Rosa bought', 'tickets sold'),
+    () => probTableLesson('The table shows raffle tickets sold. One winning ticket is drawn at random. What is the probability it was sold by Carla? Answer as a fraction.', RAFFLE, 'Carla'),
+    () => probFormsLesson('A store gives a prize on 6 of every 8 scratch cards. What is the probability a card wins, as a fraction, a decimal and a percent?', 6, 8),
   ],
 }
 

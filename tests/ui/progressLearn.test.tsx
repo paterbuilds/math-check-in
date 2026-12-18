@@ -17,10 +17,10 @@ async function openProgress(over: Parameters<typeof mkProfile>[0]) {
 }
 
 test('a block whose skill has a lesson shows a Learn button; one without a lesson shows none', async () => {
-  await openProgress({ learningNow: ['rounding', 'read-table'], manualZones: { 'add-multidigit': 'canDo' } })
+  await openProgress({ learningNow: ['rounding', 'sqrt'], manualZones: { 'add-multidigit': 'canDo' } })
   screen.getByRole('button', { name: 'Learn Rounding' })
   screen.getByRole('button', { name: 'Learn Multi-digit addition' })
-  expect(screen.queryByRole('button', { name: /^Learn Read/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Learn Square/ })).toBeNull()
   expect(screen.getAllByRole('button', { name: /^Learn / })).toHaveLength(2)
 })
 

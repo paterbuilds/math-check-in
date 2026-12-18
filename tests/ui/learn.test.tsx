@@ -18,7 +18,7 @@ const sumRow = (): string => [...document.querySelectorAll('[data-row="sum"]')]
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
 test('only a skill with a lesson shows the Learn button', () => {
-  open('read-table')
+  open('sqrt')
   expect(screen.queryByRole('button', { name: 'Learn' })).toBeNull()
   cleanup()
   open('add-multidigit')
