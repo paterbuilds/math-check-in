@@ -26,6 +26,16 @@ export function fracLikeLesson(n1: number, n2: number, d: number, op: '+' | '−
       line: [frac(r, d, { fresh: true })], ...bar({ shaded: r }),
     },
   ]
+  steps.push(...tidySteps(r, d, title))
+  return { board: 'lines', skillId: 'frac-add-sub-like', title, steps }
+}
+
+/**
+ * The end of a fraction sum or difference r/d (r under 2d): 1 when it is d/d, a mixed number when it is over one
+ * whole, then the simplest form, then the result as a sentence: "title = answer."
+ */
+export function tidySteps(r: number, d: number, title: string): LinesStep[] {
+  const steps: LinesStep[] = []
   let answer: Span = frac(r, d)
   if (r === d) {
     answer = { text: '1' }
@@ -41,5 +51,5 @@ export function fracLikeLesson(n1: number, n2: number, d: number, op: '+' | '−
     steps.push({ say: `${g} goes into both ${rest} and ${d}. Divide both by ${g} to get the simplest form.`, line: [{ ...answer, fresh: true }] })
   }
   steps.push({ say: `${title} = ${spanText(answer)}.` })
-  return { board: 'lines', skillId: 'frac-add-sub-like', title, steps }
+  return steps
 }
