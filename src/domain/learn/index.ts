@@ -70,6 +70,7 @@ import { boxSurfaceLesson, cylinderVolumeLesson, trapezoidLesson } from './formu
 import { pythagoreanLesson } from './pythagorean'
 import { tableCellLesson, tableTwoLesson } from './dataTable'
 import { biggestChangeLesson, graphDiffLesson, graphReadLesson } from './graphs'
+import { pieAmountLesson, pieLargestLesson, pieTogetherLesson } from './pie'
 import type { AnyLesson } from './types'
 
 export type { AnyLesson, BoardRow, ChartDots, ChartLesson, ChartStep, Counter, DotBlock, FigureLesson, FigureStep, FracBar, DivisionLesson, DivisionMark, DivisionRow, DivisionStep, Lesson, LessonStep, Hops, LineHop, LinePoint, LineStack, LinesLesson, LinesStep, Mark, NumberLineLesson, NumberLineStep, Span } from './types'
@@ -79,6 +80,9 @@ const HOURS = { kind: 'dataTable' as const, title: 'Hours worked', columns: ['Na
 
 const MEALS = { kind: 'barGraph' as const, title: 'Meals sold', valueLabel: 'Meals', categories: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], values: [40, 25, 30, 55, 25, 20], max: 70, step: 10 }
 const BILL = { kind: 'lineGraph' as const, title: 'Electric bill', valueLabel: 'Dollars', categories: ['March', 'April', 'May', 'June', 'July'], series: [{ label: 'Bill', values: [130, 90, 140, 190, 90] }], min: 40, max: 220, step: 20 }
+
+const SALES = { kind: 'pieChart' as const, title: 'Sales by department', slices: [{ label: 'Hats', percent: 30 }, { label: 'Coats', percent: 15 }, { label: 'Jeans', percent: 35 }, { label: 'Shirts', percent: 15 }, { label: 'Socks', percent: 5 }], total: { value: 4000, unit: '$' } }
+const BUDGET = { kind: 'pieChart' as const, title: 'Monthly budget', slices: [{ label: 'Savings', percent: 15 }, { label: 'Utilities', percent: 10 }, { label: 'Clothes', percent: 15 }, { label: 'Rent', percent: 25 }, { label: 'Food', percent: 25 }, { label: 'Gas', percent: 10 }], total: { value: 4000, unit: '$' } }
 
 /** Examples for each skill that has a lesson, easiest first. "Another example" moves through them in order. */
 const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
@@ -266,6 +270,12 @@ const EXAMPLES: Record<string, (() => AnyLesson)[]> = {
     () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'subtract'),
     () => graphDiffLesson('Marcus tracks his electric bill each month. How many dollars did the bill go down from June to July?', BILL, 'June', 'July', 'count'),
     () => biggestChangeLesson('Marcus tracks his electric bill. Between which two months did it drop the most? How many dollars did it drop?', BILL, 'drop'),
+  ],
+  'read-pie-chart': [
+    () => pieLargestLesson('The pie chart shows a clothing store\'s sales last month. Which department had the largest share of sales?', SALES),
+    () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to rent?', BUDGET, 'Rent', 'tens'),
+    () => pieAmountLesson('Jordan made a pie chart of his monthly budget. How many dollars of the budget go to gas?', BUDGET, 'Gas', 'decimal'),
+    () => pieTogetherLesson('Jordan made a pie chart of his monthly budget. What percent of the budget goes to rent and food together?', BUDGET, 'Rent', 'Food'),
   ],
 }
 
