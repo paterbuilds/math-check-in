@@ -99,3 +99,4 @@ the next session.
 - 2026-12-18: sessions 1 to 11 deployed to math-check-in.netlify.app from branch `learn-whiteboard` at caf0cda, asset `assets/index-DhuAGPXh.js`. Live is ahead of master (97 commits): merge `learn-whiteboard` to master.
 - 2026-12-18: session S (Learn on My progress) deployed from `learn-whiteboard` at f48139c, asset `assets/index-DfmBO-92.js`. Live is ahead of master (99 commits): merge `learn-whiteboard` to master.
 - 2026-12-18: session S was merged to master at 2c292d8. Session 12 (data skills) was merged to master at d782daf and deployed from 7c83a32 (same code), asset `assets/index-YiapPJiH.js`. Live matches master.
+- 2026-12-18: session 13 (square roots) was merged to master at 3b8af50 and deployed from 6bbe1b3 (same code), asset `assets/index-CEbwnCgS.js`. Live matches master.
